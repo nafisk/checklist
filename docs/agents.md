@@ -56,7 +56,11 @@ Open Checklist once to finish setup. The local CLI can prepare one pending propo
 3. Copy `version`, `selectionID`, `baseRevision`, `baseDigest` and `date` into the request. Add a short `agent` label and a nonempty `changes` array. Leave out `groups` and `savedDate`.
 4. Pass JSON on stdin to `--check-proposal`. With permission to submit, send the same bytes to `--propose` and verify `--proposal-status`. If the base changed, review the new list before rebuilding. Never overwrite a pending proposal.
 
-Each change supplies a complete task. Use `add` for a new task and `set` with its existing `id` to rename, complete, reopen or reschedule one. `done` is a Boolean. `day` is an absolute YYYY-MM-DD date and `time` is a string, empty if unknown. The date places the row in Earlier, Today or Upcoming. There is no delete operation. The app generates IDs for additions. Use up to 250 changes per proposal.
+Use the smallest change that describes the request. On Checklist 2.7 or later, to check a task send only `{"op":"complete","id":"task-1","done":true}`. Use `false` to reopen it. Replace the example ID with the alias from your current MCP draft or the ID from the private CLI base. This preserves the section, date, title, time and calendar link.
+
+Use `add` for a new task and `set` with an existing `id` for a full edit. Both require `title`, Boolean `done`, an absolute YYYY-MM-DD `day` and a `time` string, empty if unknown. The date places the row in Earlier, Today or Upcoming. The app assigns new IDs. Proposals cannot delete tasks.
+
+Use 1–250 changes and at most 512,000 bytes per proposal. Keep the agent label within 60 characters, the title within 500 and time within 80. Use single-line text without control characters. For suggestions the limits are 200 for title, 240 for why, and 512 each for key and evidence.
 
 When `savedDate` is earlier than the current New York `date`, a proposal starts the new day. For a nonempty list, every existing task needs an explicit dated `set`. Preserve completed tasks and the original dates of past items. If any carryover is unclear, ask the user to review the day in the editor. A proposal expires at midnight or on a list change.
 

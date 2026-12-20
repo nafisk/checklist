@@ -10,7 +10,16 @@ sh standup/verify.sh "$out"
 open "$out/wide.png"
 ```
 
-The output folder contains a signed local build, a test log and eight previews. The tests use fictional tasks in a temporary directory. They cover first launch, stale saves, rollover, duplicate clicks, editing and overflow in both widget sizes.
+The output folder contains a signed local build, a test log and ten widget previews. The tests use fictional tasks in a temporary directory. They cover first launch, stale saves, rollover, duplicate clicks, editing and overflow in both widget sizes.
+
+For changes across clients, use [verify.sh](../verify.sh) at the repository root. These commands also run the generator drift check, browser model tests and local MCP tests. They need Python 3 and Node 18 or later.
+
+| Command | Additional coverage |
+| --- | --- |
+| `sh verify.sh` | Quick checks only |
+| `sh verify.sh mac` | Everything above, the offline WebKit page and a web and MCP proposal round trip |
+| `sh verify.sh apple` | Shared Swift tests and iOS build. Set `SIMULATOR_ID` to run the simulator UI tests |
+| `sh verify.sh android emulator-5554` | Install, test and remove a QA package on a disposable emulator |
 
 ## Updating the app
 
@@ -40,7 +49,16 @@ The first command counts configured widgets. The second rebuilds the snapshot an
 | [ChecklistStore.swift](ChecklistStore.swift) | Resolves storage, verifies moves and checks revisions before saving |
 | [StorageUI.swift](StorageUI.swift) | Handles first launch, Settings and recovery |
 | [Repository.swift](Repository.swift) | Locates the nearest repository and checks its index and ignore rules |
-| [main.swift](main.swift) | Runs the editor, handles widget links and publishes snapshots |
+| [SharedList.swift](../apple/SharedList.swift) | Saved JSON, validation, New York dates, clocks and calendar links for Mac and iOS |
+| [main.swift](main.swift) | Mac startup, window lifecycle and the WebKit message handler |
+| [CLI.swift](CLI.swift) | Command routing, bounded input and exit codes |
+| [WidgetSync.swift](WidgetSync.swift) | Publishes snapshots and checks widget actions against the latest row |
+| [Proposals.swift](Proposals.swift) and [ReviewUI.swift](ReviewUI.swift) | Validate changes and show the native review before approval |
+| [Suggestions.swift](Suggestions.swift) and [History.swift](History.swift) | Manage suggested tasks and preserve earlier versions |
+| [Brief.swift](Brief.swift) | Produces display-only HTML and JSON |
+| [MobileStore.swift](../apple/MobileStore.swift) | App Group cache, iCloud folder access and recovery |
+| [Portable clients](../portable/README.md) | Browser, Android and the local MCP adapter |
+| [sources.sh](sources.sh) | Compiler inputs for the app, widget and isolated fixtures |
 | [standup.html](../assets/standup.html) | Draws the editor and handles task interactions |
 | [Design.swift](widget/Design.swift) | Lays out the widget and selects visible tasks |
 | [Snapshot.swift](widget/Snapshot.swift) | Defines the snapshot format and sample tasks |
@@ -51,6 +69,16 @@ The default location is `~/Library/Application Support/Stand-up Checklist/`. Bac
 The app detects older lists in `Nafis Organizer/standup.json` under Application Support. If both default and legacy files exist without a saved selection, the user chooses one. Keep the existing bundle identifiers and link scheme so installed widgets keep working.
 
 **widget.json** is a disposable snapshot. The sandboxed extension reads only that file at the original Application Support path, even after a move. When you click a checkbox, the app checks the link against the current task before saving. Repeated clicks on an old snapshot are ignored.
+
+## Saved-list rules
+
+Use `SharedList.read` to validate a saved list. Keep the original bytes until the save succeeds. A re-encoded list with identical tasks can still have a different digest. A writer must match the selection, original bytes and revision.
+
+The three sections are Earlier, Today and Upcoming, in that order. A drag changes placement. Setting a date changes the schedule. Checking a row changes only completion. New dates are YYYY-MM-DD in New York time, or empty for an unscheduled row. Resolve legacy weekdays against the saved date and section before carrying a task across days. A missing date in Upcoming stays unscheduled.
+
+Keep private IDs and calendar URLs out of display exports. Unknown top-level keys cause a read error so a future field cannot disappear on save. A broken optional event is skipped without hiding its task.
+
+Change [tokens.json](../design/tokens.json) or [clock.js](../portable/web/clock.js) at the source, then run `python3 design/generate.py`. Commit the generated files. Add shared examples to [contracts.json](../design/contracts.json) when changing clock labels or calendar link rules.
 
 ## Troubleshooting
 

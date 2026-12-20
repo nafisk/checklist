@@ -4,7 +4,7 @@ These clients use files. They never need your Apple account. A base contains pri
 
 ## Transfer today’s list
 
-Start the current day in Checklist on your Mac. Export a fresh base in Terminal.
+Use Checklist 2.7 or later on your Mac before importing proposals from these clients. Their checkboxes use the completion-only operation so dates stay intact. Start the current day in Checklist on your Mac. Export a fresh base in Terminal.
 
 ```sh
 cli="$HOME/Applications/Checklist.app/Contents/MacOS/Standup"
@@ -27,6 +27,8 @@ Open Checklist and press **⇧⌘P**. Edits take effect only after approval. If 
 
 Open [web/index.html](web/index.html) in a current browser. Files stay in memory and closing the tab clears them. Save your edits first. For installation and offline app caching, serve the contents of `web/` from a trusted HTTPS origin and use your browser’s Install or Add to Home Screen command. The service worker caches only static app assets. No deployment is included.
 
+At midnight in New York the browser stops accepting changes. **Save snapshot** keeps your Today rows in a file for manual recovery. It leaves out event links. Open a fresh base to continue. Save and apply the first batch before making more than 250 changes.
+
 ## Android
 
 Android 10 or later. With JDK 17+, Android SDK 34 and Build Tools 34.0.0 installed, run `sh build.sh /absolute/new/output-folder` inside [android](android). Set ANDROID_HOME if your SDK lives outside ~/Library/Android/sdk. This produces a local debug APK and a disposable signing key. Keep the output outside the checkout. Use a test device. Rebuilding with a new key requires uninstalling the old app, which removes its local data.
@@ -36,6 +38,8 @@ Add the Checklist widget from your launcher. Tap a checkbox to toggle a task or 
 ## Local agents
 
 Use an MCP client’s stdio settings with command `/usr/bin/python3` and arguments `-IB` and the absolute path of [mcp/checklist.py](mcp/checklist.py). Run on the Mac with Checklist installed. The default tools read display rows and pending status. Only enable this for an agent allowed to see your tasks. Tool results may enter the agent’s context.
+
+For a custom installation, set `CHECKLIST_CLI` to the absolute path of the trusted Standup executable. The adapter maps CLI errors to fixed messages without forwarding private paths. Exit codes 2 through 7 mean invalid input, stale base, pending review, rollover required, missing configuration and busy storage, respectively.
 
 Append `--allow-proposals` for validation and submission. The adapter keeps the real IDs and digest on the Mac. Use the returned draft identifier and task aliases for the current session. Reading another base replaces those aliases. Follow the [proposal contract](../docs/agents.md#propose-changes-for-approval). There is no approve or delete tool. The adapter runs no network listener.
 
