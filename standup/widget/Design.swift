@@ -54,23 +54,9 @@ struct RowLayout {
 
     private static func appointment(_ item: Snapshot.Item, group:Int, base:Date) -> Date? {
         guard !item.done, !item.time.isEmpty else {return nil}
-        let parts=item.time.lowercased().split(whereSeparator:{"–—-".contains($0)})
-        guard let first=parts.first else {return nil}
-        let start=first.trimmingCharacters(in:.whitespaces)
-        let explicit=start.hasSuffix("am") || start.hasSuffix("pm")
-        let suffix=explicit ? String(start.suffix(2)) : String(item.time.lowercased().suffix(2))
-        let clock=explicit ? String(start.dropLast(2)).trimmingCharacters(in:.whitespaces) : start
-        let fields=clock.split(separator:":",omittingEmptySubsequences:false)
-        guard (1...2).contains(fields.count),var hour=Int(fields[0]),
-              let minute=fields.count==2 ? Int(fields[1]) : 0, (0...59).contains(minute) else {return nil}
-        if suffix=="am" || suffix=="pm" {
-            guard (1...12).contains(hour) else {return nil}
-            hour=hour%12+(suffix=="pm" ? 12:0)
-            if !explicit, suffix=="pm", parts.count==2,
-               let end=Int(parts[1].drop(while:{$0==" "}).prefix(while:{$0.isNumber})), hour>12+end%12 {
-                hour-=12
-            }
-        } else if fields.count != 2 || !(0...23).contains(hour) {return nil}
+        guard item.event?.differs(from: item.time, day: item.day) != true,
+              item.event?.cancelled != true, let minutes = TaskClock.minutes(item.time)?.first else {return nil}
+        let hour = minutes / 60, minute = minutes % 60
         let cal=eastern
         var day=base
         if let parsed=Labels.parse(item.day) {day=parsed}
@@ -125,12 +111,8 @@ struct StandupView: View {
     let snapshot:Snapshot?
     var now=Date()
     @Environment(\.colorScheme) var scheme
-    // Match --standup-accent in assets/standup.html. Use a darker blue on light surfaces.
-    private var finderBlue: Color {
-        scheme == .dark
-            ? Color(.sRGB, red: 0, green: 154.0/255, blue: 1)
-            : Color(.sRGB, red: 0, green: 105.0/255, blue: 180.0/255)
-    }
+    private var palette: Palette { (snapshot?.appearance?.theme ?? .system).palette(scheme) }
+    private var accent: Color { palette.accent }
     var body: some View {
         if let model=snapshot,model.groups.count==3 {
             GeometryReader { bounds in
@@ -140,17 +122,17 @@ struct StandupView: View {
                 VStack(alignment:.leading,spacing:0) {
                     HStack(spacing:0){
                         Text(labels.weekday+", ").fontWeight(.semibold)
-                        Text(labels.date).foregroundStyle(finderBlue)
+                        Text(labels.date).foregroundStyle(accent)
                         Spacer(minLength:4)
-                        Text(layout.progress).font(.system(size:wide ? 13:12,weight:.medium))
-                            .foregroundStyle(finderBlue).padding(.horizontal,7).padding(.vertical,3)
-                            .background(finderBlue.opacity(0.10),in:Capsule()).overlay(Capsule().stroke(finderBlue.opacity(0.24)))
+                        Text(layout.progress).font(.system(size:wide ? Palette.detail:12,weight:.medium))
+                            .foregroundStyle(accent).padding(.horizontal,7).padding(.vertical,3)
+                            .background(accent.opacity(0.10),in:Capsule()).overlay(Capsule().stroke(accent.opacity(0.24)))
                     }.font(.system(size:wide ? 23:18)).lineLimit(1).minimumScaleFactor(0.75).frame(height:RowLayout.header)
                     Divider().frame(height:1)
                     ForEach(0..<3,id:\.self){i in
                         let hidden = model.groups[i].count - layout.rows[i].count
                         HStack(spacing:wide ? 5:4){
-                            if i==1 {Circle().fill(finderBlue).frame(width:5,height:5)}
+                            if i==1 {Circle().fill(accent).frame(width:5,height:5)}
                             Text(layout.stale ? ["Earlier","Saved day","Later"][i] : (!wide && hidden>0 && labels.headings[i]=="Rest of the week" ? "This week":labels.headings[i])).fontWeight(.semibold).foregroundStyle(i == 1 ? Color.primary : .secondary)
                             let plus=Image(systemName:"plus.circle").foregroundStyle(.secondary)
                                 .frame(width:20,height:22).contentShape(Rectangle())
@@ -161,7 +143,7 @@ struct StandupView: View {
                             plus
                             #endif
                             if hidden > 0 {
-                                Text("+\(hidden) more").foregroundStyle(finderBlue).fontWeight(.medium).fixedSize()
+                                Text("+\(hidden) more").foregroundStyle(accent).fontWeight(.medium).fixedSize()
                             } else if model.groups[i].isEmpty {
                                 Text("No items").foregroundStyle(.secondary)
                             }
@@ -176,13 +158,15 @@ struct StandupView: View {
             }
             .padding(.horizontal,18)
             .padding(.vertical,12)
+            .foregroundStyle(palette.ink)
+            .environment(\.colorScheme,palette.scheme)
         } else { Text("Open Checklist to refresh.").font(.subheadline).foregroundStyle(.secondary).padding() }
     }
     private func task(_ item:Snapshot.Item,labels:Labels,wide:Bool,isNext:Bool)->some View {
         HStack(spacing:wide ? 7:4){
             VStack(spacing:2){ForEach(0..<3,id:\.self){_ in HStack(spacing:2){Circle().frame(width:2,height:2);Circle().frame(width:2,height:2)}}}.foregroundStyle(.secondary.opacity(0.55))
             let check=Image(systemName:item.done ? "checkmark.square.fill":"square")
-                .foregroundStyle(item.done ? finderBlue:.secondary).font(.system(size:wide ? 16:15))
+                .foregroundStyle(item.done ? accent:.secondary).font(.system(size:wide ? Palette.body:15))
                 .frame(width:21,height:22).contentShape(Rectangle())
             #if ORGANIZER_WIDGET
             if let destination=item.completionURL {
@@ -193,15 +177,19 @@ struct StandupView: View {
             #else
             check
             #endif
-            if !item.day.isEmpty{Text(labels.day(item.day)).font(.system(size:wide ? 13:12,weight:.medium)).foregroundStyle(.secondary).fixedSize()}
-            Text(verbatim:item.title).font(.system(size:wide ? 16:15)).foregroundStyle(item.done ? finderBlue:.primary).lineLimit(1)
+            if !item.day.isEmpty{Text(labels.day(item.day)).font(.system(size:wide ? Palette.detail:12,weight:.medium)).foregroundStyle(.secondary).fixedSize()}
+            Text(verbatim:item.title).font(.system(size:wide ? Palette.body:15)).foregroundStyle(item.done ? accent:.primary).lineLimit(1)
             Spacer(minLength:1)
-            if !item.time.isEmpty {
-                Text(verbatim:(isNext ? "Next · " : "")+item.time)
-                    .font(.system(size:wide ? 13:12,weight:isNext ? .semibold:.regular))
-                    .foregroundStyle(isNext ? finderBlue:.secondary).fixedSize()
+            if !item.time.isEmpty || item.event != nil {
+                let time=item.event?.label(for:item.time,day:item.day,local:snapshot?.appearance?.localEvents == true) ?? TaskClock.label(item.time)
+                let chip=Text(verbatim:(isNext ? "Next · " : "")+(time.isEmpty ? "Calendar" : time)+(item.event == nil ? "" : " ↗"))
+                    .font(.system(size:wide ? Palette.detail:12,weight:isNext ? .semibold:.regular))
+                    .foregroundStyle(isNext ? accent:.secondary).fixedSize()
                     .padding(.horizontal,5).padding(.vertical,1)
-                    .background((isNext ? finderBlue:Color.secondary).opacity(isNext ? 0.15:0.09),in:RoundedRectangle(cornerRadius:5))
+                    .background((isNext ? accent:Color.secondary).opacity(isNext ? 0.15:0.09),in:RoundedRectangle(cornerRadius:5))
+                if let url=item.event?.destination {
+                    Link(destination:url){chip}.buttonStyle(.plain)
+                } else {chip}
             }
         }
     }

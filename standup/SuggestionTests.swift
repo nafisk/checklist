@@ -32,6 +32,17 @@ func testSuggestions(_ store: ChecklistStore) throws {
     let invalid = SuggestionRequest.Input(key: "bad", evidence: "v", title: "Buy\nbooks", day: row.day, why: "Due", slots: [])
     rejected { try alternate.stage(.init(base: alternate.token(selection, before, now), items: [invalid]),
                                    for: selection, list: before, now: now) }
+    var scheduled = list
+    let meeting = TaskRow(title:"Event",day:row.day)
+    scheduled.groups[1].append(meeting)
+    let start = Int(now.timeIntervalSince1970)+4*3600
+    scheduled.events = [meeting.id:CalendarEvent(url:"https://calendar.google.com/calendar/event?eid=example",
+                                                day:row.day,time:"12 PM",start:start,end:start+900)]
+    let blocked = try staged.visible(scheduled, now:now)
+    precondition(blocked[0].item.slots.isEmpty)
+    scheduled.events?[meeting.id]?.cancelled = true
+    let released = try staged.visible(scheduled, now:now)
+    precondition(released[0].item.slots == row.slots)
     let stale = try staged.visible(list, now: now.addingTimeInterval(7200))
     precondition(stale[0].item.slots.isEmpty)
     let nextDay = try staged.visible(list, now: now.addingTimeInterval(86400))

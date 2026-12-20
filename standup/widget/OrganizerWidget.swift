@@ -33,10 +33,11 @@ private struct Provider: TimelineProvider {
 }
 
 private struct ViewForSize: View {
+    @Environment(\.colorScheme) private var scheme
     let entry: Entry
     var body: some View {
         StandupView(snapshot:entry.value,now:entry.date)
-            .containerBackground(.fill.tertiary,for:.widget)
+            .containerBackground((entry.value?.appearance?.theme ?? .system).palette(scheme).background,for:.widget)
     }
 }
 

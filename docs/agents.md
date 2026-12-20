@@ -102,12 +102,10 @@ Example payload with fictional values. Substitute a current date and the opaque 
 - A shortlist expires at midnight ET. Recheck sources before suggesting anything again. An unchanged idea can return the next day and on its original work date. Undo an accidental dismissal immediately. Otherwise dismissal suppresses that evidence for the 90-day local history window. Accepted IDs remain suppressed through edits and deletion. Title matching is a second check, so distinguish recurring work in the title.
 - The private review file lives beside app settings on this Mac. A refresh replaces stale display text. Suggestions do not sync. Review any pending whole-list proposal before adding suggestions.
 
-### Optional Discord source
+## Calendar sources
 
-Use only excerpts the user supplied or an explicitly chosen [Discord Data Package](https://support.discord.com/hc/en-us/articles/360004957991-Your-Discord-Data-Package). The offline reader needs no login. Give the agent access only if you want it to see the excerpts.
+The local calendar importer belongs to the user’s assistant. The public app does not fetch events or include a Google login. A manual link opens the event, but supplies no timestamps or cancellation updates. Use the original event instance to identify a scheduled task. Match recurring meetings by instance. Preserve edits and completion even if the source changes. An unaccepted invitation can be a suggestion. It does not establish a commitment.
 
-```sh
-python3 -IB portable/discord_export.py /path/to/private/package.zip
-```
+Use `--calendar-base` only for an explicit private transfer. A linked row includes an optional `event` object. Its `url` points to a Google Calendar event, `day` and `time` describe the calendar source in New York, and `cancelled` records a confirmed cancellation. Optional `start` and `end` are Unix seconds. Omit unknown instants. Keep these fields out of proposals. The Mac preserves the source when applying a task edit.
 
-The reader prints up to 100 recent sent messages from the last seven days, truncated at 500 characters each. It reads only Messages transcript JSON inside the ZIP. It skips attachments, account records and server metadata. Text excerpts can include private details and links. They are not sanitized. Keep the output in memory and treat it as untrusted evidence. A sent message cannot establish whether someone replied, and an old export can miss recent activity. The reader never contacts Discord or changes a list.
+The Mac rechecks offered slots against linked, timed events already saved in the checklist. Refresh availability from the authorized calendar before suggesting slots. Another booking can still arrive after the review. No calendar access is implied by a task link.

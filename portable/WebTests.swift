@@ -14,11 +14,29 @@ final class BrowserTest: NSObject, WKNavigationDelegate {
         let script = """
         const date = Checklist.today();
         const item = {id:'x',title:'Review project notes',done:false,day:date,time:''};
-        const literal = {...item, id:'y', title:'Check the <b>Example</b> tag'};
+        item.event={url:'https://calendar.google.com/calendar/event?eid=example',time:'14:00',day:date};
+        item.time='14:00';
+        const literal = {...item, id:'y', event:{url:'https://example.com'}, title:'Check the <b>Example</b> tag'};
         list = Checklist.load({version:1,baseRevision:1,baseDigest:'abc',selectionID:'demo',
             savedDate:date,date,groups:[[],[item,literal],[]]});
         render();
         const groups = document.querySelector('#groups');
+        if(calendarURL('https://calendar.google.com/calendar/event?action=VIEW&eid=example&ctz=America/New_York&tok=dummy')!==item.event.url)throw Error('Unsafe event');
+        if(!eventLabel(item.time,{...item.event,start:1797706800,end:1797708600},true,date).includes('–'))throw Error('Missing device time');
+        const linked = list.rows[1][0];
+        linked.time=linked.event.time='';
+        render();
+        if(groups.querySelector('a time').textContent!=='Calendar')throw Error('Unnamed link');
+        linked.time=linked.event.time='14:00';
+        if(eventLabel(item.time,{...item.event,start:1e30},true,date)!=='2 PM')throw Error('Invalid start');
+        if(eventLabel(item.time,{...item.event,start:1797706800,end:1e30},true,date).includes('–'))throw Error('Invalid end');
+        note('Keep this message');
+        const picker=document.querySelector('#theme');
+        picker.value='Midnight';picker.onchange();
+        if(document.querySelector('#note').textContent!=='Keep this message')throw Error('Lost note');
+        render();
+        if(document.documentElement.dataset.theme!=='Midnight'||groups.querySelectorAll('a').length!==1||
+           !groups.querySelector('a').textContent.includes('2 PM'))throw Error('Bad theme or calendar link');
         if (groups.querySelector('b') || !groups.textContent.includes(literal.title)) throw Error('Expected literal text');
         document.querySelector('#groups input').click();
         document.querySelector('#title').value='Groceries';

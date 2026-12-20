@@ -13,6 +13,10 @@ This uses iCloud Drive file sync. It needs a downloaded file and access to its f
 
 For a standalone list, skip the folder picker. Day labels use New York time for compatibility. Review a previous nonempty day on the Mac before adding to a shared list.
 
+## Appearance and calendar
+
+Choose a theme in **List options**. The app and Today widget read the preference from the same App Group. Choose **Events in device time** for linked events that have a known start timestamp. The day boundary stays in New York. Tap the event time to open Calendar. Small widgets leave that action to the app.
+
 ## Verify
 
 Run `sh apple/verify.sh` for data tests and a simulator build. Set `SIMULATOR_ID` to the UDID of a disposable simulator to run the UI test. The UI test creates one fictional task and verifies persistence across relaunch.

@@ -11,8 +11,8 @@ cat > "$dest/Contents/Info.plist" <<'PLIST'
 <plist version="1.0"><dict>
 <key>CFBundleName</key><string>Checklist</string>
 <key>CFBundleIdentifier</key><string>local.nafis.organizer.standup</string>
-<key>CFBundleShortVersionString</key><string>2.5.1</string>
-<key>CFBundleVersion</key><string>18</string>
+<key>CFBundleShortVersionString</key><string>2.6.2</string>
+<key>CFBundleVersion</key><string>21</string>
 <key>CFBundleURLTypes</key><array><dict>
 <key>CFBundleURLName</key><string>local.nafis.organizer.capture</string>
 <key>CFBundleURLSchemes</key><array><string>nafis-standup</string></array>
@@ -31,12 +31,12 @@ target="$(uname -m)-apple-macosx14.0"
 # WidgetKit launches this as an app extension through Foundation.
 swiftc -DORGANIZER_WIDGET -swift-version 6 -warnings-as-errors -parse-as-library -application-extension -target "$target" \
   -Xlinker -e -Xlinker _NSExtensionMain \
-  widget/Snapshot.swift widget/Design.swift widget/OrganizerWidget.swift -o "$ext/Contents/MacOS/OrganizerWidget"
+  widget/Snapshot.swift ../apple/Palette.swift ../apple/Appearance.swift ../apple/SharedList.swift widget/Design.swift widget/OrganizerWidget.swift -o "$ext/Contents/MacOS/OrganizerWidget"
 nm -uj "$ext/Contents/MacOS/OrganizerWidget" | grep -qx '_NSExtensionMain' || {
   echo 'Missing macOS extension entry point' >&2
   exit 1
 }
 codesign --force --sign - --entitlements widget/Widget.entitlements "$ext"
-swiftc -swift-version 6 -warnings-as-errors -target "$target" widget/Snapshot.swift ChecklistStore.swift ../apple/SharedList.swift History.swift Proposals.swift Suggestions.swift Repository.swift Brief.swift StorageUI.swift ReviewUI.swift main.swift -o "$dest/Contents/MacOS/Standup"
+swiftc -swift-version 6 -warnings-as-errors -target "$target" widget/Snapshot.swift ../apple/Palette.swift ../apple/Appearance.swift ChecklistStore.swift ../apple/SharedList.swift History.swift Proposals.swift Suggestions.swift Repository.swift Brief.swift StorageUI.swift ReviewUI.swift main.swift -o "$dest/Contents/MacOS/Standup"
 codesign --force --sign - "$dest"
 codesign --verify --deep --strict "$dest"

@@ -16,3 +16,22 @@ label:has(:checked){color:var(--blue)}
 time{margin-left:auto;font-size:.85rem;white-space:nowrap}
 #note,details{opacity:.8;font-size:.89rem}
 footer,details{margin-top:28px;border-top:1px solid var(--line);padding-top:18px}
+
+/* palette */
+:root{--check-spacing:8px;--check-body:16px;--check-detail:13px;--check-radius:10px;}
+html[data-theme="Graphite"]{color-scheme:dark;--background:#1E1E1F;--foreground:#F4F4F5;--muted-foreground:#B3B3BA;--border:#3C3C41;--secondary:#29292D;--standup-accent:#009AFF;}
+@media(prefers-color-scheme:dark){html[data-theme="System"]{color-scheme:dark;--background:#1E1E1F;--foreground:#F4F4F5;--muted-foreground:#B3B3BA;--border:#3C3C41;--secondary:#29292D;--standup-accent:#009AFF;}}
+html[data-theme="Midnight"]{color-scheme:dark;--background:#101D30;--foreground:#EDF5FF;--muted-foreground:#A8BED6;--border:#30455F;--secondary:#1A2D46;--standup-accent:#55B5FF;}
+html[data-theme="Daylight"]{color-scheme:light;--background:#FCFDFF;--foreground:#192332;--muted-foreground:#556375;--border:#D7DFE9;--secondary:#EDF2F8;--standup-accent:#0069B4;}
+@media(prefers-color-scheme:light){html[data-theme="System"]{color-scheme:light;--background:#FCFDFF;--foreground:#192332;--muted-foreground:#556375;--border:#D7DFE9;--secondary:#EDF2F8;--standup-accent:#0069B4;}}
+/* end palette */
+
+html[data-theme]{--blue:var(--standup-accent);--line:var(--border);background:var(--background);color:var(--foreground);font-size:var(--check-body)}
+#preferences,.line{display:flex;gap:var(--check-spacing);align-items:center}
+#preferences{margin-top:12px;flex-wrap:wrap}
+select{font:inherit;font-size:.875rem;border:1px solid var(--border);border-radius:var(--check-radius);background:var(--secondary);color:var(--foreground);padding:6px 8px}
+.line label{flex:1;min-width:0}
+a{color:var(--blue);font-size:.9rem}
+time{font-size:var(--check-detail)}
+form button,#save{background:var(--blue);color:var(--background);font-weight:600}
+@media(max-width:440px){main{margin:0 auto;padding:10px}header,footer,.line{flex-wrap:wrap}.line label{flex-basis:150px;flex-wrap:wrap;gap:6px}}

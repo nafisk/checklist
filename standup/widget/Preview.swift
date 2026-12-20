@@ -7,6 +7,9 @@ enum Preview {
     @MainActor
     static func main() throws {
         let root = URL(fileURLWithPath:CommandLine.arguments[1])
+        let noEvents = try Snapshot.filtered(["date":"2026-12-19","events":NSNull(),
+            "groups":[[],[["Task",false,"","","example"]],[]] as [[[Any]]]])
+        precondition(noEvents.groups[1][0].event == nil)
         let height: CGFloat = 344
         let now=ISO8601DateFormatter().date(from:"2026-12-19T14:00:00Z")!
         func layout(_ groups:[[Snapshot.Item]]) -> RowLayout {
@@ -35,6 +38,10 @@ enum Preview {
         precondition(layout([[],[.init("Earlier",false,"","8 AM"),.init("Work",false,"","2 hours")],[]]).next==nil)
         precondition(layout([[.init("Previous Saturday",false,"Sat","5 PM")],[],[]]).next==nil)
         precondition(RowLayout(.sample,height:320,now:now.addingTimeInterval(86400)).stale)
+        var midnight = Snapshot.sample
+        midnight.appearance = Appearance(theme: .midnight)
+        var daylight = Snapshot.sample
+        daylight.appearance = Appearance(theme: .daylight)
         let sample = Snapshot.sample
         let busy = Snapshot(date: "2026-09-23", groups: [
             sample.groups[0] + sample.groups[0],
@@ -44,13 +51,13 @@ enum Preview {
         let fullToday=sample.groups[1]+sample.groups[2]
         let pastClipped=Snapshot(date:sample.date,groups:[past,Array(fullToday.prefix(8)),future])
         let todayClipped=Snapshot(date:sample.date,groups:[past,fullToday+[open],future])
-        for (name,width,model) in [("wide",704,sample), ("large",344,sample),
+        for (name,width,model) in [("midnight",704,midnight), ("daylight",704,daylight), ("wide",704,sample), ("large",344,sample),
                                    ("wide-busy",704,busy), ("large-busy",344,busy),
                                    ("wide-past",704,pastClipped), ("large-past",344,pastClipped),
                                    ("wide-today",704,todayClipped), ("large-today",344,todayClipped)] {
             let view = StandupView(snapshot:model,now:now)
                 .frame(width:CGFloat(width),height:height)
-                .background(Color(nsColor:.windowBackgroundColor))
+                .background((model.appearance?.theme ?? .system).palette(.dark).background)
                 .clipShape(RoundedRectangle(cornerRadius:22,style:.continuous))
                 .environment(\.colorScheme,.dark)
             let image = ImageRenderer(content:view)

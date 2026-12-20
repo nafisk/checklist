@@ -33,11 +33,14 @@ struct Proposal {
         Data(SHA256.hash(data: data)).base64EncodedString()
     }
 
-    static func base(_ bytes: Data, selection: Selection, now: Date = Date()) throws -> Data {
+    static func base(_ bytes: Data, selection: Selection, now: Date = Date(), includeEvents: Bool = false) throws -> Data {
         let state = try checked(bytes)
         let rows = state["groups"] as! [[[Any]]]
-        let groups = rows.map { group in group.map {
-            ["id": $0[4], "title": $0[0], "done": $0[1], "day": $0[2], "time": $0[3]]
+        let events = includeEvents ? state["events"] as? [String: Any] : nil
+        let groups = rows.map { group in group.map { task -> [String:Any] in
+            var row = ["id": task[4], "title": task[0], "done": task[1], "day": task[2], "time": task[3]]
+            row["event"] = events?[task[4] as! String]
+            return row
         }}
         let base: [String: Any] = ["version": 1, "selectionID": selection.id.uuidString,
             "baseRevision": state["revision"]!, "baseDigest": digest(bytes),
@@ -152,6 +155,8 @@ func differences(_ before: Data, _ after: Data) throws -> [String] {
     }
     let old = try checked(before), new = try checked(after)
     let previous = lines(old), next = lines(new)
+    let beforeEvents = old["events"] as? [String: NSDictionary] ?? [:]
+    let afterEvents = new["events"] as? [String: NSDictionary] ?? [:]
     let from = Dictionary(uniqueKeysWithValues: previous), to = Dictionary(uniqueKeysWithValues: next)
     var changes = [String]()
     if let a = old["date"] as? String, let b = new["date"] as? String, a != b {
@@ -159,6 +164,11 @@ func differences(_ before: Data, _ after: Data) throws -> [String] {
     }
     for (id, line) in previous where to[id] == nil { changes.append("Remove    " + display(line)) }
     for (id, line) in next {
+        if beforeEvents[id] != afterEvents[id], from[id] != nil {
+            let event = afterEvents[id]
+            let status = event == nil ? "Unlinked" : event?["cancelled"] as? Bool == true ? "Canceled" : "Updated"
+            changes.append("Calendar · " + status + "    " + display(line))
+        }
         if let was = from[id] {
             if was != line { changes.append("Before    " + display(was) + "\nAfter       " + display(line)) }
         } else { changes.append("Add    " + display(line)) }

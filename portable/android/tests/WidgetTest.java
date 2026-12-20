@@ -43,19 +43,39 @@ public class WidgetTest extends Instrumentation {
         Bundle result = new Bundle();
         try {
             Context c = getTargetContext();
+            c.getSharedPreferences("appearance",0).edit().putInt("theme",2).commit();
+            if(Appearance.palette(c)!=Palette.Midnight || !Appearance.clock("11:30–12 PM").equals("11:30 AM–12 PM") ||
+               !Appearance.clock("14:00").equals("2 PM"))throw new AssertionError("Theme or time");
             String date = Store.today();
             JSONObject task = new JSONObject().put("title","Review project notes").put("done",false)
                 .put("time","").put("id","example").put("day",date);
+            task.put("event",new JSONObject().put("url","https://calendar.google.com/calendar/event?eid=example").put("day",date).put("time","14:00"));
+            task.put("time","14:00");
+            if(Appearance.destination(task)==null)throw new AssertionError("Missing link");
+            JSONObject example=new JSONObject(task.toString());
+            example.getJSONObject("event").put("url","https://www.google.com/calendar/event?action=VIEW&eid=example&tok=dummy")
+                .put("start",1797706800L).put("end",1797708600L);
+            c.getSharedPreferences("appearance",0).edit().putBoolean("local",true).commit();
+            if(!Appearance.time(c,example).contains("–") || !Appearance.destination(example).toString().endsWith("eid=example"))
+                throw new AssertionError("Invalid timestamps or unsafe query");
+            c.getSharedPreferences("appearance",0).edit().putBoolean("local",false).commit();
             JSONObject base = new JSONObject().put("date",date).put("savedDate",date)
                 .put("baseDigest","sample").put("baseRevision",4).put("version",1).put("selectionID","example")
                 .put("groups",new JSONArray().put(new JSONArray()).put(new JSONArray().put(task)).put(new JSONArray()));
-            Store.fresh(base).save(c, Store.read(c).token);
+            Store imported = Store.fresh(base);
+            if(imported.base.toString().contains("event"))throw new AssertionError("Private comparison copy");
+            Store expired = new Store(new JSONObject().put("date","2001-01-01").put("token","old")
+                .put("base",imported.base).put("rows",imported.rows));
+            JSONObject snapshot = expired.export().getJSONArray("tasks").getJSONObject(0);
+            if(snapshot.has("event") || !snapshot.getString("title").equals(task.getString("title")))
+                throw new AssertionError("Expired snapshot");
+            imported.save(c, Store.read(c).token);
             TodayWidget w = new TodayWidget();
             Intent click = new Intent(c,TodayWidget.class).setAction(TodayWidget.TOGGLE).putExtra("token",Store.read(c).token).putExtra("row",0);
             w.onReceive(c,click);
             w.onReceive(c,click);
             JSONObject out = Store.read(c).export().getJSONArray("changes").getJSONObject(0);
-            if (!out.getBoolean("done") || !out.getString("id").equals("example") || !out.getString("op").equals("set"))
+            if (out.has("event") || !out.getBoolean("done") || !out.getString("id").equals("example") || !out.getString("op").equals("set"))
                 throw new AssertionError("Lost update");
             captureHome(c);
             result.putString("result","PASS Android widget handler, replay prevention and proposal export");

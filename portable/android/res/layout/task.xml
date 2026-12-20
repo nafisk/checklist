@@ -1,1 +1,8 @@
-<TextView xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/row" android:layout_width="match_parent" android:layout_height="46dp" android:gravity="center_vertical" android:textSize="16sp" android:singleLine="true" android:ellipsize="end"/>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+ android:layout_width="match_parent" android:layout_height="46dp" android:gravity="center_vertical">
+ <TextView android:id="@+id/row" android:layout_width="0dp" android:layout_weight="1"
+  android:layout_height="match_parent" android:gravity="center_vertical" android:textSize="16sp"
+  android:singleLine="true" android:ellipsize="end"/>
+ <TextView android:id="@+id/time" android:layout_width="wrap_content" android:layout_height="match_parent"
+  android:gravity="center_vertical" android:maxWidth="140dp" android:maxLines="2" android:textSize="13sp"/>
+</LinearLayout>

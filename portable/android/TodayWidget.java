@@ -28,6 +28,9 @@ public final class TodayWidget extends AppWidgetProvider {
 
     @Override public void onUpdate(Context context, AppWidgetManager manager, int[] ids) {
         RemoteViews card = new RemoteViews(context.getPackageName(), R.layout.today);
+        Palette palette=Appearance.palette(context);
+        card.setInt(R.id.card,"setBackgroundColor",palette.background);
+        card.setTextColor(R.id.title,palette.accent);
         card.removeAllViews(R.id.tasks);
         card.setOnClickPendingIntent(R.id.title, PendingIntent.getActivity(context,0,
             new Intent(context,Home.class),PendingIntent.FLAG_IMMUTABLE));
@@ -42,7 +45,12 @@ public final class TodayWidget extends AppWidgetProvider {
                 boolean done = row.getBoolean("done");
                 RemoteViews cell = new RemoteViews(context.getPackageName(), R.layout.task);
                 cell.setTextViewText(R.id.row,(done?"☑  ":"☐  ")+row.getString("title"));
-                cell.setTextColor(R.id.row,done?0xff299fff:0xffeeeeee);
+                cell.setTextColor(R.id.row,done?palette.accent:palette.ink);
+                android.net.Uri event=Appearance.destination(row);
+                cell.setTextViewText(R.id.time,Appearance.time(context,row)+(event==null?"":" ↗"));
+                cell.setTextColor(R.id.time,event==null?palette.muted:palette.accent);
+                if(event!=null)cell.setOnClickPendingIntent(R.id.time,PendingIntent.getActivity(context,100+i,
+                    new Intent(Intent.ACTION_VIEW,event),PendingIntent.FLAG_IMMUTABLE));
                 Intent toggle = new Intent(context,TodayWidget.class).setAction(TOGGLE).putExtra("token",state.token).putExtra("row",i);
                 if (!state.expired()) cell.setOnClickPendingIntent(R.id.row, PendingIntent.getBroadcast(context,i,toggle,
                     PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_CANCEL_CURRENT));

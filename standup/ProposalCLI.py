@@ -28,6 +28,33 @@ with tempfile.TemporaryDirectory() as home:
     file.write_bytes(saved)
     assert not run("proposal-base", ok=False)
     (folder / "location.json").write_text(json.dumps(dict(file=file.as_uri(), id=str(uuid.uuid4()))))
+    event = dict(url="https://calendar.google.com/calendar/event?eid=example",day=today,time="2 PM",cancelled=False)
+    linked = dict(date=today, revision=0, groups=[[], [["Meeting",False,today,"2 PM","key"]], []],
+                  deleted=[], events={"key":event})
+    file.write_text(json.dumps(linked))
+    assert json.loads(run("calendar-base"))["groups"][1][0]["event"] == event
+    for flag in ["export-json","export-html","proposal-base"]:
+        assert b"?eid=example" not in run(flag)
+    linked["events"]["key"]["cancelled"]=True
+    file.write_text(json.dumps(linked))
+    preview = run("review-html",run("export-json"))
+    assert b'Canceled' in preview and b"?eid=example" not in preview
+    linked["events"]["key"]["url"]="https://outside.invalid/calendar/event?eid=example"
+    file.write_text(json.dumps(linked))
+    assert "event" not in json.loads(run("calendar-base"))["groups"][1][0]
+    assert b"Meeting" in run("export-json")
+    event["url"]="https://www.google.com/calendar/event?action=VIEW&eid=test123&ctz=America/New_York&tok=dummy&authuser=1"
+    del event["cancelled"]
+    linked["events"]["orphan"]=event
+    file.write_text(json.dumps(linked))
+    safe=run("calendar-base")
+    clean=json.loads(safe)["groups"][1][0]["event"]
+    assert clean["url"]=="https://calendar.google.com/calendar/event?eid=test123" and not clean["cancelled"]
+    assert b"dummy" not in safe and b"authuser" not in safe
+    linked["events"]["key"]={"broken":True}
+    file.write_text(json.dumps(linked))
+    assert b"Meeting" in run("export-json") and b"broken" not in run("calendar-base")
+    file.write_bytes(saved)
     assert run("proposal-status") == b"none"
     seed = run("suggestion-base").decode()
     item = dict(key="secret-key", evidence="private-reference", title="Borrow books", day=today,
