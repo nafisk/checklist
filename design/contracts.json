@@ -1,0 +1,18 @@
+{
+  "clocks": [
+    ["13:00", "1 PM"],
+    ["11:30–12 PM", "11:30 AM–12 PM"],
+    ["11–12 AM", "11 PM–12 AM"],
+    ["9:00 AM - 10:15 AM", "9 AM–10:15 AM"],
+    ["2 hours", "2 hours"],
+    ["2", "2"],
+    ["0 PM", "0 PM"],
+    ["", ""]
+  ],
+  "links": [
+    ["https://www.google.com/calendar/event?action=VIEW&eid=example&authuser=1", "https://calendar.google.com/calendar/event?eid=example"],
+    ["https://calendar.google.com/calendar/u/0/r/eventedit/example?tok=dummy", "https://calendar.google.com/calendar/r/eventedit/example"],
+    ["https://calendar.google.com/calendar/event?eid=one&eid=two", ""],
+    ["https://calendar.google.com.example.org/calendar/event?eid=wrong", ""]
+  ]
+}

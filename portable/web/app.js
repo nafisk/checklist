@@ -24,6 +24,20 @@ for(const key of ['theme','zone']){
   choice.onchange=()=>appearance(true);
 }
 appearance(false);
+function expired() { return list && list.base.date!==Checklist.today(); }
+function refreshExpiry() {
+  if (!list) return;
+  const stale=expired();
+  $('title').disabled=stale;
+  document.querySelector('form button').disabled=stale;
+  $('save').textContent=stale?'Save snapshot':'Save proposal';
+  if (stale) {
+    for (const input of $('groups').querySelectorAll('input')) input.disabled=true;
+    note('This list expired. Save a snapshot to keep your edits, then open a fresh base.');
+  }
+}
+window.addEventListener('focus',refreshExpiry);
+setInterval(refreshExpiry,60000);
 function render() {
   $('desk').hidden = !list;
   $('groups').replaceChildren();
@@ -38,10 +52,16 @@ function render() {
       const label = document.createElement('label');
       const input = document.createElement('input');
       input.type='checkbox'; input.checked=row.done; input.disabled=i!==1;
-      input.onchange=()=>{row.done=input.checked;dirty=true;render();};
+      input.onchange=()=>{
+        if(expired()){render();return;}
+        if(row.id && row.done===list.base.groups[i][list.rows[i].indexOf(row)].done && Checklist.changeCount(list)>=250){
+          input.checked=row.done;note('Save this batch before making more changes.');return;
+        }
+        row.done=input.checked;dirty=true;render();
+      };
       const time = document.createElement('time');
       const url=calendarURL(row.event?.url);
-      const value=eventLabel(row.time,url?row.event:null,$('zone').value==='local',row.day);
+      const value=eventLabel(row.time,url?row.event:null,$('zone').value==='local',row.effectiveDay??row.day);
       time.textContent = [i===1?'':row.day,value].filter(Boolean).join(' ') || (url?'Calendar':'');
       label.append(input, row.title, time);
       const line=document.createElement('div');
@@ -58,6 +78,7 @@ function render() {
   }
   if(!list.rows[1].length)$('groups').querySelector('h3').after('No tasks');
   note(dirty?'Unsaved edits in this tab.':'Local copy · No edits applied on your Mac.');
+  refreshExpiry();
 }
 $('open').onclick=()=>$('file').click();
 $('file').onchange=async event=>{
@@ -72,17 +93,23 @@ $('file').onchange=async event=>{
 document.querySelector('form').onsubmit=event=>{
   event.preventDefault();
   const title=$('title').value.trim();
-  if (!title) return;
+  if (expired()) return refreshExpiry();
+  if (!Checklist.validTitle(title)) return note('Use a single line of up to 500 characters.');
+  if (Checklist.changeCount(list)>=250) return note('Save this batch before adding another task.');
   list.rows[1].push({title,done:false,time:''}); $('title').value='';dirty=true;render();
 };
 $('save').onclick=()=>{
   try {
-    const data=new Blob([JSON.stringify(Checklist.proposal(list))],{type:'application/json'});
-    if (data.size>512000) throw Error('Proposal is too large.');
+    let recovery=expired();
+    let data=new Blob([JSON.stringify(recovery?Checklist.snapshot(list):Checklist.proposal(list))],{type:'application/json'});
+    if (!recovery && data.size>512000) {
+      recovery=true;
+      data=new Blob([JSON.stringify(Checklist.snapshot(list))],{type:'application/json'});
+    }
     const a=document.createElement('a');
-    a.href=URL.createObjectURL(data); a.download='checklist-proposal.json'; a.click();
+    a.href=URL.createObjectURL(data); a.download=recovery?'tasks.json':'checklist-proposal.json'; a.click();
     setTimeout(()=>URL.revokeObjectURL(a.href),30000);
-    dirty=false;note('Download requested. Confirm the file was saved before closing.');
+    dirty=false;note(recovery?'Snapshot requested for manual recovery only. Check the download.':'Download requested. Confirm the file was saved before closing.');
   } catch (e) {note(e.message);}
 };
 $('clear').onclick=()=>{

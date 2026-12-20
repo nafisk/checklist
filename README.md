@@ -78,7 +78,9 @@ Choose a regular folder to save directly inside it. Choose a Git checkout, inclu
 
 No account is required. Folder access is controlled by your Mac. Choosing a folder doesn’t give an agent access. For Apple devices, explicitly select the same private iCloud Drive folder on each device.
 
-See the [developer guide](standup/README.md) for file locations, tests and troubleshooting.
+## Working on Checklist
+
+Start with the [code map](standup/README.md#files-and-ownership) and [saved-list rules](standup/README.md#saved-list-rules). Run `sh verify.sh` for the quick checks and `sh verify.sh mac` for a signed test build, widget previews and a full proposal round trip. The [developer guide](standup/README.md) covers device tests and troubleshooting.
 
 ## Web, Android and MCP
 

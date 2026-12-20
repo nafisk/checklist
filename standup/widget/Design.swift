@@ -46,15 +46,11 @@ struct RowLayout {
     let stale: Bool
     let progress: String
 
-    static var eastern: Calendar {
-        var cal=Calendar(identifier:.gregorian)
-        cal.timeZone=TimeZone(identifier:"America/New_York")!
-        return cal
-    }
+    static var eastern: Calendar { SharedList.eastern }
 
     private static func appointment(_ item: Snapshot.Item, group:Int, base:Date) -> Date? {
         guard !item.done, !item.time.isEmpty else {return nil}
-        guard item.event?.differs(from: item.time, day: item.day) != true,
+        guard item.event?.differs(from: item.time, day: item.effectiveDay ?? item.day) != true,
               item.event?.cancelled != true, let minutes = TaskClock.minutes(item.time)?.first else {return nil}
         let hour = minutes / 60, minute = minutes % 60
         let cal=eastern
@@ -181,7 +177,7 @@ struct StandupView: View {
             Text(verbatim:item.title).font(.system(size:wide ? Palette.body:15)).foregroundStyle(item.done ? accent:.primary).lineLimit(1)
             Spacer(minLength:1)
             if !item.time.isEmpty || item.event != nil {
-                let time=item.event?.label(for:item.time,day:item.day,local:snapshot?.appearance?.localEvents == true) ?? TaskClock.label(item.time)
+                let time=item.event?.label(for:item.time,day:item.effectiveDay ?? item.day,local:snapshot?.appearance?.localEvents == true) ?? TaskClock.label(item.time)
                 let chip=Text(verbatim:(isNext ? "Next · " : "")+(time.isEmpty ? "Calendar" : time)+(item.event == nil ? "" : " ↗"))
                     .font(.system(size:wide ? Palette.detail:12,weight:isNext ? .semibold:.regular))
                     .foregroundStyle(isNext ? accent:.secondary).fixedSize()

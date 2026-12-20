@@ -21,30 +21,28 @@ struct Proposal {
     let agent: String
     let changes: [String]
 
-    static func today(_ now: Date) -> String {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "en_US_POSIX")
-        f.timeZone = TimeZone(identifier: "America/New_York")
-        f.dateFormat = "yyyy-MM-dd"
-        return f.string(from: now)
-    }
+    static func today(_ now: Date) -> String { SharedList.today(now) }
 
     static func digest(_ data: Data) -> String {
         Data(SHA256.hash(data: data)).base64EncodedString()
     }
 
     static func base(_ bytes: Data, selection: Selection, now: Date = Date(), includeEvents: Bool = false) throws -> Data {
-        let state = try checked(bytes)
-        let rows = state["groups"] as! [[[Any]]]
-        let events = includeEvents ? state["events"] as? [String: Any] : nil
-        let groups = rows.map { group in group.map { task -> [String:Any] in
-            var row = ["id": task[4], "title": task[0], "done": task[1], "day": task[2], "time": task[3]]
-            row["event"] = events?[task[4] as! String]
-            return row
-        }}
+        let list = try SharedList.read(bytes)
+        let groups = try list.groups.enumerated().map { section, tasks in
+            try tasks.map { task -> [String: Any] in
+                var row: [String: Any] = ["id": task.id, "title": task.title, "done": task.done,
+                                          "day": task.day, "time": task.time]
+                if includeEvents, let event = list.events?[task.id] {
+                    row["event"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(event))
+                    row["effectiveDay"] = SharedList.resolvedDay(task.day, group: section, base: list.date)
+                }
+                return row
+            }
+        }
         let base: [String: Any] = ["version": 1, "selectionID": selection.id.uuidString,
-            "baseRevision": state["revision"]!, "baseDigest": digest(bytes),
-            "savedDate": state["date"]!, "date": today(now), "groups": groups]
+            "baseRevision": list.revision, "baseDigest": digest(bytes),
+            "savedDate": list.date, "date": today(now), "groups": groups]
         return try JSONSerialization.data(withJSONObject: base, options: .sortedKeys)
     }
 
@@ -67,23 +65,31 @@ struct Proposal {
               CFGetTypeID(revision) != CFBooleanGetTypeID(),
               let edits = input["changes"] as? [[String: Any]], (1...250).contains(edits.count)
         else { throw ProposalError.invalid }
-        var state = try checked(before)
+        var list = try SharedList.read(before)
         let date = Self.today(now)
         guard input["selectionID"] as? String == selection.id.uuidString,
               input["baseDigest"] as? String == Self.digest(before),
-              let current = state["revision"] as? Int, current < Int.max, revision as? Int == current,
-              input["date"] as? String == date, let saved = state["date"] as? String, saved <= date
+              revision as? Int == list.revision, input["date"] as? String == date, list.date <= date
         else { throw ProposalError.stale }
         agent = try Self.text(input["agent"], limit: 60)
-        let original = state["groups"] as! [[[Any]]]
-        let ids = Set(original.joined().map { $0[4] as! String })
-        var modified = [String: [Any]]()
-        var additions = [[Any]]()
+        let ids = Set(list.groups.joined().map(\.id))
+        var modified = [String: TaskRow]()
+        var completions = [String: Bool]()
+        var additions = [TaskRow]()
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.timeZone = TimeZone(secondsFromGMT: 0)
         formatter.dateFormat = "yyyy-MM-dd"
         for edit in edits {
+            // A checkbox never supplies a replacement date, section, title or event.
+            if edit["op"] as? String == "complete" {
+                guard Set(edit.keys) == ["op", "id", "done"], let id = edit["id"] as? String,
+                      ids.contains(id), completions[id] == nil, modified[id] == nil,
+                      let done = edit["done"] as? NSNumber, CFGetTypeID(done) == CFBooleanGetTypeID()
+                else { throw ProposalError.invalid }
+                completions[id] = done.boolValue
+                continue
+            }
             let adding = edit["op"] as? String == "add"
             let fields: Set<String> = ["op","title","done","day","time"]
             guard adding || edit["op"] as? String == "set",
@@ -94,33 +100,33 @@ struct Proposal {
             else { throw ProposalError.invalid }
             let title = try Self.text(edit["title"], limit: 500)
             let time = try Self.text(edit["time"], limit: 80, allowEmpty: true)
-            let row: [Any] = [title, done, day, time]
             if adding {
-                additions.append(row + [UUID().uuidString])
+                additions.append(TaskRow(title: title, day: day, done: done.boolValue, time: time))
             } else {
-                guard let id = edit["id"] as? String, ids.contains(id), modified[id] == nil
-                else { throw ProposalError.invalid }
-                modified[id] = row + [id]
+                guard let id = edit["id"] as? String, ids.contains(id),
+                      modified[id] == nil, completions[id] == nil else { throw ProposalError.invalid }
+                modified[id] = TaskRow(title: title, day: day, done: done.boolValue, time: time, id: id)
             }
         }
-        guard saved == date || modified.count == ids.count else { throw ProposalError.rollover }
-        var groups = [[[Any]]](repeating: [], count: 3)
-        func insert(_ row: [Any]) {
-            let day = row[2] as! String
-            groups[day < date ? 0 : (day == date ? 1 : 2)].append(row)
+        guard list.date == date || modified.count == ids.count else { throw ProposalError.rollover }
+        var groups = [[TaskRow]](repeating: [], count: 3)
+        func insert(_ row: TaskRow) {
+            groups[row.day < date ? 0 : (row.day == date ? 1 : 2)].append(row)
         }
-        for (index, group) in original.enumerated() {
-            for old in group {
-                if let replacement = modified[old[4] as! String] { insert(replacement) }
-                else { groups[index].append(old) }
+        for (index, group) in list.groups.enumerated() {
+            for var row in group {
+                if let replacement = modified[row.id] { insert(replacement) }
+                else {
+                    if let done = completions[row.id] { row.done = done }
+                    groups[index].append(row)
+                }
             }
         }
-        for row in additions { insert(row) }
-        state["date"] = date
-        state["groups"] = groups
-        state["revision"] = current + 1
-        let result = try JSONSerialization.data(withJSONObject: state, options: .sortedKeys)
-        _ = try Brief.displayData(from: result)
+        additions.forEach(insert)
+        list.date = date
+        list.groups = groups
+        list.revision += 1
+        let result = try list.encoded()
         changes = try differences(before, result)
         guard !changes.isEmpty else { throw ProposalError.invalid }
         self.raw = raw
@@ -130,14 +136,11 @@ struct Proposal {
 
 // Stable IDs let two tasks with identical titles be reviewed independently.
 func differences(_ before: Data, _ after: Data) throws -> [String] {
-    func lines(_ state: [String: Any]) -> [(String, [String])] {
-        let groups = state["groups"] as! [[[Any]]]
-        return groups.enumerated().flatMap { index, group in
+    func lines(_ list: SharedList) -> [(String, [String])] {
+        list.groups.enumerated().flatMap { index, group in
             group.map { row in
-                let status = row[1] as! Bool ? "Done" : "Open"
                 let section = ["Earlier", "Today", "Upcoming"][index]
-                let fields = [section, status, "“" + (row[0] as! String) + "”", row[2] as! String, row[3] as! String]
-                return (row[4] as! String, fields)
+                return (row.id, [section, row.done ? "Done" : "Open", "“" + row.title + "”", row.day, row.time])
             }
         }
     }
@@ -153,20 +156,19 @@ func differences(_ before: Data, _ after: Data) throws -> [String] {
             (clean[3].isEmpty ? "" : " · Date " + clean[3]) +
             (clean[4].isEmpty ? "" : " · Time " + clean[4])
     }
-    let old = try checked(before), new = try checked(after)
+    let old = try SharedList.read(before), new = try SharedList.read(after)
     let previous = lines(old), next = lines(new)
-    let beforeEvents = old["events"] as? [String: NSDictionary] ?? [:]
-    let afterEvents = new["events"] as? [String: NSDictionary] ?? [:]
+    let beforeEvents = old.events ?? [:], afterEvents = new.events ?? [:]
     let from = Dictionary(uniqueKeysWithValues: previous), to = Dictionary(uniqueKeysWithValues: next)
     var changes = [String]()
-    if let a = old["date"] as? String, let b = new["date"] as? String, a != b {
-        changes.append("Start day    " + a + " → " + b)
+    if old.date != new.date {
+        changes.append("Start day    " + old.date + " → " + new.date)
     }
     for (id, line) in previous where to[id] == nil { changes.append("Remove    " + display(line)) }
     for (id, line) in next {
         if beforeEvents[id] != afterEvents[id], from[id] != nil {
             let event = afterEvents[id]
-            let status = event == nil ? "Unlinked" : event?["cancelled"] as? Bool == true ? "Canceled" : "Updated"
+            let status = event == nil ? "Unlinked" : event?.cancelled == true ? "Canceled" : "Updated"
             changes.append("Calendar · " + status + "    " + display(line))
         }
         if let was = from[id] {

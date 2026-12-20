@@ -8,12 +8,9 @@ struct Version: Codable, Sendable {
     let changes: [String]
 
     func restored(over current: Data) throws -> Data {
-        var state = try checked(before)
-        guard let revision = try checked(current)["revision"] as? Int, revision < Int.max else {
-            throw StorageError.changed
-        }
-        state["revision"] = revision + 1
-        return try JSONSerialization.data(withJSONObject: state, options: .sortedKeys)
+        var list = try SharedList.read(before)
+        list.revision = try SharedList.read(current).revision + 1
+        return try list.encoded()
     }
 }
 

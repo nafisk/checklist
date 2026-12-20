@@ -23,7 +23,8 @@ struct Provider: TimelineProvider {
     }
     func getTimeline(in context: Context, completion: @escaping (Timeline<Entry>) -> Void) {
         getSnapshot(in: context) { entry in
-            completion(Timeline(entries: [entry], policy: .after(Date().addingTimeInterval(900))))
+            let midnight = SharedList.eastern.dateInterval(of: .day, for: entry.date)?.end ?? .distantFuture
+            completion(Timeline(entries: [entry], policy: .after(min(midnight, entry.date.addingTimeInterval(900)))))
         }
     }
 }
@@ -40,7 +41,7 @@ struct ChecklistCard: View {
                 let rows = list.groups[1]
                 let limit = max(1,(family == .systemSmall ? 2 : family == .systemMedium ? 3 : 8) / (textSize >= .xxLarge ? 2 : 1))
                 HStack {
-                    Text(entry.cached ? "Cached" : (list.date == SharedList.today() ? "Today" : list.date)).bold()
+                    Text(entry.cached ? (list.date == SharedList.today() ? "Cached" : "Cached · " + list.date) : (list.date == SharedList.today() ? "Today" : list.date)).bold()
                     Spacer()
                     Text("\(rows.filter(\.done).count)/\(rows.count)").foregroundStyle(palette.accent)
                 }
@@ -60,7 +61,8 @@ struct ChecklistCard: View {
                         Spacer(minLength: 0)
                         if family != .systemSmall {
                             let event = list.events?[row.id]
-                            let time = event?.label(for: row.time, day: row.day, local: entry.appearance.localEvents) ?? TaskClock.label(row.time)
+                            let day = SharedList.resolvedDay(row.day, group: 1, base: list.date)
+                            let time = event?.label(for: row.time, day: day, local: entry.appearance.localEvents) ?? TaskClock.label(row.time)
                             if let url = event?.destination {
                                 Link((time.isEmpty ? "Calendar" : time) + " ↗", destination: url)
                                     .foregroundStyle(palette.accent).font(.caption).lineLimit(1)

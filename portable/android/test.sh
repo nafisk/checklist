@@ -9,6 +9,8 @@ adb="${ANDROID_HOME:-$HOME/Library/Android/sdk}/platform-tools/adb"
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
 cp -R res *.java tests/WidgetTest.java build.sh AndroidManifest.xml "$out/"
+mkdir -p "$out/res/raw"
+cp ../../design/contracts.json "$out/res/raw/contracts.json"
 cd "$out"
 # A separate package keeps synthetic edits out of the user's installed app.
 python3 - <<'PY'

@@ -7,9 +7,20 @@ enum Preview {
     @MainActor
     static func main() throws {
         let root = URL(fileURLWithPath:CommandLine.arguments[1])
-        let noEvents = try Snapshot.filtered(["date":"2026-12-19","events":NSNull(),
-            "groups":[[],[["Task",false,"","","example"]],[]] as [[[Any]]]])
-        precondition(noEvents.groups[1][0].event == nil)
+        let json = #"{"date":"2026-12-19","events":null,"revision":0,"deleted":[],"groups":[[],[["Task",false,"","","example"]],[]]}"#
+        var list = try SharedList.read(Data(json.utf8))
+        func token() throws -> String? { try Snapshot.filtered(list).groups.joined().first?.token }
+        let initial = try token()
+        list.groups[2].append(TaskRow(title:"Unrelated",day:""))
+        let unchanged = try token()
+        list.events = ["example":CalendarEvent(url:"https://calendar.google.com/calendar/event?eid=abc",day:list.date,time:"")]
+        let linked = try token()
+        list.events?["example"]?.cancelled = true
+        let canceled = try token()
+        list.groups[0] = list.groups[1]
+        list.groups[1] = []
+        let moved = try token()
+        precondition(initial == unchanged && linked != initial && canceled != linked && moved != canceled)
         let height: CGFloat = 344
         let now=ISO8601DateFormatter().date(from:"2026-12-19T14:00:00Z")!
         func layout(_ groups:[[Snapshot.Item]]) -> RowLayout {

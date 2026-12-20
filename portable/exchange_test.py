@@ -31,6 +31,7 @@ with tempfile.TemporaryDirectory() as home:
         list.rows[1].push({title:'Write notes',done:false,time:''});
         process.stdout.write(JSON.stringify(model.proposal(list)));
     """],input=base)
+    assert json.loads(draft)["changes"][0] == {"op":"complete","id":"fictional-id","done":True}
     subprocess.run([cli,"--check-proposal"],input=draft,check=True)
     session = {}
     def call(tool, args):
@@ -40,7 +41,7 @@ with tempfile.TemporaryDirectory() as home:
     public = json.loads(call("checklist_base",{}))
     assert "fictional-id" not in json.dumps(public)
     task = public["groups"][1][0]
-    change = dict(task, op="set", done=True, day=today)
+    change = dict(id=task["id"], op="complete", done=True)
     request = dict(proposal=dict(draft=public["draft"],agent="Example",changes=[change]))
     call("checklist_validate",request)
     call("checklist_propose",request)

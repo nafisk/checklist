@@ -77,13 +77,15 @@ final class Appearance {
         if(destination(item)==null)return clock(raw);
         JSONObject event=item.optJSONObject("event");
         if(event.optBoolean("cancelled"))return "Canceled";
-        String day=item.optString("day");
-        if((day.length()==10 && !event.optString("day").equals(day)) ||
-           !clock(raw).equals(clock(event.optString("time"))))return "Check event";
+        String day=item.optString("effectiveDay",item.optString("day"));
+        if((!event.optString("day").equals(day)) ||
+           !clock(raw).equals(clock(event.optString("time"))))return (raw.isEmpty()?"":clock(raw)+" · ")+"Check event";
         long start=event.optLong("start",-1),end=event.optLong("end",-1);
         if(start>=0 && start<=4102444800L &&
                 c.getSharedPreferences("appearance",0).getBoolean("local",false)) {
             ZonedDateTime first=Instant.ofEpochSecond(start).atZone(ZoneId.systemDefault());
+            if(!first.withZoneSameInstant(ZoneId.of("America/New_York")).toLocalDate().toString().equals(event.optString("day")))
+                return raw.isEmpty()?"Calendar":clock(raw);
             String prefix=first.toLocalDate().toString().equals(event.optString("day"))?"":first.toLocalDate().toString().substring(5)+" ";
             String until=end>start && end<=start+86400?"–"+label(Instant.ofEpochSecond(end).atZone(first.getZone()).toLocalTime()):"";
             return prefix+label(first.toLocalTime())+until+" "+first.format(DateTimeFormatter.ofPattern("z",Locale.US));

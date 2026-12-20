@@ -67,17 +67,19 @@ check(task[0]==='Changed <example>' && task[1]===true && task[2]==='2026-12-20' 
  check(date==='2026-12-20' && state().groups[1][0][3]==='6 PM','Sunday appointment promoted');
  check(state().groups[0][0][1] && state().groups[2][0][2]==='2026-12-21','done and later');
  check(!undoDay.hidden,'undo day available');
- await undoDay.onclick();
+ const undoing=undoDay.onclick();
+ check(await prepareQuit() && date==='2026-12-19','quit waits for undo');resumeEditor();await undoing;
  check(JSON.stringify({...state(),revision:before.revision})===JSON.stringify(before),'undo rollover returns original ids and rows');
  return 'ok';
 }
-for(const [raw,begin,end] of [['11:30–12 PM','11:30','12:00'],['3:15–5 PM','15:15','17:00'],['11:30 AM–1 PM','11:30','13:00']]){
+for(const [raw,begin,end] of [['11–12 AM','23:00','00:00'],['2','',''],['0 AM','',''],['11:30–12 PM','11:30','12:00'],['3:15–5 PM','15:15','17:00'],['11:30 AM–1 PM','11:30','13:00']]){
  let result;
  const {picker}=schedulePicker(document.body,'2026-12-19',raw,1,(d,t)=>result=t,()=>{});
  const inputs=picker.querySelectorAll('input');
  check(inputs[0].value===begin && inputs[1].value===end,'range '+raw);
  picker.querySelector('[data-date="2026-12-20"]').click();picker.querySelector('.apply').click();
- check(result===raw,'date-only change');picker.remove();
+ if(begin==='23:00')check(picker.querySelector('.apply').disabled,'overnight interval requires a date');
+ else check(result===raw,'date-only change');picker.remove();
 }
 data.previewDate='2026-12-19';updateDay();
 await bridge.postMessage({action:'stageFixture'});

@@ -19,13 +19,26 @@ const Checklist = {
     }
     return {base, rows:structuredClone(base.groups)};
   },
+  validTitle(title) {
+    return !!title.trim() && [...title].length <= 500 && !/[\p{Cc}\p{Bidi_Control}\u2028\u2029]/u.test(title);
+  },
+  snapshot({base,rows}) {
+    return {date:base.date,tasks:rows[1].map(({title,time,done,day})=>({title,time,done,day}))};
+  },
+  changeCount({base, rows}) {
+    return rows[1].filter((row,i)=>!row.id || row.done!==base.groups[1][i].done).length;
+  },
   proposal({base, rows}) {
     if (base.date !== this.today()) throw Error('This list has expired. Export a fresh base.');
     const {version,selectionID,baseRevision,baseDigest,date} = base;
     const changes = [];
     rows[1].forEach(({id,title,done,time},i)=>{
       if (id && done === base.groups[1][i].done) return;
-      changes.push({op:id?'set':'add',id,title,done,time,day:date});
+      if (id) changes.push({op:'complete',id,done});
+      else {
+        if (!this.validTitle(title)) throw Error('Enter a single-line title up to 500 characters.');
+        changes.push({op:'add',title,done,time,day:date});
+      }
     });
     if (!changes.length || changes.length > 250) throw Error('Make 1–250 changes to Today before saving.');
     return {version,selectionID,baseRevision,baseDigest,date,agent:'Checklist Web',changes};

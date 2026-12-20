@@ -1,5 +1,26 @@
 import Foundation
 
+// An intent may finish while a foreground read is still in progress.
+struct RefreshGate {
+    private(set) var busy = false
+    private var pending = false
+
+    mutating func begin() -> Bool {
+        guard !busy else { return false }
+        busy = true
+        return true
+    }
+    mutating func requestRefresh() -> Bool {
+        if busy { pending = true }
+        return !busy
+    }
+    mutating func finish() -> Bool {
+        busy = false
+        defer { pending = false }
+        return pending
+    }
+}
+
 struct MobileState: Codable, Sendable {
     var token = UUID()
     var bytes: Data
@@ -58,17 +79,32 @@ struct MobileStore: Sendable {
         return try body(dir.appendingPathComponent("standup.json"), refreshed)
     }
 
-    func connect(_ directory: URL, replacing token: UUID) throws -> MobileState {
+    // Recovery is explicit. Never overwrite a readable cache or discard damaged bytes.
+    private func preserveDamagedCache() throws {
+        guard FileManager.default.fileExists(atPath: cache.path) else { return }
+        let data = try Data(contentsOf: cache)
+        if let current = try? JSONDecoder().decode(MobileState.self, from: data),
+           (try? current.list) != nil { throw ListIssue.changed }
+        let backup = folder.appendingPathComponent("damaged-" + UUID().uuidString + ".cache")
+        try data.write(to: backup, options: [.withoutOverwriting, .completeFileProtectionUntilFirstUserAuthentication])
+    }
+
+    func connect(_ directory: URL, replacing token: UUID?) throws -> MobileState {
         guard directory.startAccessingSecurityScopedResource() else { throw ListIssue.unavailable }
         defer { directory.stopAccessingSecurityScopedResource() }
         let bookmark = try directory.bookmarkData(options: [], includingResourceValuesForKeys: nil, relativeTo: nil)
         let data = try CoordinatedList.read(directory.appendingPathComponent("standup.json"))
         _ = try SharedList.read(data)
         return try locked {
-            let old = try cached()
-            guard old.token == token else { throw ListIssue.changed }
-            if old.bookmark == nil {
-                try old.bytes.write(to: folder.appendingPathComponent("local.json"), options: .atomic)
+            if let token {
+                let old = try cached()
+                guard old.token == token else { throw ListIssue.changed }
+                if old.bookmark == nil {
+                    try old.bytes.write(to: folder.appendingPathComponent("local.json"),
+                                        options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+                }
+            } else {
+                try preserveDamagedCache()
             }
             return try persist(MobileState(bytes: data, bookmark: bookmark))
         }
@@ -76,18 +112,30 @@ struct MobileStore: Sendable {
 
     func disconnect() throws -> MobileState {
         try locked {
-            guard try cached().bookmark != nil else { throw ListIssue.changed }
-            return try persist(MobileState(bytes: Data(contentsOf: folder.appendingPathComponent("local.json"))))
+            let local = try Data(contentsOf: folder.appendingPathComponent("local.json"))
+            _ = try SharedList.read(local)
+            if let current = try? lastKnown() {
+                guard current.bookmark != nil else { throw ListIssue.changed }
+            } else {
+                try preserveDamagedCache()
+            }
+            return try persist(MobileState(bytes: local))
         }
     }
 
     func read() throws -> MobileState {
-        var state = try locked { try cached() }
+        // An atomic cache read doesn't need to queue behind a coordinated iCloud write.
+        var state = try FileManager.default.fileExists(atPath: cache.path) ? lastKnown() : locked { try cached() }
         guard let bookmark = state.bookmark else { return state }
         let (data, updated) = try access(bookmark) { (try CoordinatedList.read($0), $1) }
+        if state.bytes == data && updated == bookmark {
+            guard try lastKnown().token == state.token else { throw ListIssue.changed }
+            return state
+        }
         return try locked {
-            guard try cached().token == state.token else { throw ListIssue.changed }
-            if state.bytes == data && updated == bookmark { return state }
+            let latest = try cached()
+            if latest.bytes == data && latest.bookmark == updated { return latest }
+            guard latest.token == state.token else { throw ListIssue.changed }
             state.bytes = data
             state.bookmark = updated
             state.token = UUID()
@@ -102,7 +150,7 @@ struct MobileStore: Sendable {
             var list = try state.list
             try change(&list)
             list.revision += 1
-            let next = try JSONEncoder().encode(list)
+            let next = try list.encoded()
             _ = try SharedList.read(next)
             if let bookmark = state.bookmark {
                 try access(bookmark) { file, refreshed in
