@@ -73,6 +73,16 @@ import AppKit
         let retained = try store.read(list)
         precondition(!rejected && retained == after)
         try store.stage(changes, selection: list)
+        var second = edit
+        second["id"] = rows[0][4]
+        _ = try Proposal(payload(older, [edit, second]), selection: list, before: older)
+        let staleUI = ReviewUI(store: store, selection: list, snapshot: original, answer: { _ in
+            fatalError("Stale editor offered to discard valid proposal")
+        })
+        do { _ = try await staleUI.review(); fatalError("Outdated review") } catch StorageError.changed {}
+        do { _ = try await staleUI.history(); fatalError("Outdated restore") } catch StorageError.changed {}
+        let badFile = store.historyFolder(list).appendingPathComponent("broken.json")
+        try Data("broken".utf8).write(to: badFile)
         let restore = ReviewUI(store: store, selection: list, snapshot: after, answer: { alert in
             alert.accessoryView is NSPopUpButton ? .alertFirstButtonReturn : .alertSecondButtonReturn
         })
@@ -82,6 +92,7 @@ import AppKit
         precondition(restored && priorState["revision"] as? Int == 2 && priorState["date"] as? String == Proposal.today(yesterday))
         rejects { try store.save(preview.result, replacing: after, selection: list, proposal: preview) }
         try store.discard(changes, selection: list)
+        try fm.removeItem(at: badFile)
         let history = try store.versions(list)
         let version = try JSONDecoder().decode(Version.self, from: Data(contentsOf: history.last!))
         precondition(history.count == 2 && version.actor == "Approved proposal · Example assistant" && version.before == original)
@@ -95,6 +106,11 @@ import AppKit
         }
         let retainedCount = try store.versions(list).count
         precondition(retainedCount == 30)
+        try original.write(to: list.file, options: .atomic)
+        try store.save(after, replacing: original, selection: list)
+        let latest = try store.versions(list)
+        let newest = try JSONDecoder().decode(Version.self, from: Data(contentsOf: latest[0]))
+        precondition(newest.before == original && latest.contains(history.last!) && latest.count == 30)
         print("PASS: private staging, native review, explicit approval, stale and invalid changes, rollover, history and restore")
     }
 }

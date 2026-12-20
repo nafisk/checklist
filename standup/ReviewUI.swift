@@ -30,11 +30,11 @@ struct ReviewUI {
     func review() async throws -> Bool {
         let url = store.inbox(selection)
         guard FileManager.default.fileExists(atPath: url.path) else { throw ProposalError.missing }
+        guard try store.read(selection) == snapshot else { throw StorageError.changed }
         let bytes = try Data(contentsOf: url)
         let alert = NSAlert()
         let proposal: Proposal
         do {
-            guard try store.read(selection) == snapshot else { throw StorageError.changed }
             proposal = try Proposal(bytes, selection: selection, before: snapshot)
         } catch {
             alert.messageText = "This proposal can’t be applied"
@@ -65,6 +65,7 @@ struct ReviewUI {
     }
 
     func history() async throws -> Bool {
+        guard try store.read(selection) == snapshot else { throw StorageError.changed }
         let files = try store.versions(selection)
         let alert = NSAlert()
         alert.messageText = "Change history"
@@ -76,16 +77,22 @@ struct ReviewUI {
         alert.informativeText = "Choose a change to see what happened or restore the list from just before it. Up to 30 changes are kept on this Mac."
         let menu = NSPopUpButton(frame: NSRect(x: 0, y: 0, width: 440, height: 30))
         let decoder = JSONDecoder()
+        var readable = [Version]()
         for file in files {
-            let version = try decoder.decode(Version.self, from: Data(contentsOf: file))
-            menu.addItem(withTitle: "#\(version.revision + 1) · " +
+            guard let data = try? Data(contentsOf: file),
+                  let version = try? decoder.decode(Version.self, from: data),
+                  (try? checked(version.before)) != nil else { continue }
+            readable.append(version)
+            menu.addItem(withTitle: "\(readable.count).  #\(version.revision + 1) · " +
                 version.timestamp.formatted(date: .abbreviated, time: .standard) + " · " + version.actor)
         }
+        guard !readable.isEmpty else { throw InvalidState() }
+        if readable.count < files.count { alert.informativeText += " Some damaged entries were skipped." }
         alert.accessoryView = menu
         alert.addButton(withTitle: "View change")
         alert.addButton(withTitle: "Cancel")
-        guard ask(alert) == .alertFirstButtonReturn else { return false }
-        let version = try decoder.decode(Version.self, from: Data(contentsOf: files[menu.indexOfSelectedItem]))
+        guard ask(alert) == .alertFirstButtonReturn, readable.indices.contains(menu.indexOfSelectedItem) else { return false }
+        let version = readable[menu.indexOfSelectedItem]
         let restored = try version.restored(over: snapshot)
         let preview = NSAlert()
         preview.messageText = "Restore the list before this change?"

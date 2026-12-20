@@ -49,3 +49,5 @@ fi
 test ! -s "$out/invalid.html"
 echo "PASS: standalone HTML, safe task text and failed render without output"
 echo "$out"
+swiftc -DCLI_FIXTURE -swift-version 6 -warnings-as-errors widget/Snapshot.swift ChecklistStore.swift History.swift Proposals.swift Repository.swift Brief.swift StorageUI.swift ReviewUI.swift main.swift -o "$out/cli-fixture"
+/usr/bin/python3 -IB ProposalCLI.py "$out/cli-fixture"
