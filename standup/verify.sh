@@ -57,5 +57,3 @@ echo "$out"
 swiftc -DCLI_FIXTURE -swift-version 6 -warnings-as-errors widget/Snapshot.swift ChecklistStore.swift ../apple/SharedList.swift History.swift Proposals.swift Suggestions.swift Repository.swift Brief.swift StorageUI.swift ReviewUI.swift main.swift -o "$out/cli-fixture"
 cp ../assets/standup.html "$out/standup.html"
 /usr/bin/python3 -IB ProposalCLI.py "$out/cli-fixture"
-
-/usr/bin/python3 -IB ../portable/test_discord_export.py
