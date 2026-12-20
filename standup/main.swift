@@ -43,9 +43,8 @@ private func writeSnapshot(_ selection: Selection) throws {
     }
 }
 
-// The app serializes editor and widget writes on the main actor. An old tap may
+// The store serializes editor and widget writes. An old tap may
 // survive edits to other rows but can never target a renamed, removed or changed row.
-@MainActor
 func setCompletion(from url:URL) throws {
     let rendered=try JSONDecoder().decode(Snapshot.self,from:Data(contentsOf:widgetFile))
     let selection = try store.active()
@@ -53,7 +52,6 @@ func setCompletion(from url:URL) throws {
           let item=rendered.groups.joined().first(where:{$0.completionURL?.absoluteString==url.absoluteString}),
           let token=item.token else {throw InvalidState()}
     let completed = !item.done
-    defer { if !testing { editor.checkForChanges() } }
     let bytes=try store.read(selection)
     var state=try checked(bytes)
     let snapshot=try Snapshot.filtered(state)
@@ -170,6 +168,8 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
     private var reviewed: Data?
     private var quitRequest: UUID?
     private var needsReload = false
+    private var storageBusy = false
+    private var pendingClicks = 0
     private var requestedEditor=false
     private var checkboxLaunch=false
     private var finishedLaunching=false
@@ -234,18 +234,23 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
         guard urls.count==1,let url=urls.first else {return}
         if url.scheme=="nafis-standup",url.host=="check" {
             checkboxLaunch=true
-            do {try setCompletion(from:url)}
-            catch {
-                NSSound.beep()
-                WidgetCenter.shared.reloadTimelines(ofKind:Snapshot.kind)
-            }
-            if !requestedEditor && !testing {
-                // A link can launch the app without an editor. Exit after WidgetKit
-                // has received the reload unless the user also requested the editor.
-                WidgetCenter.shared.getCurrentConfigurations { _ in
-                    Task { @MainActor in self.endCheckboxLaunch() }
+            guard !storageBusy else { NSSound.beep(); return }
+            if testing { try? setCompletion(from: url); return }
+            pendingClicks += 1
+            Task {
+                do { try await Task.detached { try setCompletion(from: url) }.value }
+                catch {
+                    NSSound.beep()
+                    WidgetCenter.shared.reloadTimelines(ofKind: Snapshot.kind)
                 }
-                DispatchQueue.main.asyncAfter(deadline:.now()+3) {self.endCheckboxLaunch()}
+                pendingClicks -= 1
+                checkForChanges()
+                if !requestedEditor {
+                    WidgetCenter.shared.getCurrentConfigurations { _ in
+                        Task { @MainActor in self.endCheckboxLaunch() }
+                    }
+                    DispatchQueue.main.asyncAfter(deadline: .now()+3) { self.endCheckboxLaunch() }
+                }
             }
             return
         }
@@ -255,7 +260,7 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
     }
 
     private func endCheckboxLaunch() {
-        if checkboxLaunch && !requestedEditor && !testing {app.terminate(nil)}
+        if checkboxLaunch && pendingClicks == 0 && !requestedEditor && !testing {app.terminate(nil)}
     }
 
     private func focusCapture() {
@@ -266,7 +271,7 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
     }
 
     func checkForChanges() {
-        guard loaded, quitRequest == nil, !testing else {return}
+        guard loaded, !storageBusy, quitRequest == nil, !testing else {return}
         view.callAsyncJavaScript("updateDay(); await checkExternal(); return true",arguments:[:],in:nil,in:.page) { [weak self] _ in
             self?.focusCapture()
         }
@@ -280,6 +285,7 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard !storageBusy, pendingClicks == 0 else { return .terminateCancel }
         guard loaded else {return .terminateNow}
         guard quitRequest == nil else {return .terminateLater}
         let request=UUID()
@@ -310,7 +316,7 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
             alert.addButton(withTitle:"Keep Editing")
             alert.addButton(withTitle:"Discard and Quit")
             if alert.runModal() != .alertSecondButtonReturn {
-                view.evaluateJavaScript("resumeEditor()")
+                view.evaluateJavaScript("resumeEditor()", completionHandler: nil)
                 app.reply(toApplicationShouldTerminate:false)
                 return
             }
@@ -350,18 +356,39 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
     }
 
     private func createEditor(present:Bool=true) {
+        guard !storageBusy else { return }
+        storageBusy = true
+        Task { await openEditor(present: present) }
+    }
+
+    private func openEditor(present: Bool) async {
+        defer { storageBusy = false }
+
         do {
             if testing {
                 try store.createFolder(store.support)
                 let sample = #"{"date":"2026-12-19","revision":0,"deleted":[],"groups":[[["Example",false,"","","old"]],[],[]]}"#
                 try Data(sample.utf8).write(to: store.local, options: .withoutOverwriting)
             }
-            if let saved = try store.configured() {
-                selection = saved
-            } else if let found = try store.discover() {
-                selection = try store.select(found.file, action: .open, expected: nil)
-            } else {
-                selection = try store.select(store.local, action: .create(Date()), expected: nil)
+            let ui = StorageUI(store: store)
+            if !testing && present { app.setActivationPolicy(.regular); app.activate() }
+            while selection == nil {
+                do {
+                    guard let opened = try await ui.start() else {
+                        storageBusy = false
+                        app.terminate(nil)
+                        return
+                    }
+                    selection = opened.selection
+                    if opened.created { captureGroup = 1 }
+                } catch {
+                    if testing { throw error }
+                    if !ui.retrySetup(error) {
+                        storageBusy = false
+                        app.terminate(nil)
+                        return
+                    }
+                }
             }
             let conf = WKWebViewConfiguration()
             conf.websiteDataStore = .nonPersistent()
@@ -381,6 +408,8 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
                 window.setFrameAutosaveName("Standup")
                 let menu = NSMenu()
                 let appMenu = NSMenu()
+                appMenu.addItem(withTitle:"Settings…",action:#selector(storageSettings),keyEquivalent:",").target=self
+                appMenu.addItem(withTitle:"Refresh Widget",action:#selector(retryWidget),keyEquivalent:"r").target=self
                 appMenu.addItem(withTitle:"Quick Capture",action:#selector(quickCapture),keyEquivalent:"n").target=self
                 appMenu.addItem(withTitle:"Quit Checklist",action:#selector(NSApplication.terminate(_:)),keyEquivalent:"q")
                 let appItem = NSMenuItem(); menu.addItem(appItem); appItem.submenu = appMenu
@@ -401,7 +430,7 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
                 window.desktopMenu.addItem(withTitle:"Quit Checklist",action:#selector(NSApplication.terminate(_:)),keyEquivalent:"q").target = app
                 let displayItem = NSMenuItem(); menu.addItem(displayItem); displayItem.submenu = display
                 app.mainMenu = menu
-                if present {showEditor()}
+                if present || requestedEditor || captureGroup != nil {showEditor()}
             } else {
                 let original = window.collectionBehavior
                 let frame = window.frame
@@ -424,14 +453,52 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
                 print("PASS: widget activation and reopen restore the same editor above desktop widgets")
             }
             try render()
-        } catch { stop(error) }
+        } catch { storageBusy = false; stop(error) }
+    }
+
+    @objc private func retryWidget() {
+        do {
+            try publishWidget(selection)
+            window.title = "Checklist"
+            needsReload = true
+        } catch { window.title = "Checklist · Widget refresh failed, retry with ⌘R" }
+    }
+
+    @objc private func storageSettings() {
+        guard loaded, !storageBusy, pendingClicks == 0, quitRequest == nil else { NSSound.beep(); return }
+        storageBusy = true
+        Task {
+            defer { storageBusy = false }
+            let ui = StorageUI(store: store)
+            do {
+                let ready: Bool = await withCheckedContinuation { continuation in
+                    view.callAsyncJavaScript("return !checking && await prepareQuit()", arguments: [:], in: nil, in: .page) {
+                        continuation.resume(returning: (try? $0.get() as? Bool) == true)
+                    }
+                }
+                guard ready else {
+                    let alert = NSAlert()
+                    alert.messageText = "Finish your edit or review before switching lists."
+                    alert.runModal()
+                    _ = try? await view.evaluateJavaScript("resumeEditor()")
+                    return
+                }
+                if let opened = try await ui.settings(selection, snapshot: snapshot) {
+                    selection = opened.selection
+                    reviewed = nil
+                    do { try render() } catch { storageBusy = false; stop(error) }
+                    return
+                }
+            } catch { ui.explain(error) }
+            _ = try? await view.evaluateJavaScript("resumeEditor()")
+        }
     }
 
     func render() throws {
         snapshot = try store.read(selection)
         let state = try checked(snapshot)
         revision = state["revision"] as! Int
-        do {try publishWidget(selection)} catch {window?.title="Checklist · Widget refresh failed"}
+        retryWidget()
         let html = try Brief.html(with: snapshot)
         loaded = false
         view.loadHTMLString(html, baseURL: nil)
@@ -479,9 +546,19 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
             }
             guard let json=resolving ? request?["json"] : message.body as? String else {throw InvalidState()}
             let bytes=Data(json.utf8)
-            let state = try store.save(bytes, replacing: disk, selection: selection)
-            adopt(state,bytes)
-            if resolving {replyHandler(true,nil)} else {replyHandler(revision,nil)}
+            let current = selection!
+            Task {
+                do {
+                    try await Task.detached {
+                        _ = try store.save(bytes, replacing: disk, selection: current)
+                    }.value
+                    guard current == selection else { throw StorageError.changed }
+                    adopt(try checked(bytes), bytes)
+                    if resolving {replyHandler(true,nil)} else {replyHandler(revision,nil)}
+                } catch {
+                    replyHandler(nil, (error as? LocalizedError)?.errorDescription ?? "Check the file and its permissions.")
+                }
+            }
         } catch { replyHandler(nil,"Save failed. Check file permissions.") }
     }
 
@@ -489,11 +566,7 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
         snapshot=bytes
         revision=state["revision"] as! Int
         reviewed=nil
-        do {
-            try publishWidget(selection)
-            needsReload=true
-            window.title="Checklist"
-        } catch {window.title="Checklist · Saved, widget refresh failed"}
+        retryWidget()
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {

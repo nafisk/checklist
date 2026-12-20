@@ -37,18 +37,20 @@ The first command counts configured widgets. The second rebuilds the snapshot an
 
 | File | What it does |
 | --- | --- |
-| [ChecklistStore.swift](ChecklistStore.swift) | Finds the checklist, creates it on first launch and checks revisions before saving |
+| [ChecklistStore.swift](ChecklistStore.swift) | Resolves storage, verifies moves and checks revisions before saving |
+| [StorageUI.swift](StorageUI.swift) | Handles first launch, Settings and recovery |
+| [Repository.swift](Repository.swift) | Locates the nearest repository and checks its index and ignore rules |
 | [main.swift](main.swift) | Runs the editor, handles widget links and publishes snapshots |
 | [standup.html](../assets/standup.html) | Draws the editor and handles task interactions |
 | [Design.swift](widget/Design.swift) | Lays out the widget and selects visible tasks |
 | [Snapshot.swift](widget/Snapshot.swift) | Defines the snapshot format and sample tasks |
 | [OrganizerWidget.swift](widget/OrganizerWidget.swift) | Schedules WidgetKit refreshes |
 
-New installations use `~/Library/Application Support/Stand-up Checklist/`. Back up **standup.json**. It contains the brief date, a revision, deleted IDs and three ordered groups. Each task has a title, completion flag, day, time and stable ID. The revision detects conflicts. It cannot reconstruct earlier versions or tell you when a task was completed.
+The default location is `~/Library/Application Support/Stand-up Checklist/`. Back up **standup.json**. It contains the brief date, a revision, deleted IDs and three ordered groups. Each task has a title, completion flag, day, time and stable ID. The revision detects conflicts. It cannot reconstruct earlier versions or tell you when a task was completed.
 
-An existing installation keeps its original `Nafis Organizer/standup.json` under Application Support if the new checklist is absent. Keep the existing bundle identifiers and link scheme so installed widgets keep working.
+The app detects older lists in `Nafis Organizer/standup.json` under Application Support. If both default and legacy files exist without a saved selection, the user chooses one. Keep the existing bundle identifiers and link scheme so installed widgets keep working.
 
-**widget.json** is a disposable snapshot. The sandboxed extension can only read that file from the data folder. When you click a checkbox, the app checks the link against the current task before saving. Repeated clicks on an old snapshot are ignored.
+**widget.json** is a disposable snapshot. The sandboxed extension reads only that file at the original Application Support path, even after a move. When you click a checkbox, the app checks the link against the current task before saving. Repeated clicks on an old snapshot are ignored.
 
 ## Troubleshooting
 
@@ -69,3 +71,10 @@ The editor, widget links and CLI resolve the same selection. Application Support
 The host checks the selection, revision and original bytes under a lock before replacing a list. The lock coordinates Checklist processes only. Use the CLI for reads and the editor for changes. Another program writing JSON directly could bypass these checks.
 
 Switching lists rotates the selection ID. Even an identical copy gets new widget links. Moving copies the original to Recovery under Application Support, verifies the destination and updates the selection last. The previous file remains in place. Recovery copies capture the time of the move and do not track later edits.
+
+
+## Changing folders
+
+Open **Settings** with **⌘,**. Finish pending edits and conflict reviews first. A folder inside a Git worktree resolves to its nearest root. Checklist requires an untracked, ignored `.checklist/` there. It checks the index and effective ignore rules on open and before saving. With permission, it can append `/.checklist/` to the local exclude file shared by linked worktrees. It never stages or commits your data. If Git is missing or cannot confirm protection, choose a regular folder.
+
+If the volume is offline, reconnect it and reopen Checklist. **Locate** lets you select the folder again. **Restore** lets you choose a recovery copy and an empty destination. Use **Manage recovery copies** to reveal old copies in Finder and remove any you no longer need. For a stale widget after switching, press **⌘R** in the editor.
