@@ -63,7 +63,7 @@ func setCompletion(from url:URL) throws {
             state["groups"]=groups
             state["revision"]=revision+1
             let updated=try JSONSerialization.data(withJSONObject:state,options:[.sortedKeys])
-            try store.save(updated, replacing: bytes, selection: selection)
+            try store.save(updated, replacing: bytes, selection: selection, actor: "Widget")
             try publishWidget(selection)
             return
         }
@@ -87,6 +87,39 @@ func reportWidgetStatus() -> Never {
     }
     DispatchQueue.main.asyncAfter(deadline:.now()+8) { print("WidgetKit timed out"); exit(1) }
     dispatchMain()
+}
+
+// Staging never opens a window or writes to the task file. Approval is native-only.
+if let command = CommandLine.arguments.dropFirst().first,
+   ["--proposal-base", "--check-proposal", "--propose", "--proposal-status"].contains(command) {
+    do {
+        guard CommandLine.arguments.count == 2 else { throw ProposalError.invalid }
+        let selection = try store.active()
+        let before = try store.read(selection)
+        let inbox = store.inbox(selection)
+        switch command {
+        case "--proposal-base":
+            FileHandle.standardOutput.write(try Proposal.base(before, selection: selection))
+        case "--proposal-status":
+            if !fm.fileExists(atPath: inbox.path) { print("none") }
+            else if (try? Proposal(Data(contentsOf: inbox), selection: selection, before: before)) != nil { print("pending") }
+            else { print("stale") }
+        default:
+            let raw = FileHandle.standardInput.readDataToEndOfFile()
+            let draft = try Proposal(raw, selection: selection, before: before)
+            if command == "--propose" {
+                try store.stage(raw, selection: selection)
+                print("Pending review in Checklist. No tasks changed.")
+            } else {
+                print("Valid proposal. Review lines:", draft.changes.count)
+            }
+        }
+        exit(0)
+    } catch {
+        let message = (error as? LocalizedError)?.errorDescription ?? "Cannot read the list or proposal."
+        FileHandle.standardError.write(Data((message + "\n").utf8))
+        exit(1)
+    }
 }
 
 // Finish read-only commands before starting AppKit or creating any data files.
@@ -272,6 +305,7 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
 
     func checkForChanges() {
         guard loaded, !storageBusy, quitRequest == nil, !testing else {return}
+        updateProposalButton()
         view.callAsyncJavaScript("updateDay(); await checkExternal(); return true",arguments:[:],in:nil,in:.page) { [weak self] _ in
             self?.focusCapture()
         }
@@ -408,6 +442,10 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
                 window.setFrameAutosaveName("Standup")
                 let menu = NSMenu()
                 let appMenu = NSMenu()
+                let proposalItem = appMenu.addItem(withTitle:"Review Proposal…",action:#selector(reviewProposal),keyEquivalent:"p")
+                proposalItem.target = self
+                proposalItem.keyEquivalentModifierMask = [.command, .shift]
+                appMenu.addItem(withTitle:"Change History…",action:#selector(showHistory),keyEquivalent:"").target=self
                 appMenu.addItem(withTitle:"Settings…",action:#selector(storageSettings),keyEquivalent:",").target=self
                 appMenu.addItem(withTitle:"Refresh Widget",action:#selector(retryWidget),keyEquivalent:"r").target=self
                 appMenu.addItem(withTitle:"Quick Capture",action:#selector(quickCapture),keyEquivalent:"n").target=self
@@ -464,11 +502,22 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
         } catch { window.title = "Checklist · Widget refresh failed, retry with ⌘R" }
     }
 
-    @objc private func storageSettings() {
+    private func updateProposalButton() {
+        guard loaded, let selection else { return }
+        let hidden = !fm.fileExists(atPath: store.inbox(selection).path)
+        view.evaluateJavaScript("document.getElementById('proposal').hidden = " + String(hidden))
+    }
+
+    private enum Panel { case settings, proposal, history }
+    @objc private func storageSettings() { presentPanel(.settings) }
+    @objc private func reviewProposal() { presentPanel(.proposal) }
+    @objc private func showHistory() { presentPanel(.history) }
+
+    private func presentPanel(_ panel: Panel) {
         guard loaded, !storageBusy, pendingClicks == 0, quitRequest == nil else { NSSound.beep(); return }
         storageBusy = true
         Task {
-            defer { storageBusy = false }
+            defer { storageBusy = false; updateProposalButton() }
             let ui = StorageUI(store: store)
             do {
                 let ready: Bool = await withCheckedContinuation { continuation in
@@ -483,8 +532,17 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
                     _ = try? await view.evaluateJavaScript("resumeEditor()")
                     return
                 }
-                if let opened = try await ui.settings(selection, snapshot: snapshot) {
-                    selection = opened.selection
+                let review = ReviewUI(store: store, selection: selection, snapshot: snapshot)
+                let reload: Bool
+                switch panel {
+                case .proposal: reload = try await review.review()
+                case .history: reload = try await review.history()
+                case .settings:
+                    let opened = try await ui.settings(selection, snapshot: snapshot)
+                    if let opened { selection = opened.selection }
+                    reload = opened != nil
+                }
+                if reload {
                     reviewed = nil
                     do { try render() } catch { storageBusy = false; stop(error) }
                     return
@@ -514,8 +572,13 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
         do {
             guard message.frameInfo.isMainFrame, message.webView === view else {throw InvalidState()}
             let request=message.body as? [String:String]
-            let disk=try store.read(selection)
             let action=request?["action"]
+            if action == "reviewProposal" {
+                replyHandler(true,nil)
+                reviewProposal()
+                return
+            }
+            let disk=try store.read(selection)
             if testing,action == "fixture" {
                 var external=try checked(disk)
                 external["revision"]=(external["revision"] as! Int)+1
@@ -571,6 +634,7 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         loaded=true
+        updateProposalButton()
         focusCapture()
         guard testing else { return }
         do {

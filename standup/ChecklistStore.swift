@@ -187,7 +187,7 @@ struct ChecklistStore: Sendable {
     }
 
     @discardableResult
-    func save(_ bytes: Data, replacing previous: Data, selection: Selection) throws -> [String: Any] {
+    func save(_ bytes: Data, replacing previous: Data, selection: Selection, actor: String = "Editor", proposal: Proposal? = nil) throws -> [String: Any] {
         let old = try checked(previous)
         let new = try checked(bytes)
         return try locked {
@@ -195,7 +195,13 @@ struct ChecklistStore: Sendable {
             guard let revision = old["revision"] as? Int, revision < Int.max,
                   new["revision"] as? Int == revision + 1,
                   try read(selection) == previous else { throw StorageError.changed }
-            try bytes.write(to: selection.file, options: .atomic)
+            if let proposal {
+                guard proposal.result == bytes, try Data(contentsOf: inbox(selection)) == proposal.raw
+                else { throw StorageError.changed }
+                _ = try Proposal(proposal.raw, selection: selection, before: previous)
+            }
+            try commit(bytes, replacing: previous, revision: revision, selection: selection, actor: actor)
+            if proposal != nil { try? fm.removeItem(at: inbox(selection)) }
             return new
         }
     }

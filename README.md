@@ -34,6 +34,12 @@ out="$(mktemp -d)"
 
 Edits in the browser last until you refresh. Use the app to save changes. The [agent guide](docs/agents.md) includes prompts for Codex and Claude Code, example JSON, and a way to preview a proposed plan without modifying your list.
 
+## Review changes from an agent
+
+An agent on your Mac can [submit a proposal](docs/agents.md#propose-changes-for-approval). Open the editor and press **⇧⌘P** to review it. Apply the changes together, discard them or come back later. Your widget keeps showing the saved list until you approve.
+
+Use **Checklist → Change History** to see recent edits from the editor, the widget and approved proposals. You can restore the whole list to just before a change. Checklist keeps up to 30 changes for each list selection on this Mac.
+
 ## A day with the widget
 
 Click a square to complete a task, **+** to add one or a task title to open the editor.

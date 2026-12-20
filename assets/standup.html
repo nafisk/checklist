@@ -250,6 +250,7 @@ dialog button.primary{color:var(--background);background:var(--standup-accent);p
 <header><h1></h1><div id="progress" aria-live="polite"></div></header>
 <nav hidden aria-label="Compare layouts"></nav>
 <div hidden id="notice" role="alert"><span></span> <button>Review changes</button></div>
+<button id="proposal" hidden style="color:var(--standup-accent);font-weight:600;margin:10px 0">Review proposed changes →</button>
 <div hidden id="daybar"><span></span> <button></button></div>
 <dialog id="review"></dialog>
 <main></main>
@@ -298,6 +299,7 @@ styles.forEach((sheet,i)=>{
 nav.hidden=!data.compare;
 layout(data.layout||'Neon');
 const bridge=window.webkit?.messageHandlers?.saveStandup;
+document.getElementById('proposal').onclick=()=>bridge?.postMessage({action:'reviewProposal'});
 const statusLine=document.getElementById('status');
 if(bridge||!getComputedStyle(document.documentElement).getPropertyValue('--font-sans').trim())document.documentElement.classList.add('local');
 statusLine.textContent=bridge?'Saved on this Mac':'Preview only · Edit in Checklist to save';
