@@ -1,22 +1,24 @@
-# Stand-up Checklist
+# Checklist
 
-A macOS desktop widget that also produces a standalone HTML checklist. Check off tasks on the desktop or turn the same list into a morning brief with an AI agent.
+Keep one task list for yourself and the agents you choose. Check off tasks in a native macOS desktop widget, open the editor to plan your day, or export a standalone HTML checklist or JSON for an agent.
 
-![Stand-up Checklist in dark mode with work, errands and appointments](design/widget.png)
+The goal is to use the same list across devices. Today the app runs on macOS. Browser exports are portable snapshots. Mobile widgets and cross-device sync are planned.
+
+![Checklist in dark mode with work, errands and appointments](design/widget.png)
 
 ## Get started
 
 You need macOS 14 or later, Swift 6 and the macOS SDK. The build uses Apple frameworks and signs the app locally.
 
 ```sh
-git clone https://github.com/nafisk/stand-up-checklist.git
-cd stand-up-checklist
+git clone https://github.com/nafisk/checklist.git
+cd checklist
 mkdir -p "$HOME/Applications"
-sh standup/build.sh "$HOME/Applications/Stand-up Checklist.app"
-open "$HOME/Applications/Stand-up Checklist.app"
+sh standup/build.sh "$HOME/Applications/Checklist.app"
+open "$HOME/Applications/Checklist.app"
 ```
 
-On first launch, press **⌘N**, type a task and press **Return**. Right-click your wallpaper, choose **Edit Widgets** and search for **Stand-up Checklist**. Add **Large** or **Extra Large**. You can quit the editor with **⌘Q** and keep using the widget.
+On first launch, press **⌘N**, type a task and press **Return**. Right-click your wallpaper, choose **Edit Widgets** and search for **Checklist**. Add **Large** or **Extra Large**. You can quit the editor with **⌘Q** and keep using the widget.
 
 Already installed? See [updating the app](standup/README.md#updating-the-app).
 
@@ -25,7 +27,7 @@ Already installed? See [updating the app](standup/README.md#updating-the-app).
 Run this after saving a few tasks. It opens an offline HTML copy of the full list, including rows hidden on the widget.
 
 ```sh
-cli="$HOME/Applications/Stand-up Checklist.app/Contents/MacOS/Standup"
+cli="$HOME/Applications/Checklist.app/Contents/MacOS/Standup"
 out="$(mktemp -d)"
 "$cli" --export-html > "$out/standup.html" && open "$out/standup.html"
 ```

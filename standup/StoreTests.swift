@@ -4,6 +4,11 @@ import Foundation
 enum StoreTests {
     static func main() throws {
         umask(0o077)
+        let entitlement = try Data(contentsOf: URL(fileURLWithPath: "widget/Widget.entitlements"))
+        let plist = try PropertyListSerialization.propertyList(from: entitlement, format: nil) as? [String: Any]
+        let paths = plist?["com.apple.security.temporary-exception.files.home-relative-path.read-only"] as? [String]
+        precondition(paths == ["/" + Snapshot.supportPath + "/widget.json"])
+        precondition(Snapshot.kind == "local.nafis.organizer.standup.widget")
         let fm = FileManager.default
         let home = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? fm.removeItem(at: home) }

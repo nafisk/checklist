@@ -8,7 +8,7 @@ else
     out=$(cd "$1" && pwd)
 fi
 cd "$(dirname "$0")"
-bundle="$out/Stand-up Checklist.app"
+bundle="$out/Checklist.app"
 sh build.sh "$bundle"
 codesign --verify --strict --deep "$bundle"
 plutil -lint "$bundle/Contents/Info.plist" widget/Info.plist

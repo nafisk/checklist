@@ -20,3 +20,6 @@ brief-*.html
 /standup.html
 /checklist.html
 /exports/
+
+# Private task storage inside this checkout
+/.checklist/
