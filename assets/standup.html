@@ -89,7 +89,7 @@ footer{margin-top:3px;padding-top:5px}
   h2{display:grid;grid-template-columns:1fr auto;gap:0 4px}
   h2::after{display:none}
   h2 small{grid-column:1/-1}
-  section>.list,section>form{grid-column:2}
+  section>.list,section>form,section>.suggested,section>.suggestionNote{grid-column:2}
   .row{min-height:25px;padding-block:2px;gap:6px}
   .list:empty::after{padding-block:4px}
 }
@@ -923,8 +923,12 @@ const feedback=make('div',lists[1].parentElement,'suggestionNote');
 const batchNote=make('div',lists[1].parentElement,'suggestionNote');
 batchNote.setAttribute('role','status');
 feedback.setAttribute('role','status');
-let currentSuggestions='',deciding=false,refreshID=0;
+let currentSuggestions='',deciding=false,refreshID=0,reviewToken='';
+let suggestionDrafts=new Map();
 function renderSuggestions({items,token}){
+ const prior=suggestionDrafts;
+ suggestionDrafts=new Map();
+ reviewToken=token;
  suggested.replaceChildren();suggested.hidden=!items.length;
  if(!items.length)return;
  const bar=make('div',suggested,'suggestionBar');
@@ -937,7 +941,7 @@ function renderSuggestions({items,token}){
   const n=choices().length;
   submit.textContent=n?'Add '+n:'Add';submit.disabled=!n;
  }
- async function decide(action,selection){
+ async function decide(action,selection,expected=token){
   if(deciding||closing||checking||saving||failed||drafts()){
    feedback.textContent='Finish your edits before reviewing suggestions.';return;
   }
@@ -945,7 +949,7 @@ function renderSuggestions({items,token}){
   const before=state();
   pending=(async()=>{
    try{
-    const json=JSON.stringify({action,token,choices:selection});
+    const json=JSON.stringify({action,token:expected,choices:selection});
     const next=await bridge.postMessage({action:'decide',json});
     if(action==='add'){
      showList(next);
@@ -961,14 +965,19 @@ function renderSuggestions({items,token}){
          JSON.stringify(state().deleted)!==JSON.stringify(next.deleted)||date!==next.date){
        batchNote.textContent='List changed. Use Change History to review earlier versions.';return;
       }
-      document.body.inert=true;
-      try{
-       await replaceDay(before);batchNote.textContent='Add undone.';feedback.textContent='';
-      }
-      catch{batchNote.textContent='Could not undo. Review Change History.'}
-      finally{if(!closing)document.body.inert=false}
+      deciding=true;document.body.inert=true;
+      pending=replaceDay(before).then(()=>{
+       batchNote.textContent='Add undone.';feedback.textContent='';
+      }).catch(()=>{batchNote.textContent='Could not undo. Review Change History.'})
+        .finally(()=>{deciding=false;if(!closing)document.body.inert=false});
+      await pending;await refreshSuggestions();
      };
-    }else feedback.textContent='Suggestion dismissed.';
+    }else if(action==='dismiss'){
+     feedback.textContent='Suggestion dismissed. ';
+     const revert=make('button',feedback,'','Undo');
+     revert.disabled=true;
+     revert.onclick=()=>decide('undoDismiss',[],revert.dataset.token);
+    }else feedback.textContent='Dismissal undone.';
    }catch(error){
     feedback.textContent=error.message+' Review suggestions before trying again.';
    }finally{
@@ -977,6 +986,10 @@ function renderSuggestions({items,token}){
   })();
   await pending;
   await refreshSuggestions();
+  const revert=feedback.querySelector('button:disabled');
+  if(action==='dismiss'&&revert&&reviewToken!==token){
+   revert.dataset.token=reviewToken;revert.disabled=false;
+  }
  }
  for(const [index,item] of items.entries()){
   const row=make('div',suggested,'suggestionLine');
@@ -1001,6 +1014,17 @@ function renderSuggestions({items,token}){
    const dismiss=make('button',row,'','×');
    dismiss.setAttribute('aria-label','Dismiss '+item.title);
    dismiss.onclick=()=>decide('dismiss',[{index,slot:''}]);
+   const key=JSON.stringify([item.title,item.day,item.why]);
+   const draft=prior.get(key);
+   if(draft){
+    const slot=draft.select?.value||'';
+    const valid=!slot||item.slots.includes(slot);
+    check.checked=draft.check.checked&&valid;
+    if(select)select.value=valid?slot:'';
+    if(!valid&&draft.check.checked)feedback.textContent='A time expired. Review the suggestion again.';
+    if(!draft.why.hidden)info.click();
+   }
+   suggestionDrafts.set(key,{check,select,why});
    rows.push({check,select});
   }
  }
@@ -1016,8 +1040,14 @@ async function refreshSuggestions(){
   if(signature!==currentSuggestions){
    renderSuggestions(next);currentSuggestions=signature;
   }
- }catch{if(id===refreshID){suggested.hidden=true;currentSuggestions=''}}
+ }catch{
+  if(id===refreshID){
+   suggested.hidden=true;currentSuggestions='';
+   if(!checking&&!closing&&!deciding&&!failed&&!saving)await checkExternal();
+  }
+ }
 }
+if(!bridge&&data.reviewUnavailable)feedback.textContent='Saved tasks only. Suggestions are unavailable.';
 if(!bridge&&data.suggestions)renderSuggestions({items:data.suggestions});
 baseline=state();updateDay();
 if(bridge)setInterval(()=>{updateDay();refreshSuggestions()},60000);

@@ -14,12 +14,24 @@ func testSuggestions(_ store: ChecklistStore) throws {
     func rejected(_ body: () throws -> Void) {
         do { try body(); fatalError("Invalid decision succeeded") } catch {}
     }
-    let request = SuggestionRequest(base: try token(), items: [row, row, future, overlap])
+    let spare = SuggestionRequest.Input(key: "fourth", evidence: "first", title: "Return samples",
+                                        day: row.day, why: "Due soon", slots: ["08:30-09:00"])
+    let request = SuggestionRequest(base: try token(), items: [row, row, future, overlap, spare])
     let count = try store.stageSuggestions(request, selection: selection, preview: false, now: now)
     precondition(count == 3)
     rejected { _ = try store.stageSuggestions(request, selection: selection, preview: false, now: now) }
     let staged = try store.suggestionQueue(selection)
+    precondition(staged.seen.count == 3 && staged.entries.count == 3)
     let list = try SharedList.read(before)
+    var alternate = staged
+    try alternate.stage(.init(base: token(), items: [spare]), for: selection, list: before, now: now)
+    let started = try alternate.visible(list, now: now.addingTimeInterval(1800))
+    precondition(started.count == 1 && started[0].item.slots.isEmpty)
+    rejected { try alternate.stage(.init(base: alternate.token(selection, before, now), items: Array(repeating: row, count: 13)),
+                                   for: selection, list: before, now: now) }
+    let invalid = SuggestionRequest.Input(key: "bad", evidence: "v", title: "Buy\nbooks", day: row.day, why: "Due", slots: [])
+    rejected { try alternate.stage(.init(base: alternate.token(selection, before, now), items: [invalid]),
+                                   for: selection, list: before, now: now) }
     let stale = try staged.visible(list, now: now.addingTimeInterval(7200))
     precondition(stale[0].item.slots.isEmpty)
     let nextDay = try staged.visible(list, now: now.addingTimeInterval(86400))
@@ -33,6 +45,10 @@ func testSuggestions(_ store: ChecklistStore) throws {
     rejected { _ = try decide("add", [selected], now.addingTimeInterval(7210)) }
     rejected { _ = try decide("add", [selected, .init(index: 2, slot: "12:10-12:40")], now) }
     rejected { _ = try decide("add", [.init(index: 0, slot: "10:00-11:00")], now) }
+    try store.createFolder(store.inbox(selection).deletingLastPathComponent())
+    try Data().write(to: store.inbox(selection))
+    rejected { _ = try decide("add", [selected], now) }
+    try FileManager.default.removeItem(at: store.inbox(selection))
     let dismissed = try decide("dismiss", [selected], now)
     precondition(dismissed == before)
     rejected { _ = try decide("add", [selected], now) }
@@ -62,5 +78,24 @@ func testSuggestions(_ store: ChecklistStore) throws {
                         for: selection, list: bytes, now: day)
         precondition(queue.entries.count == [2, 0, 1][n - 1])
     }
+    let queue = try store.suggestionQueue(selection)
+    var renamed = edited
+    renamed.groups[1][0].title = "Hand edit"
+    renamed.revision += 1
+    renamed.deleted.append("previous")
+    let first = try JSONEncoder().encode(renamed)
+    try store.save(first, replacing: manual, selection: selection)
+    let review = SuggestionRequest(base: queue.token(selection, first, now), items: [revised, future])
+    _ = try store.stageSuggestions(review, selection: selection, preview: false, now: now)
+    let ready = try store.suggestionQueue(selection)
+    let yes = SuggestionDecision(token: ready.token(selection, first, now), action: "add",
+                                 choices: [.init(index: 0, slot: ""), .init(index: 1, slot: "")])
+    let approved = try store.decide(yes, selection: selection, before: first, now: now)
+    var updated = try SharedList.read(approved)
+    precondition(updated.groups[1].count == 2 && updated.groups[2][0].day == future.day && updated.deleted == ["previous"])
+    updated.groups[1][1].title = "Renamed"
+    updated.deleted.append(updated.groups[2].removeFirst().id)
+    let suppressed = try ready.visible(updated, now: now)
+    precondition(suppressed.isEmpty)
     print("PASS: suggestions, expiry, carry, duplicate suppression, overlapping slots, dismissal and manual edits")
 }

@@ -1,5 +1,16 @@
 import Foundation
 
+enum SuggestionError: LocalizedError {
+    case rollover, overlap, expired
+    var errorDescription: String? {
+        switch self {
+        case .rollover: "Start today in Checklist before preparing suggestions."
+        case .overlap: "These times overlap. Choose another time or No time."
+        case .expired: "That time is no longer available. Review the time options."
+        }
+    }
+}
+
 // Only display fields cross the bridge. Source references stay out of task text and HTML.
 struct Suggestion: Codable {
     let title, day, why: String
@@ -40,7 +51,8 @@ struct Suggestion: Codable {
     static func label(_ interval: DateInterval) -> String {
         let f = clock()
         f.dateFormat = "h:mm a"
-        return f.string(from: interval.start) + "–" + f.string(from: interval.end)
+        func display(_ date: Date) -> String { f.string(from: date).replacingOccurrences(of: ":00 ", with: " ") }
+        return display(interval.start) + "–" + display(interval.end)
     }
 }
 
@@ -72,6 +84,7 @@ struct SuggestionQueue: Codable {
         let first, intended: String
         var dismissed = false
     }
+    var lastDismissed: String?
     var generation = "empty"
     var date = ""
     var stagedAt = Date.distantPast
@@ -87,7 +100,8 @@ struct SuggestionQueue: Codable {
     mutating func stage(_ request: SuggestionRequest, for selection: Selection, list: Data, now: Date) throws {
         let saved = try SharedList.read(list)
         let today = Proposal.today(now)
-        guard request.base == token(selection, list, now), saved.date == today else { throw StorageError.changed }
+        guard saved.date == today else { throw SuggestionError.rollover }
+        guard request.base == token(selection, list, now) else { throw StorageError.changed }
         guard request.items.count <= 12 else { throw ProposalError.invalid }
         func valid(_ text: String, _ limit: Int) -> Bool {
             text.count <= limit && !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
@@ -103,7 +117,10 @@ struct SuggestionQueue: Codable {
         stagedAt = now
         generation = UUID().uuidString
         entries = []
-        var keys = Set<String>(), titles = Set<String>()
+        lastDismissed = nil
+        let rows = Array(saved.groups.joined())
+        var keys = Set(saved.deleted + rows.map(\.id))
+        var titles = Set(rows.map { Suggestion.normalize($0.title) })
         for input in request.items {
             let item = Suggestion(title: input.title, day: input.day, why: input.why, slots: input.slots)
             let f = Suggestion.clock()
@@ -116,10 +133,12 @@ struct SuggestionQueue: Codable {
             let id = "suggested-" + Proposal.digest(Data(input.key.utf8))
             let evidence = Proposal.digest(Data((id + "|" + input.evidence).utf8))
             let history = seen[evidence] ?? Seen(first: today, intended: input.day)
-            seen[evidence] = history
             // An unchanged flexible suggestion gets at most one extra morning. A future action can resurface on its date.
-            guard !history.dismissed, history.first >= yesterday || history.intended == today, keys.insert(id).inserted,
-                  titles.insert(item.normalized).inserted else { continue }
+            guard entries.count < 3, !history.dismissed, history.first >= yesterday || history.intended == today,
+                  !keys.contains(id), !titles.contains(item.normalized) else { continue }
+            keys.insert(id)
+            titles.insert(item.normalized)
+            seen[evidence] = history
             entries.append(Entry(id: id, evidence: evidence, item: item))
         }
     }
@@ -159,7 +178,13 @@ extension ChecklistStore {
         guard FileManager.default.fileExists(atPath: url.path) else { return SuggestionQueue() }
         guard try url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true
         else { throw StorageError.unsafe }
-        return try JSONDecoder().decode(SuggestionQueue.self, from: Data(contentsOf: url))
+        let bytes = try Data(contentsOf: url)
+        do {
+            return try JSONDecoder().decode(SuggestionQueue.self, from: bytes)
+        } catch is DecodingError {
+            // Readers can still show saved tasks. Bind recovery to the damaged bytes.
+            return SuggestionQueue(generation: "recover-" + Proposal.digest(bytes))
+        }
     }
 
     private func writeQueue(_ queue: SuggestionQueue, _ selection: Selection) throws {
@@ -173,10 +198,17 @@ extension ChecklistStore {
         try locked {
             let data = try read(selection)
             var queue = try suggestionQueue(selection)
+            let recovering = queue.generation.hasPrefix("recover-")
             try queue.stage(request, for: selection, list: data, now: now)
             let count = try queue.visible(SharedList.read(data), now: now).count
             guard try read(selection) == data else { throw StorageError.changed }
-            if !preview { try writeQueue(queue, selection) }
+            if !preview {
+                if recovering {
+                    let url = queueURL(selection)
+                    try FileManager.default.copyItem(at: url, to: url.appendingPathExtension(UUID().uuidString + ".bak"))
+                }
+                try writeQueue(queue, selection)
+            }
             return count
         }
     }
@@ -189,12 +221,22 @@ extension ChecklistStore {
             let list = try SharedList.read(before)
             let items = try queue.visible(list, now: now)
             let choices = request.choices
+            if request.action == "undoDismiss", choices.isEmpty, let key = queue.lastDismissed,
+               queue.seen[key]?.dismissed == true {
+                queue.seen[key]?.dismissed = false
+                queue.lastDismissed = nil
+                queue.generation = UUID().uuidString
+                try writeQueue(queue, selection)
+                return before
+            }
             guard !choices.isEmpty, choices.count <= items.count,
                   Set(choices.map(\.index)).count == choices.count,
                   choices.allSatisfy({ items.indices.contains($0.index) }) else { throw ProposalError.invalid }
             if request.action == "dismiss" {
                 guard choices.count == 1 else { throw ProposalError.invalid }
-                queue.seen[items[choices[0].index].evidence]?.dismissed = true
+                let key = items[choices[0].index].evidence
+                queue.seen[key]?.dismissed = true
+                queue.lastDismissed = key
                 queue.generation = UUID().uuidString
                 try writeQueue(queue, selection)
                 return before
@@ -208,9 +250,9 @@ extension ChecklistStore {
                 let entry = items[choice.index]
                 var time = ""
                 if !choice.slot.isEmpty {
-                    guard entry.item.slots.contains(choice.slot) else { throw StorageError.changed }
+                    guard entry.item.slots.contains(choice.slot) else { throw SuggestionError.expired }
                     let interval = try entry.item.interval(choice.slot)
-                    guard !chosen.contains(where: { $0.start < interval.end && interval.start < $0.end }) else { throw ProposalError.invalid }
+                    guard !chosen.contains(where: { $0.start < interval.end && interval.start < $0.end }) else { throw SuggestionError.overlap }
                     chosen.append(interval)
                     time = Suggestion.label(interval)
                 }

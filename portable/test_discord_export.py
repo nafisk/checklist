@@ -31,7 +31,23 @@ with tempfile.TemporaryDirectory() as tmp:
             try:
                 recent(invalid, now)
                 raise AssertionError("Invalid input accepted")
-            except ValueError:
+            except (OSError, ValueError):
                 pass
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as package:
+        package.writestr("Messages/c42/messages.json", json.dumps(
+            [dict(sent, ID=i) for i in range(300)] + [dict(sent, Contents=None), dict(sent, Contents="  ")]))
+        package.writestr("Messages/c111/messages.json", "[]")
+    report = recent(path, now)
+    assert report["more"] and len(report["messages"]) == 100
+    for limit, value in [("MAX_FILE", 10), ("MAX_TOTAL", path.stat().st_size)]:
+        original = recent.__globals__[limit]
+        recent.__globals__[limit] = value
+        try:
+            recent(path, now)
+            raise AssertionError("Size limit ignored")
+        except ValueError:
+            pass
+        finally:
+            recent.__globals__[limit] = original
     assert len(list(Path(tmp).iterdir())) == 2
-print("PASS: offline sent-only Discord ZIP, time window, redaction, duplicates, traversal and invalid data")
+print("PASS: offline sent-only Discord ZIP, time window, size limits, excluded attachments, duplicates, traversal and invalid data")

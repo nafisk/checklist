@@ -14,10 +14,10 @@ if (revisionOnLoad) {
  const item=lists[2].firstElementChild;
  item.querySelector('.edit').click();
  item.querySelector('.task').value='Quit-safe';
- check(await prepareQuit() && revision===12,'flush rename before quit');resumeEditor();
+ check(await prepareQuit() && revision===14,'flush rename before quit');resumeEditor();
  await bridge.postMessage({action:'fixture'});
  await checkExternal();
- check(lists[1].children.length===1&&revision===13,'external reload');
+ check(lists[1].children.length===1&&revision===15,'external reload');
  const edit=lists[2].firstElementChild;
  edit.querySelector('.edit').click();
  edit.querySelector('.task').value='Recovered';
@@ -29,7 +29,7 @@ if (revisionOnLoad) {
  check(review.open && failed,'review offered');
  review.querySelector('input').click();
  await review.querySelector('.primary').onclick();
- check(!failed && lists[1].children.length===2 && revision===15,'both edits retained');
+ check(!failed && lists[1].children.length===2 && revision===17,'both edits retained');
  const before=state();
  const legacy={...before,groups:[
   [['Last Friday',false,'Fri','2 PM','past'],['Last Saturday',false,'Sat','','past2']],
@@ -75,15 +75,26 @@ check(suggested.querySelector('.accept').textContent==='Add 2','batch count');
 await refreshSuggestions();
 check(revision===0 && suggested.querySelector('.accept').textContent==='Add 2','refresh retains selections without a save');
 await bridge.postMessage({action:'captureFixture'});
+for(let i=0;i<2;i++){
+ lists[0].querySelector('input[type=checkbox]').click();
+ await pending;await refreshSuggestions();
+ check(suggested.querySelector('.accept').textContent==='Add 2'&&suggested.querySelectorAll('select')[1].value==='',
+       'manual edits preserve review selections and explicit No time');
+}
 await suggested.querySelector('.accept').onclick();
 check(state().groups[1].length===1,'approval '+feedback.textContent);
-check(revision===1 && state().groups[1][0][3]==='11:00 AM–11:30 AM' && !state().groups[1][0][1],'approved open task');
+check(revision===3 && state().groups[1][0][3]==='11 AM–11:30 AM' && !state().groups[1][0][1],'approved open task');
 check(state().groups[2][0][2]==='2026-12-21' && state().groups[2][0][3]==='','future untimed task');
 
 await suggested.querySelector('[aria-label^=Dismiss]').onclick();
-check(suggested.hidden && revision===1,'dismissal does not change tasks');
-await batchNote.querySelector('button').onclick();
-check(revision===2 && !state().groups[1].length && !state().groups[2].length,'undo approval');
+check(suggested.hidden && revision===3,'dismissal does not change tasks');
+await feedback.querySelector('button').onclick();
+check(!suggested.hidden && revision===3,'undo dismissal');
+await suggested.querySelector('[aria-label^=Dismiss]').onclick();
+const undoSaving=batchNote.querySelector('button').onclick();
+check(await prepareQuit() && revision===4,'quit waits for batch undo');
+resumeEditor();await undoSaving;
+check(revision===4 && !state().groups[1].length && !state().groups[2].length,'undo approval');
 
 quickCapture(1);
 const capture=lists[1].parentElement.querySelector('form');
@@ -126,5 +137,5 @@ document.querySelector('.modes button').click();
 document.querySelector('[data-time="18:00"]').click();
 document.querySelector('.apply').click();
 await pending;
-check(revision===11 && !statusLine.classList.contains('error'),'save acknowledgment '+revision+' '+statusLine.textContent);
+check(revision===13 && !statusLine.classList.contains('error'),'save acknowledgment '+revision+' '+statusLine.textContent);
 return 'reload';

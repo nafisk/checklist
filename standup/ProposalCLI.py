@@ -43,6 +43,13 @@ with tempfile.TemporaryDirectory() as home:
     assert b"Borrow books" in review and b"secret-key" not in review and b"private-reference" not in review
     assert b"</script>Just a test" not in review and b"Borrow books" not in run("export-html")
     run("review-html", json.dumps(dict(date=today, groups=[[], [["Other", False, "", ""]], []])).encode(), ok=False)
+    queue = next((folder / "Suggestions").glob("*.json"))
+    queue.write_bytes(b"damaged")
+    assert b'"reviewUnavailable":true' in run("review-html", run("export-json"))
+    reset = json.dumps(dict(base=run("suggestion-base").decode(), items=[])).encode()
+    run("stage-suggestions", reset)
+    assert next(queue.parent.glob("*.bak")).read_bytes() == b"damaged"
+    assert file.read_bytes() == saved and b'"suggestions":[]' in run("review-html", run("export-json"))
     base = json.loads(run("proposal-base"))
     assert base.pop("savedDate") == today and base.pop("groups") == [[], [], []]
     assert base["baseDigest"] == base64.b64encode(hashlib.sha256(saved).digest()).decode()

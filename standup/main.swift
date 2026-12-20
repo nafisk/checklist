@@ -160,8 +160,12 @@ if let command = CommandLine.arguments.dropFirst().first,
             let saved = try store.read(selection)
             guard try Brief.displayData(from: saved) == input,
                   var view = try JSONSerialization.jsonObject(with: input) as? [String: Any] else { throw StorageError.changed }
-            let projection = try store.suggestionQueue(selection).projection(selection, saved)
-            view["suggestions"] = projection["items"]
+            if let queue = try? store.suggestionQueue(selection), !queue.generation.hasPrefix("recover-"),
+               let projection = try? queue.projection(selection, saved) {
+                view["suggestions"] = projection["items"]
+            } else {
+                view["reviewUnavailable"] = true
+            }
             display = try JSONSerialization.data(withJSONObject: view, options: .sortedKeys)
         } else if command == "--render-html" {
             let input = FileHandle.standardInput.readDataToEndOfFile()
