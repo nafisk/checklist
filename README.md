@@ -63,3 +63,7 @@ Choose a regular folder to save directly inside it. Choose a Git checkout, inclu
 No account is required. Folder access is controlled by your Mac. Choosing a folder doesn’t give an agent access. For Apple devices, explicitly select the same private iCloud Drive folder on each device.
 
 See the [developer guide](standup/README.md) for file locations, tests and troubleshooting.
+
+## Web, Android and MCP
+
+Use the [portable clients](portable/README.md) to check off tasks in a browser or Android home-screen widget. Export a list on the Mac, transfer the file, then bring a proposal back for review. The optional local MCP adapter supports reading tasks and preparing proposals. You control when changes take effect.

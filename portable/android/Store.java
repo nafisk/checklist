@@ -1,0 +1,84 @@
+package org.nafisk.checklist;
+
+import android.content.Context;
+import org.json.*;
+import java.time.*;
+import java.util.*;
+
+final class Store {
+    final JSONObject base;
+    final JSONArray rows;
+    final String token;
+    final String date;
+
+    static String today() { return LocalDate.now(ZoneId.of("America/New_York")).toString(); }
+
+    Store(JSONObject state) throws JSONException {
+        base = state.optJSONObject("base");
+        rows = state.getJSONArray("rows");
+        token = state.getString("token");
+        date = state.getString("date");
+    }
+
+    static Store read(Context context) throws JSONException {
+        String data = context.getSharedPreferences("local", 0).getString("list", null);
+        if (data != null) return new Store(new JSONObject(data));
+        return new Store(new JSONObject().put("token","empty").put("date",today()).put("rows",new JSONArray()));
+    }
+
+    static Store fresh(JSONObject base) throws JSONException {
+        JSONArray rows = new JSONArray();
+        if (base != null) {
+            JSONArray groups = base.getJSONArray("groups");
+            if (groups.length()!=3 || base.getInt("version")!=1 || !today().equals(base.getString("date"))
+                || !today().equals(base.getString("savedDate"))) throw new JSONException("Stale base");
+            for(String key : new String[]{"selectionID","baseDigest","baseRevision"}) base.get(key);
+            Set<String> ids = new HashSet<>();
+            JSONArray source = groups.getJSONArray(1);
+            for(int i=0;i<source.length();i++) {
+                JSONObject item = source.getJSONObject(i);
+                if (!(item.get("done") instanceof Boolean) || !ids.add(item.getString("id"))
+                    || item.getString("title").isEmpty()) throw new JSONException("Invalid row");
+                item.getString("time");
+                rows.put(new JSONObject(item.toString()));
+            }
+        }
+        return new Store(new JSONObject().put("base",base).put("rows",rows)
+            .put("date",today()).put("token",UUID.randomUUID().toString()));
+    }
+
+    void save(Context context, String expected) throws JSONException {
+        if (!read(context).token.equals(expected)) throw new JSONException("Changed");
+        String data = new JSONObject().put("base",base).put("rows",rows).put("date",date)
+            .put("token",UUID.randomUUID().toString()).toString();
+        if(!context.getSharedPreferences("local",0).edit().putString("list",data).commit())
+            throw new JSONException("Unable to save");
+        TodayWidget.refresh(context);
+    }
+
+    boolean expired() { return base != null && !date.equals(today()); }
+
+    void toggle(Context context, int i) throws JSONException {
+        if (expired()) throw new JSONException("Expired");
+        JSONObject row = rows.getJSONObject(i);
+        row.put("done", !row.getBoolean("done"));
+        save(context, token);
+    }
+
+    JSONObject export() throws JSONException {
+        if (base==null || expired()) return new JSONObject().put("date", date).put("tasks", rows);
+        JSONObject draft = new JSONObject(base, new String[]{"version","selectionID","baseRevision","baseDigest","date"});
+        JSONArray changes = new JSONArray();
+        JSONArray original = base.getJSONArray("groups").getJSONArray(1);
+        for(int i=0;i<rows.length();i++) {
+            JSONObject row = rows.getJSONObject(i);
+            boolean add = i>=original.length();
+            if(!add && original.getJSONObject(i).getBoolean("done")==row.getBoolean("done")) continue;
+            JSONObject change = new JSONObject(row,new String[]{"title","time","done"});
+            if(!add) change.put("id", row.getString("id"));
+            changes.put(change.put("day", date).put("op",add?"add":"set"));
+        }
+        if(changes.length()==0 || changes.length()>250) throw new JSONException("No valid edits");
+        return draft.put("agent","Checklist Android").put("changes",changes);
+    }
+}

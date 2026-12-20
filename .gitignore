@@ -26,3 +26,10 @@ brief-*.html
 
 # Local Xcode workspace settings
 *.xcworkspace/
+
+# Local Android builds and signing material
+*.apk
+*.jks
+*.keystore
+*.idsig
+__pycache__/
