@@ -53,3 +53,5 @@ swiftc -swift-version 6 -warnings-as-errors WebTests.swift -o "$out/browser-test
 The last two commands need a Mac. They test the local page in WebKit without hosting it.
 
 For a full round trip, run `python3 -B exchange_test.py /path/to/cli-fixture` using the test executable produced by `standup/verify.sh`. Use only that fixture. To verify the widget handler and proposal export, run `sh android/test.sh emulator-5554` with the serial of a disposable Android emulator. It installs a dedicated QA package and removes it on exit.
+
+See the [UI test gallery](../docs/ui-tests/README.md#run-the-tests) for screenshot commands and examples.

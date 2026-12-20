@@ -6,6 +6,8 @@ The goal is to use the same list across devices. Build the [iPhone and iPad app]
 
 ![Checklist in dark mode with work, errands and appointments](design/widget.png)
 
+[See the UI test screenshots](docs/ui-tests/README.md) for iPhone, iPad, Mac, Android and web.
+
 ## Get started
 
 You need macOS 14 or later, Swift 6 and the macOS SDK. The build uses Apple frameworks and signs the app locally.
