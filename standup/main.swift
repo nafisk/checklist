@@ -95,13 +95,25 @@ func reportWidgetStatus() -> Never {
 
 // Staging never opens a window or writes to the task file. Approval is native-only.
 if let command = CommandLine.arguments.dropFirst().first,
-   ["--proposal-base", "--check-proposal", "--propose", "--proposal-status"].contains(command) {
+   ["--suggestion-base", "--check-suggestions", "--stage-suggestions", "--proposal-base", "--check-proposal", "--propose", "--proposal-status"].contains(command) {
     do {
         guard CommandLine.arguments.count == 2 else { throw ProposalError.invalid }
         guard let selection = try store.configured() else { throw ProposalError.unconfigured }
         let before = try store.read(selection)
         let inbox = store.inbox(selection)
         switch command {
+        case "--suggestion-base":
+            print(try store.suggestionQueue(selection).token(selection, before, Date()))
+        case "--check-suggestions", "--stage-suggestions":
+            var raw = Data()
+            while let chunk = try FileHandle.standardInput.read(upToCount: 65537 - raw.count), !chunk.isEmpty {
+                raw.append(chunk)
+                guard raw.count <= 65536 else { throw ProposalError.invalid }
+            }
+            let request = try JSONDecoder().decode(SuggestionRequest.self, from: raw)
+            let preview = command == "--check-suggestions"
+            let count = try store.stageSuggestions(request, selection: selection, preview: preview)
+            print(preview ? "Available for review:" : "Staged for review:", count, "· No tasks changed.")
         case "--proposal-base":
             FileHandle.standardOutput.write(try Proposal.base(before, selection: selection))
         case "--proposal-status":
@@ -132,7 +144,7 @@ if let command = CommandLine.arguments.dropFirst().first,
 
 // Finish read-only commands before starting AppKit or creating any data files.
 if let command = CommandLine.arguments.dropFirst().first,
-   ["--export-html", "--export-json", "--render-html", "--data-path"].contains(command) {
+   ["--review-html", "--export-html", "--export-json", "--render-html", "--data-path"].contains(command) {
     do {
         guard CommandLine.arguments.count == 2 else { throw InvalidState() }
         if command == "--data-path" {
@@ -142,7 +154,16 @@ if let command = CommandLine.arguments.dropFirst().first,
             exit(0)
         }
         let display: Data
-        if command == "--render-html" {
+        if command == "--review-html" {
+            let input = try Brief.displayData(fromInput: FileHandle.standardInput.readDataToEndOfFile())
+            let selection = try store.active()
+            let saved = try store.read(selection)
+            guard try Brief.displayData(from: saved) == input,
+                  var view = try JSONSerialization.jsonObject(with: input) as? [String: Any] else { throw StorageError.changed }
+            let projection = try store.suggestionQueue(selection).projection(selection, saved)
+            view["suggestions"] = projection["items"]
+            display = try JSONSerialization.data(withJSONObject: view, options: .sortedKeys)
+        } else if command == "--render-html" {
             let input = FileHandle.standardInput.readDataToEndOfFile()
             display = try Brief.displayData(fromInput: input)
         } else {
@@ -512,6 +533,7 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
 
     private func updateProposalButton() {
         guard loaded, let selection else { return }
+        view.evaluateJavaScript("refreshSuggestions()")
         let hidden = !fm.fileExists(atPath: store.inbox(selection).path)
         view.evaluateJavaScript("document.getElementById('proposal').hidden = " + String(hidden))
     }
@@ -580,6 +602,10 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
         decisionHandler(!loaded && action.request.url?.absoluteString == "about:blank" ? .allow : .cancel)
     }
 
+    private var suggestionTime: Date {
+        testing ? Suggestion.clock().date(from: "2026-12-19 08:00")! : Date()
+    }
+
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage,
                                replyHandler: @escaping @MainActor @Sendable (Any?,String?)->Void) {
         do {
@@ -592,6 +618,48 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
                 return
             }
             let disk=try store.read(selection)
+            if testing, action == "stageFixture" {
+                let base = try store.suggestionQueue(selection).token(selection, disk, suggestionTime)
+                let items: [SuggestionRequest.Input] = [
+                    .init(key: "paper", evidence: "v1", title: "Review the project outline", day: "2026-12-19",
+                          why: "The team asked for feedback before Monday.", slots: ["11:00-11:30","14:00-14:30"]),
+                    .init(key: "library", evidence: "v1", title: "Pick up reserved books", day: "2026-12-21",
+                          why: "Your library hold expires Monday.", slots: ["15:00-15:30"]),
+                    .init(key: "errand", evidence: "v1", title: "Plan the grocery run", day: "2026-12-19",
+                          why: "Check the pantry before shopping.", slots: [])
+                ]
+                _ = try store.stageSuggestions(.init(base: base, items: items), selection: selection, preview: false, now: suggestionTime)
+                replyHandler(true,nil);return
+            }
+            if testing, action == "captureFixture" {
+                view.takeSnapshot(with: nil) { image, _ in
+                    guard let data = image?.tiffRepresentation,
+                          let png = NSBitmapImageRep(data: data)?.representation(using: .png, properties: [:])
+                    else { replyHandler(nil, "Snapshot failed"); return }
+                    let target = base.appendingPathComponent("suggestions.png")
+                    do { try png.write(to: target); replyHandler(true,nil) }
+                    catch { replyHandler(nil, "Cannot save test snapshot") }
+                }
+                return
+            }
+            if action == "suggestions" || action == "decide" {
+                do {
+                    guard disk == snapshot else { throw StorageError.changed }
+                    if action == "suggestions" {
+                        replyHandler(try store.suggestionQueue(selection).projection(selection, disk, now: suggestionTime), nil)
+                    } else {
+                        guard let json = request?["json"] else { throw InvalidState() }
+                        let decision = try JSONDecoder().decode(SuggestionDecision.self, from: Data(json.utf8))
+                        let bytes = try store.decide(decision, selection: selection, before: disk, now: suggestionTime)
+                        let state = try checked(bytes)
+                        if bytes != disk { adopt(state, bytes) }
+                        replyHandler(state, nil)
+                    }
+                } catch {
+                    replyHandler(nil, (error as? LocalizedError)?.errorDescription ?? "Could not verify suggestions.")
+                }
+                return
+            }
             if testing,action == "fixture" {
                 var external=try checked(disk)
                 external["revision"]=(external["revision"] as! Int)+1
@@ -672,6 +740,10 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
                         Task { @MainActor in
                             do {
                                 try self.testWidget(sample)
+                                if let directory = ProcessInfo.processInfo.environment["CHECKLIST_TEST_OUTPUT"] {
+                                    try fm.copyItem(at: base.appendingPathComponent("suggestions.png"),
+                                                    to: URL(fileURLWithPath: directory).appendingPathComponent("suggestions.png"))
+                                }
                                 try fm.removeItem(at:base)
                                 exit(0)
                             } catch {self.stop(error)}

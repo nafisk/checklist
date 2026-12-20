@@ -59,6 +59,19 @@ nav svg{flex-shrink:0}
 nav button[aria-pressed=true]{border-color:var(--standup-accent);color:var(--standup-accent);background:color-mix(in srgb,var(--standup-accent) 7%,transparent)}
 nav button:hover{background:var(--secondary)}
 @media(max-width:500px){form{padding-left:0;gap:4px}form input{font-size:16px}h2 button.add{min-width:28px;height:27px}nav button{gap:4px}.vname{display:none}}
+.suggested{margin:6px 0 4px 22px;padding:8px 10px;background:color-mix(in srgb,var(--standup-accent) 6%,transparent);border-radius:10px;border:1px solid color-mix(in srgb,var(--standup-accent) 20%,transparent)}
+.suggestionBar,.suggestionLine,.suggestionLine label{display:flex;align-items:center;gap:8px}
+.suggestionBar{justify-content:space-between;color:var(--standup-accent);font-size:13px;margin-bottom:3px}
+.suggestionLine{flex-wrap:wrap;min-height:30px}
+.suggestionLine label{flex:1 1 130px;overflow-wrap:anywhere}
+.suggestionLine select,.suggestionLine small,.suggestionBar small,.suggestionReason,.suggestionNote{font:12px/1.4 var(--font-sans);color:var(--soft)}
+.suggestionLine select{border:1px solid var(--border);border-radius:5px;background:var(--secondary);padding:2px}
+.suggestionLine button{width:22px;height:24px;font-size:16px;color:var(--soft)}
+.suggestionLine button:hover,.suggestionNote button{color:var(--standup-accent)}
+.suggestionReason{overflow-wrap:anywhere;margin:0 0 6px}
+.suggestionNote:not(:empty){margin:4px 0 0 22px}
+.suggestionBar .accept{padding:4px 12px;border-radius:7px;color:var(--background);background:var(--standup-accent);font-weight:600}
+.suggestionBar .accept:disabled{opacity:.55;cursor:default}
 </style>
 <style data-layout="Astra" data-name="Margin notes" media="not all">
 header{margin-bottom:6px}
@@ -331,7 +344,7 @@ function changed(){
   if(ack!==snapshot.revision)throw Error('Check the saved version.');
   revision=ack;baseline=snapshot;
   if(ticket===serial)saved();
- }).catch(saveError).finally(()=>saving--);
+ }).catch(saveError).finally(()=>{saving--;refreshSuggestions()});
 }
 function saved(){
  failed=false;retry.hidden=true;notice.hidden=true;
@@ -351,7 +364,7 @@ async function prepareQuit(){
  commitTitle();
  closing=true;document.body.inert=true;
  await pending;
- return !failed&&!saving&&!drafts()&&!document.querySelector('input.task');
+ return !failed&&!saving&&!deciding&&!drafts()&&!document.querySelector('input.task');
 }
 function resumeEditor(){closing=false;document.body.inert=false}
 function showList(next){
@@ -370,7 +383,7 @@ function showList(next){
   list.replaceChildren();
   for(const row of next.groups[i])addRow(list,row);
  });
- saved();progress();updateDay();
+ saved();progress();updateDay();refreshSuggestions();
 }
 async function checkExternal(manual=false){
  if(!bridge||checking||closing||review.open)return;
@@ -555,7 +568,7 @@ function progress(){
   group.querySelector('h2').firstChild.textContent=extra?(i===0?'Earlier':'Upcoming'):headings[i];
   group.querySelector('h2 small').textContent=extra?'':dates[i];
  }
- const done=main.querySelectorAll('input:checked').length,total=main.querySelectorAll('input[type=checkbox]').length;
+ const done=main.querySelectorAll('.list input:checked').length,total=main.querySelectorAll('.list input[type=checkbox]').length;
  document.querySelector('#progress').textContent=done+' of '+total+' done';
 }
 function action(parent,cls,d){
@@ -837,7 +850,7 @@ for(const [i,rows] of data.groups.entries()){
   row.scrollIntoView({block:'nearest'});
  };
 }
-main.addEventListener('change',e=>{if(e.target.type==='checkbox')changed()});progress();
+main.addEventListener('change',e=>{if(e.target.matches('.list input[type=checkbox]'))changed()});progress();
 function move(row,list,before){
  list.insertBefore(row,before);changed();
  document.querySelector('.sr').textContent=row.querySelector('.name').textContent+' moved to '+headings[lists.indexOf(list)];
@@ -903,6 +916,100 @@ function quickCapture(index){
  section.querySelector('.add').click();
  section.querySelector('form input').scrollIntoView({block:'center'});
 }
+// Keep review controls outside .list so selections never become tasks or progress.
+const suggested=make('aside',lists[1].parentElement,'suggested');
+suggested.hidden=true;
+const feedback=make('div',lists[1].parentElement,'suggestionNote');
+feedback.setAttribute('role','status');
+let currentSuggestions='',deciding=false,refreshID=0;
+function renderSuggestions({items,token}){
+ suggested.replaceChildren();suggested.hidden=!items.length;
+ if(!items.length)return;
+ const bar=make('div',suggested,'suggestionBar');
+ make('strong',bar,'','Suggested');
+ const submit=bridge?make('button',bar,'accept','Add'):null;
+ if(!bridge)make('small',bar,'','Open Checklist to select and save');
+ const rows=[];
+ const choices=()=>rows.flatMap(({check,select},index)=>check.checked?[{index,slot:select?.value||''}]:[]);
+ function count(){
+  const n=choices().length;
+  submit.textContent=n?'Add '+n:'Add';submit.disabled=!n;
+ }
+ async function decide(action,selection){
+  if(deciding||closing||checking||saving||failed||drafts()){
+   feedback.textContent='Finish your edits before reviewing suggestions.';return;
+  }
+  deciding=true;document.body.inert=true;
+  const before=state();
+  pending=(async()=>{
+   try{
+    const json=JSON.stringify({action,token,choices:selection});
+    const next=await bridge.postMessage({action:'decide',json});
+    if(action==='add'){
+     showList(next);
+     const days=selection.map(c=>items[c.index].day);
+     feedback.textContent='Added '+days.length+' · '+[...new Set(days)].map(d=>d===date?'Today':shortDate(asDay(d))).join(', ')+' ';
+     const revert=make('button',feedback,'','Undo');
+     revert.onclick=async()=>{
+      if(revision!==next.revision||closing||saving||checking||failed||drafts()){
+       feedback.textContent='List changed. Use Change History to review earlier versions.';return;
+      }
+      document.body.inert=true;
+      try{await replaceDay(before);feedback.textContent='Add undone.'}
+      catch{feedback.textContent='Could not undo. Review Change History.'}
+      finally{if(!closing)document.body.inert=false}
+     };
+    }else feedback.textContent='Suggestion dismissed.';
+   }catch(error){
+    feedback.textContent=error.message+' Review suggestions before trying again.';
+   }finally{
+    deciding=false;if(!closing)document.body.inert=false;
+   }
+  })();
+  await pending;
+  await refreshSuggestions();
+ }
+ for(const [index,item] of items.entries()){
+  const row=make('div',suggested,'suggestionLine');
+  const label=make('label',row);
+  const check=bridge?make('input',label):null;
+  if(check){check.type='checkbox';check.onchange=count}
+  make('span',label,'',item.title);
+  if(item.day!==date)make('small',row,'',shortDate(asDay(item.day)));
+  const format=slot=>slot.split('-').map(prettyTime).join('–');
+  let select=null;
+  if(bridge&&item.slots.length){
+   select=make('select',row);select.setAttribute('aria-label','Suggested time ET for '+item.title);
+   for(const slot of [...item.slots,''])make('option',select,'',slot?format(slot):'No time').value=slot;
+  }else if(item.slots.length)make('small',row,'',format(item.slots[0]));
+  const why=make('div',suggested,'suggestionReason',item.why);
+  if(bridge){
+   why.hidden=true;
+   const info=make('button',row,'','ⓘ');
+   info.setAttribute('aria-label','Why suggest '+item.title+'?');
+   info.setAttribute('aria-expanded','false');
+   info.onclick=()=>{why.hidden=!why.hidden;info.setAttribute('aria-expanded',String(!why.hidden))};
+   const dismiss=make('button',row,'','×');
+   dismiss.setAttribute('aria-label','Dismiss '+item.title);
+   dismiss.onclick=()=>decide('dismiss',[{index,slot:''}]);
+   rows.push({check,select});
+  }
+ }
+ if(submit){count();submit.onclick=()=>decide('add',choices())}
+}
+async function refreshSuggestions(){
+ if(!bridge||closing||deciding||saving||failed)return;
+ const id=++refreshID;
+ try{
+  const next=await bridge.postMessage({action:'suggestions'});
+  if(id!==refreshID||deciding||saving||closing)return;
+  const signature=JSON.stringify(next);
+  if(signature!==currentSuggestions){
+   renderSuggestions(next);currentSuggestions=signature;
+  }
+ }catch{if(id===refreshID){suggested.hidden=true;currentSuggestions=''}}
+}
+if(!bridge&&data.suggestions)renderSuggestions({items:data.suggestions});
 baseline=state();updateDay();
-if(bridge)setInterval(updateDay,60000);
+if(bridge)setInterval(()=>{updateDay();refreshSuggestions()},60000);
 </script></body></html>

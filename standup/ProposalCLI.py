@@ -29,6 +29,20 @@ with tempfile.TemporaryDirectory() as home:
     assert not run("proposal-base", ok=False)
     (folder / "location.json").write_text(json.dumps(dict(file=file.as_uri(), id=str(uuid.uuid4()))))
     assert run("proposal-status") == b"none"
+    seed = run("suggestion-base").decode()
+    item = dict(key="secret-key", evidence="private-reference", title="Borrow books", day=today,
+                why="</script>Just a test", slots=[])
+    payload = json.dumps(dict(base=seed, items=[item])).encode()
+    run("check-suggestions", payload)
+    assert run("suggestion-base").decode() == seed
+    run("stage-suggestions", payload)
+    run("stage-suggestions", payload, ok=False)
+    run("stage-suggestions", b"x" * 65537, ok=False)
+    assert file.read_bytes() == saved and b"Borrow books" not in run("export-json")
+    review = run("review-html", run("export-json"))
+    assert b"Borrow books" in review and b"secret-key" not in review and b"private-reference" not in review
+    assert b"</script>Just a test" not in review and b"Borrow books" not in run("export-html")
+    run("review-html", json.dumps(dict(date=today, groups=[[], [["Other", False, "", ""]], []])).encode(), ok=False)
     base = json.loads(run("proposal-base"))
     assert base.pop("savedDate") == today and base.pop("groups") == [[], [], []]
     assert base["baseDigest"] == base64.b64encode(hashlib.sha256(saved).digest()).decode()
