@@ -70,7 +70,7 @@ struct ChecklistView: View {
                         }
                     } header: {
                         HStack {
-                            Text(current ? "Today" : "Saved day · " + list.date)
+                            Text(current ? list.date : "Saved day · " + list.date)
                             Spacer()
                             Text("\(today.filter(\.done).count) of \(today.count) done").foregroundStyle(.blue)
                         }
