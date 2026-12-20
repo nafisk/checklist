@@ -84,6 +84,37 @@ func reportWidgetStatus() -> Never {
     dispatchMain()
 }
 
+// Finish read-only commands before starting AppKit or creating any data files.
+if let command = CommandLine.arguments.dropFirst().first,
+   ["--export-html", "--export-json", "--render-html", "--data-path"].contains(command) {
+    do {
+        guard CommandLine.arguments.count == 2 else { throw InvalidState() }
+        if command == "--data-path" {
+            print(file.path)
+            exit(0)
+        }
+        let display: Data
+        if command == "--render-html" {
+            let input = FileHandle.standardInput.readDataToEndOfFile()
+            display = try Brief.displayData(fromInput: input)
+        } else {
+            display = try Brief.displayData(from: Data(contentsOf: file))
+        }
+        if command == "--export-json" {
+            FileHandle.standardOutput.write(display)
+        } else {
+            print(try Brief.html(with: display))
+        }
+        exit(0)
+    } catch {
+        let message = command == "--render-html"
+            ? "Expected a date and three groups of [title, done, day, time] rows."
+            : "Cannot export the saved checklist. Open Stand-up Checklist and check the list."
+        FileHandle.standardError.write(Data((message + "\n").utf8))
+        exit(1)
+    }
+}
+
 if CommandLine.arguments.contains("--widget-status") { reportWidgetStatus() }
 
 // Standalone refresh for the morning brief, without opening the editor.
@@ -388,14 +419,9 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
         let state = try checked(snapshot)
         revision = state["revision"] as! Int
         do {try publishWidget(state)} catch {window?.title="Stand-up Checklist · Widget refresh failed"}
-        let safe = String(decoding: try JSONSerialization.data(withJSONObject:state), as:UTF8.self)
-            .replacingOccurrences(of:"<",with:"\\u003c")
-        guard let path = Bundle.main.url(forResource:"standup",withExtension:"html") else { throw InvalidState() }
-        let template = try String(contentsOf:path,encoding:.utf8)
-        let placeholder = #"{"date":null,"groups":[[],[],[]]}"#
-        guard template.contains(placeholder) else { throw InvalidState() }
-        loaded=false
-        view.loadHTMLString(template.replacingOccurrences(of:placeholder,with:safe),baseURL:nil)
+        let html = try Brief.html(with: snapshot)
+        loaded = false
+        view.loadHTMLString(html, baseURL: nil)
     }
 
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
