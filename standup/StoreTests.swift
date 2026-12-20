@@ -1,0 +1,40 @@
+import Foundation
+
+@main
+enum StoreTests {
+    static func main() throws {
+        umask(0o077)
+        let fm = FileManager.default
+        let home = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? fm.removeItem(at: home) }
+
+        let fresh = ChecklistStore(home: home)
+        let instant = ISO8601DateFormatter().date(from: "2026-12-20T02:00:00Z")!
+        try fresh.createIfMissing(now: instant)
+        let original = try Data(contentsOf: fresh.checklist)
+        var state = try checked(original)
+        precondition(state["date"] as? String == "2026-12-19")
+        let attributes = try fm.attributesOfItem(atPath: fresh.checklist.path)
+        precondition(attributes[.posixPermissions] as? Int == 0o600)
+
+        state["revision"] = 1
+        let updated = try JSONSerialization.data(withJSONObject: state)
+        try fresh.save(updated, replacing: original)
+        do {
+            try fresh.save(updated, replacing: original)
+            fatalError("Accepted a stale save")
+        } catch is InvalidState {}
+        try fresh.createIfMissing()
+        let retained = try Data(contentsOf: fresh.checklist)
+        precondition(retained == updated)
+
+        let legacy = home.appendingPathComponent("Library/Application Support/Nafis Organizer/standup.json")
+        try fm.createDirectory(at: legacy.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try fm.moveItem(at: fresh.checklist, to: legacy)
+        let upgraded = ChecklistStore(home: home)
+        try upgraded.createIfMissing()
+        let existing = try Data(contentsOf: upgraded.checklist)
+        precondition(existing == updated && !fm.fileExists(atPath: fresh.checklist.path))
+        print("PASS: first launch, ET date, private mode, stale saves and existing checklist reuse")
+    }
+}

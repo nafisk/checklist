@@ -1,0 +1,106 @@
+const check=(val,reason)=>{if(!val)throw Error(reason)};
+const titleAccent=getComputedStyle(document.querySelector('h1 span')).color;
+check(['rgb(0, 154, 255)','rgb(0, 105, 180)'].includes(titleAccent),'Finder Blue date');
+check(getComputedStyle(document.querySelector('#progress')).color===titleAccent,'matching progress accent');
+const rules=[...main.querySelectorAll('h2')].map(h=>getComputedStyle(h,'::after').backgroundColor);
+check(rules[0]==='rgba(0, 0, 0, 0)' && rules[1]!==rules[0] && rules[1]===rules[2],'only first heading skips its divider');
+if (revisionOnLoad) {
+ check(data.deleted.includes('old') && data.groups[0].length===0,'delete persisted');
+ const task=data.groups[2][0];
+ check(task[0]==='Changed <example>' && task[1]===true && task[2]==='2026-12-20' && task[3]==='6 PM','edit persisted');
+ check(lists[2].querySelector('.name').textContent===task[0],'loaded as text');
+ const item=lists[2].firstElementChild;
+ item.querySelector('.edit').click();
+ item.querySelector('.task').value='Quit-safe';
+ check(await prepareQuit() && revision===10,'flush rename before quit');resumeEditor();
+ await bridge.postMessage({action:'fixture'});
+ await checkExternal();
+ check(lists[1].children.length===1&&revision===11,'external reload');
+ const edit=lists[2].firstElementChild;
+ edit.querySelector('.edit').click();
+ edit.querySelector('.task').value='Recovered';
+ await bridge.postMessage({action:'fixture'});
+ await checkExternal();
+ check(edit.querySelector('.task').value==='Recovered'&&!notice.hidden,'preserve draft');
+ check(!await prepareQuit(),'conflict blocks quit');resumeEditor();
+ await checkExternal(true);
+ check(review.open && failed,'review offered');
+ review.querySelector('input').click();
+ await review.querySelector('.primary').onclick();
+ check(!failed && lists[1].children.length===2 && revision===13,'both edits retained');
+ const before=state();
+ const legacy={...before,groups:[
+  [['Last Friday',false,'Fri','2 PM','past'],['Last Saturday',false,'Sat','','past2']],
+  [['Unscheduled',false,'','','today']],
+  [['Next Sunday',false,'Sun','10 AM','future']]
+ ]};
+ const rolledLegacy=rolled(legacy,rollPlan(legacy,'2026-12-20'),'2026-12-20').groups;
+ check(rolledLegacy[0].map(r=>r[2]).join() === '2026-12-18,2026-12-12','past weekdays stay in the past');
+ check(rolledLegacy[1].map(r=>r[4]).join() === 'today,future' && rolledLegacy[1][1][3]==='10 AM','carry and promote on Sunday');
+ data.previewDate="2026-12-20";updateDay();
+ check(!daybar.hidden,'rollover offered');
+ await startDay();
+ check(review.open && review.querySelectorAll('select').length===2,'review unfinished tasks');
+ const decisions=review.querySelectorAll('select');
+ decisions[0].value='later';decisions[0].onchange();
+ decisions[1].value='done';decisions[1].onchange();
+ await review.querySelector('.primary').onclick();
+ check(date==='2026-12-20' && state().groups[1][0][3]==='6 PM','Sunday appointment promoted');
+ check(state().groups[0][0][1] && state().groups[2][0][2]==='2026-12-21','done and later');
+ check(!undoDay.hidden,'undo day available');
+ await undoDay.onclick();
+ check(JSON.stringify({...state(),revision:before.revision})===JSON.stringify(before),'undo rollover returns original ids and rows');
+ return 'ok';
+}
+for(const [raw,begin,end] of [['11:30–12 PM','11:30','12:00'],['3:15–5 PM','15:15','17:00'],['11:30 AM–1 PM','11:30','13:00']]){
+ let result;
+ const {picker}=schedulePicker(document.body,'2026-12-19',raw,1,(d,t)=>result=t,()=>{});
+ const inputs=picker.querySelectorAll('input');
+ check(inputs[0].value===begin && inputs[1].value===end,'range '+raw);
+ picker.querySelector('[data-date="2026-12-20"]').click();picker.querySelector('.apply').click();
+ check(result===raw,'date-only change');picker.remove();
+}
+data.previewDate='2026-12-19';updateDay();
+quickCapture(1);
+const capture=lists[1].parentElement.querySelector('form');
+check(!capture.hidden,'quick capture opens Today');
+capture.querySelector('input').value='Unsaved';
+check(!await prepareQuit(),'unfinished add blocks quit');resumeEditor();
+capture.querySelector('.cancel').click();
+const example=lists[0].firstElementChild;
+example.querySelector('.edit').click();
+example.querySelector('.task').value='Renamed';
+check(!example.querySelector('.grip').hidden&&!example.querySelector('input[type=checkbox]').hidden,'inline controls');
+example.querySelector('.task').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));
+check(example.querySelector('.name').textContent==='Renamed','existing rename');
+example.querySelector('.remove').click();undo.click();
+check(lists[0].children.length===1,'restore');
+example.querySelector('.remove').click();
+const section=lists[1].parentElement;
+section.querySelector('.add').click();
+section.querySelector('form input').value='New';
+section.querySelector('form').requestSubmit();
+const row=lists[1].firstElementChild;
+row.querySelector('.edit').click();
+row.querySelector('.task').value='Changed <example>';
+// The self-test WebView is offscreen, so it may not have system focus.
+row.querySelector('.task').dispatchEvent(new FocusEvent('blur'));
+check(row.querySelector('.name').textContent==='Changed <example>','blur saves title');
+row.querySelector('.edit').click();
+row.querySelector('.task').value='Cancel me';
+row.querySelector('.task').dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
+check(row.querySelector('.name').textContent==='Changed <example>','escape');
+row.querySelector('input').click();
+row.querySelector('.grip').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true}));
+check(lists[2].contains(row),'keyboard move');
+row.querySelector('.calendar').click();
+document.querySelector('.picker .next').click();
+check(document.querySelector('[data-date="2027-01-01"]'),'new year');
+document.querySelector('.picker .prev').click();
+document.querySelector('[data-date="2026-12-20"]').click();
+document.querySelector('.modes button').click();
+document.querySelector('[data-time="18:00"]').click();
+document.querySelector('.apply').click();
+await pending;
+check(revision===9 && !statusLine.classList.contains('error'),'save acknowledgment '+revision+' '+statusLine.textContent);
+return 'reload';

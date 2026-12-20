@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+<key>CFBundleDisplayName</key><string>Stand-up Checklist</string>
+<key>CFBundleName</key><string>Stand-up Checklist</string>
+<key>CFBundleExecutable</key><string>OrganizerWidget</string>
+<key>CFBundleIdentifier</key><string>local.nafis.organizer.standup.widget</string>
+<key>CFBundleShortVersionString</key><string>2.1</string>
+<key>CFBundleVersion</key><string>12</string>
+<key>CFBundlePackageType</key><string>XPC!</string>
+<key>LSMinimumSystemVersion</key><string>14.0</string>
+<key>NSExtension</key><dict>
+<key>NSExtensionPointIdentifier</key><string>com.apple.widgetkit-extension</string>
+</dict>
+</dict></plist>
