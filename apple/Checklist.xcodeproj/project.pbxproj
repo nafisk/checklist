@@ -19,6 +19,7 @@
 		B5F70EDA2EE33D6DA087A88C /* Intents.swift in Sources */ = {isa = PBXBuildFile; fileRef = BCFFACFA3CB85433972D4B34 /* Intents.swift */; };
 		C0149599DC42217D9C5BC58A /* Intents.swift in Sources */ = {isa = PBXBuildFile; fileRef = BCFFACFA3CB85433972D4B34 /* Intents.swift */; };
 		CA1784CE2BD6BF0513034AAF /* MobileStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 675A2A7DF51E04875CB433BD /* MobileStore.swift */; };
+		E28FA01D8ED1A53247FAF81E /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 4058F84F396B827104F5D4BD /* Assets.xcassets */; };
 		F46D297248A31BE8979E1422 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 63B81A07F3FC212A10ABA65F /* Foundation.framework */; };
 /* End PBXBuildFile section */
 
@@ -56,6 +57,7 @@
 /* Begin PBXFileReference section */
 		0FBC085575E972AE555F76E1 /* UITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = UITests.swift; sourceTree = "<group>"; };
 		13ABF8CCC89582D8F2760819 /* App.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = App.swift; sourceTree = "<group>"; };
+		4058F84F396B827104F5D4BD /* Assets.xcassets */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		63B81A07F3FC212A10ABA65F /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS14.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
 		675A2A7DF51E04875CB433BD /* MobileStore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MobileStore.swift; sourceTree = "<group>"; };
 		73C2AA7221D291068DD6F21E /* ChecklistUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ChecklistUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -131,6 +133,7 @@
 				13ABF8CCC89582D8F2760819 /* App.swift */,
 				80F38D5E9C80927E45D56B01 /* Widget.swift */,
 				0FBC085575E972AE555F76E1 /* UITests.swift */,
+				4058F84F396B827104F5D4BD /* Assets.xcassets */,
 			);
 			sourceTree = "<group>";
 		};
@@ -239,6 +242,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				E28FA01D8ED1A53247FAF81E /* Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -377,7 +381,6 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
-				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) TODAY_EXTENSION";
 				CHECKLIST_PREFIX = org.nafisk.checklist;
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_ENTITLEMENTS = Shared.entitlements;
@@ -390,6 +393,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = "$(CHECKLIST_PREFIX).Today";
 				SDKROOT = iphoneos;
 				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) TODAY_EXTENSION";
 				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				VALIDATE_PRODUCT = YES;
@@ -462,7 +466,6 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
-				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) TODAY_EXTENSION";
 				CHECKLIST_PREFIX = org.nafisk.checklist;
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_ENTITLEMENTS = Shared.entitlements;
@@ -475,6 +478,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = "$(CHECKLIST_PREFIX).Today";
 				SDKROOT = iphoneos;
 				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) TODAY_EXTENSION";
 				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
