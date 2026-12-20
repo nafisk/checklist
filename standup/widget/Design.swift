@@ -165,7 +165,7 @@ struct StandupView: View {
                             } else if model.groups[i].isEmpty {
                                 Text("No items").foregroundStyle(.secondary)
                             }
-                            Rectangle().fill(.secondary.opacity(i == 0 ? 0 : 0.22)).frame(height:0.5)
+                            Rectangle().fill(.secondary.opacity(0.22)).frame(height:0.5)
                             Text(labels.dates[i]).foregroundStyle(.secondary).fixedSize()
                         }.font(.system(size:wide ? 14:12)).lineLimit(1).minimumScaleFactor(0.9).frame(height:RowLayout.section)
                         ForEach(layout.rows[i],id:\.self){j in
