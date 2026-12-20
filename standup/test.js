@@ -2,8 +2,10 @@ const check=(val,reason)=>{if(!val)throw Error(reason)};
 const titleAccent=getComputedStyle(document.querySelector('h1 span')).color;
 check(['rgb(0, 154, 255)','rgb(0, 105, 180)'].includes(titleAccent),'Finder Blue date');
 check(getComputedStyle(document.querySelector('#progress')).color===titleAccent,'matching progress accent');
-const rules=[...main.querySelectorAll('h2')].map(h=>getComputedStyle(h,'::after').backgroundColor);
-check(rules[0]==='rgba(0, 0, 0, 0)' && rules[1]!==rules[0] && rules[1]===rules[2],'only first heading skips its divider');
+const rules=[...main.querySelectorAll('h2')].map(h=>getComputedStyle(h,'::after'));
+check(rules.length===3 && rules.every(rule=>rule.backgroundColor===rules[0].backgroundColor &&
+ rule.backgroundColor!=='rgba(0, 0, 0, 0)' && parseFloat(rule.width)>0 && parseFloat(rule.height)>0),
+ 'all three section headings have matching visible dividers');
 if (revisionOnLoad) {
  check(data.deleted.includes('old') && data.groups[0].length===0,'delete persisted');
  const task=data.groups[2][0];
