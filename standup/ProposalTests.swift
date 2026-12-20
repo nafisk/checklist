@@ -1,0 +1,100 @@
+import AppKit
+
+@main enum ProposalTests {
+    @MainActor static func main() async throws {
+        umask(0o077)
+        _ = NSApplication.shared
+        let fm = FileManager.default
+        let home = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? fm.removeItem(at: home) }
+        let store = ChecklistStore(home: home)
+        let date = Proposal.today(Date())
+        let yesterday = Date().addingTimeInterval(-86400)
+        let list = try store.select(store.local, action: .create(yesterday), expected: nil)
+        let original = try store.read(list)
+        func payload(_ bytes: Data, _ changes: [[String: Any]]) throws -> Data {
+            var base = try JSONSerialization.jsonObject(with: Proposal.base(bytes, selection: list)) as! [String: Any]
+            base.removeValue(forKey: "groups")
+            base.removeValue(forKey: "savedDate")
+            base["agent"] = "Example assistant"
+            base["changes"] = changes
+            return try JSONSerialization.data(withJSONObject: base)
+        }
+        func rejects(_ run: () throws -> Void) {
+            do { try run(); fatalError("Invalid proposal accepted") } catch {}
+        }
+        let add: [String: Any] = ["op":"add", "title":"Plan <notes>", "done":false, "day":date, "time":"9 AM"]
+        let raw = try payload(original, [add,add])
+        try store.stage(raw, selection: list)
+        rejects { try store.stage(raw, selection: list) }
+        func display(_ snapshot: Data, _ button: NSApplication.ModalResponse) -> ReviewUI {
+            ReviewUI(store: store, selection: list, snapshot: snapshot, answer: { alert in
+                precondition(alert.accessoryView is NSScrollView)
+                return button
+            })
+        }
+        let later = try await display(original, .alertFirstButtonReturn).review()
+        let unchanged = try store.read(list)
+        precondition(!later && original == unchanged)
+        let approved = try await display(original, .alertSecondButtonReturn).review()
+        let after = try store.read(list)
+        let state = try checked(after)
+        let rows = (state["groups"] as! [[[Any]]])[1]
+        precondition(approved && rows.count == 2 && state["date"] as? String == date)
+        precondition(rows[0][4] as! String != rows[1][4] as! String)
+        precondition(!fm.fileExists(atPath: store.inbox(list).path))
+        rejects { try store.stage(raw, selection: list) }
+        var edit = add
+        edit["op"] = "set"
+        edit["id"] = rows[1][4]
+        edit["title"] = "Updated"
+        edit["done"] = true
+        edit["day"] = "2099-12-31"
+        edit["time"] = "3 PM"
+        let changes = try payload(after, [edit])
+        let preview = try Proposal(changes, selection: list, before: after)
+        let candidate = try checked(preview.result)["groups"] as! [[[Any]]]
+        precondition(candidate[1].count == 1 && candidate[2][0][1] as! Bool)
+        precondition(candidate[2][0][4] as! String == rows[1][4] as! String)
+        for key in ["id", "op", "done", "day", "unexpected"] {
+            var bad = edit
+            bad[key] = "invalid"
+            rejects { try store.stage(payload(after, [bad]), selection: list) }
+        }
+        rejects { try store.stage(payload(after, [edit, edit]), selection: list) }
+        rejects { _ = try Proposal(changes, selection: Selection(list.file), before: after) }
+        rejects { _ = try Proposal(changes, selection: list, before: after, now: Date().addingTimeInterval(86400)) }
+        var stale = state
+        stale["date"] = Proposal.today(yesterday)
+        let older = try JSONSerialization.data(withJSONObject: stale)
+        rejects { _ = try Proposal(payload(older, [add]), selection: list, before: older) }
+        try store.stage(changes, selection: list)
+        let rejected = try await display(after, .alertThirdButtonReturn).review()
+        let retained = try store.read(list)
+        precondition(!rejected && retained == after)
+        try store.stage(changes, selection: list)
+        let restore = ReviewUI(store: store, selection: list, snapshot: after, answer: { alert in
+            alert.accessoryView is NSPopUpButton ? .alertFirstButtonReturn : .alertSecondButtonReturn
+        })
+        let restored = try await restore.history()
+        let prior = try store.read(list)
+        let priorState = try checked(prior)
+        precondition(restored && priorState["revision"] as? Int == 2 && priorState["date"] as? String == Proposal.today(yesterday))
+        rejects { try store.save(preview.result, replacing: after, selection: list, proposal: preview) }
+        try store.discard(changes, selection: list)
+        let history = try store.versions(list)
+        let version = try JSONDecoder().decode(Version.self, from: Data(contentsOf: history.last!))
+        precondition(history.count == 2 && version.actor == "Approved proposal · Example assistant" && version.before == original)
+        var previous = prior
+        for revision in 3...33 {
+            var next = priorState
+            next["revision"] = revision
+            let data = try JSONSerialization.data(withJSONObject: next)
+            try store.save(data, replacing: previous, selection: list)
+            previous = data
+        }
+        let retainedCount = try store.versions(list).count
+        precondition(retainedCount == 30)
+        print("PASS: private staging, native review, explicit approval, stale and invalid changes, rollover, history and restore")
+    }
+}

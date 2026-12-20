@@ -11,8 +11,8 @@ cat > "$dest/Contents/Info.plist" <<'PLIST'
 <plist version="1.0"><dict>
 <key>CFBundleName</key><string>Checklist</string>
 <key>CFBundleIdentifier</key><string>local.nafis.organizer.standup</string>
-<key>CFBundleShortVersionString</key><string>2.2</string>
-<key>CFBundleVersion</key><string>13</string>
+<key>CFBundleShortVersionString</key><string>2.3</string>
+<key>CFBundleVersion</key><string>14</string>
 <key>CFBundleURLTypes</key><array><dict>
 <key>CFBundleURLName</key><string>local.nafis.organizer.capture</string>
 <key>CFBundleURLSchemes</key><array><string>nafis-standup</string></array>
@@ -37,6 +37,6 @@ nm -uj "$ext/Contents/MacOS/OrganizerWidget" | grep -qx '_NSExtensionMain' || {
   exit 1
 }
 codesign --force --sign - --entitlements widget/Widget.entitlements "$ext"
-swiftc -swift-version 6 -warnings-as-errors -target "$target" widget/Snapshot.swift ChecklistStore.swift Repository.swift Brief.swift StorageUI.swift main.swift -o "$dest/Contents/MacOS/Standup"
+swiftc -swift-version 6 -warnings-as-errors -target "$target" widget/Snapshot.swift ChecklistStore.swift History.swift Proposals.swift Repository.swift Brief.swift StorageUI.swift ReviewUI.swift main.swift -o "$dest/Contents/MacOS/Standup"
 codesign --force --sign - "$dest"
 codesign --verify --deep --strict "$dest"

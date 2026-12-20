@@ -46,7 +46,7 @@ The first command counts configured widgets. The second rebuilds the snapshot an
 | [Snapshot.swift](widget/Snapshot.swift) | Defines the snapshot format and sample tasks |
 | [OrganizerWidget.swift](widget/OrganizerWidget.swift) | Schedules WidgetKit refreshes |
 
-The default location is `~/Library/Application Support/Stand-up Checklist/`. Back up **standup.json**. It contains the brief date, a revision, deleted IDs and three ordered groups. Each task has a title, completion flag, day, time and stable ID. The revision detects conflicts. It cannot reconstruct earlier versions or tell you when a task was completed.
+The default location is `~/Library/Application Support/Stand-up Checklist/`. Back up **standup.json**. It contains the brief date, a revision, deleted IDs and three ordered groups. Each task has a title, completion flag, day, time and stable ID. The revision detects conflicts. The separate local history records when a change was saved. That timestamp does not prove when a task happened.
 
 The app detects older lists in `Nafis Organizer/standup.json` under Application Support. If both default and legacy files exist without a saved selection, the user chooses one. Keep the existing bundle identifiers and link scheme so installed widgets keep working.
 
@@ -78,3 +78,12 @@ Switching lists rotates the selection ID. Even an identical copy gets new widget
 Open **Settings** with **⌘,**. Finish pending edits and conflict reviews first. A folder inside a Git worktree resolves to its nearest root. Checklist requires an untracked, ignored `.checklist/` there. It checks the index and effective ignore rules on open and before saving. With permission, it can append `/.checklist/` to the local exclude file shared by linked worktrees. It never stages or commits your data. If Git is missing or cannot confirm protection, choose a regular folder.
 
 If the volume is offline, reconnect it and reopen Checklist. **Locate** lets you select the folder again. **Restore** lets you choose a recovery copy and an empty destination. Use **Manage recovery copies** to reveal old copies in Finder and remove any you no longer need. For a stale widget after switching, press **⌘R** in the editor.
+
+
+## Proposals and history
+
+[Proposals.swift](Proposals.swift) checks the version, selection, revision, exact saved bytes, New York day and task IDs. It accepts explicit additions and replacements. [ReviewUI.swift](ReviewUI.swift) displays plain text in a native confirmation dialog. The save path checks the pending bytes and base again under the writer lock. A changed list, stale day or switched selection invalidates approval.
+
+[History.swift](History.swift) saves the prior list, time, source label and changes before replacing the active file. Restoring advances the revision and creates a new history entry. The history is local and bounded. It is not a synchronized backup or an authenticated audit log.
+
+Application Support holds private task text in `Pending/` and `History/`, separated by selection ID. Moving or reopening a different list creates a new selection. Old history and drafts stay in the former selection’s folder. The widget can read neither directory. Exports omit both.
