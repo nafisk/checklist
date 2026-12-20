@@ -1,0 +1,22 @@
+.DS_Store
+.build/
+build/
+DerivedData/
+*.xcuserstate
+xcuserdata/
+*.app/
+*.appex/
+*.dSYM/
+*.log
+
+# Local checklist, widget snapshot and generated briefs
+standup.json
+widget.json
+brief-*.html
+.env
+.env.*
+
+# Local exports
+/standup.html
+/checklist.html
+/exports/
