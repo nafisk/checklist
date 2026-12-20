@@ -56,15 +56,17 @@ final class Store {
         TodayWidget.refresh(context);
     }
 
+    boolean expired() { return base != null && !date.equals(today()); }
+
     void toggle(Context context, int i) throws JSONException {
+        if (expired()) throw new JSONException("Expired");
         JSONObject row = rows.getJSONObject(i);
         row.put("done", !row.getBoolean("done"));
         save(context, token);
     }
 
     JSONObject export() throws JSONException {
-        if (base==null) return new JSONObject().put("date", date).put("tasks", rows);
-        if (!date.equals(today())) throw new JSONException("Expired");
+        if (base==null || expired()) return new JSONObject().put("date", date).put("tasks", rows);
         JSONObject draft = new JSONObject(base, new String[]{"version","selectionID","baseRevision","baseDigest","date"});
         JSONArray changes = new JSONArray();
         JSONArray original = base.getJSONArray("groups").getJSONArray(1);

@@ -39,6 +39,7 @@ public final class Home extends Activity {
         page.addView(action("Add task", v -> {
             String title = input.getText().toString().trim();
             if(title.isEmpty() || title.length()>500 || list==null) return;
+            if (list.expired()) { render(); return; }
             try {
                 list.rows.put(new JSONObject().put("title",title).put("done",false).put("time",""));
                 list.save(this,list.token);
@@ -59,7 +60,7 @@ public final class Home extends Activity {
                 export = list.export().toString().getBytes(StandardCharsets.UTF_8);
                 if(list.base!=null && export.length>512000) throw new JSONException("Large draft");
                 startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("application/json")
-                    .putExtra(Intent.EXTRA_TITLE,list.base==null?"tasks.json":"checklist-proposal.json"),2);
+                    .putExtra(Intent.EXTRA_TITLE,list.base==null || list.expired()?"tasks.json":"checklist-proposal.json"),2);
             } catch(JSONException e) { message("Make 1–250 changes to a current list before exporting."); }
         }));
         setContentView(page);
@@ -72,11 +73,14 @@ public final class Home extends Activity {
         try {
             list = Store.read(this);
             heading.setText((list.base==null?"Checklist":"Today · Mac copy")+"   "+list.date);
+            input.setEnabled(!list.expired());
+            if(list.expired()) heading.setText("Mac copy expired. Save a snapshot or open a fresh base.");
             for(int i=0;i<list.rows.length();i++) {
                 final int index = i;
                 JSONObject item = list.rows.getJSONObject(i);
                 CheckBox box = new CheckBox(this);
                 box.setTextSize(18);
+                box.setEnabled(!list.expired());
                 box.setText(item.getString("title")+"  "+item.getString("time"));
                 box.setChecked(item.getBoolean("done"));
                 box.setOnClickListener(v -> {

@@ -35,6 +35,19 @@ Add the Checklist widget from your launcher. Tap a checkbox to toggle a task or 
 
 Use an MCP client’s stdio settings with command `/usr/bin/python3` and arguments `-IB` and the absolute path of [mcp/checklist.py](mcp/checklist.py). Run on the Mac with Checklist installed. The default tools read display rows and pending status. Only enable this for an agent allowed to see your tasks. Tool results may enter the agent’s context.
 
-Append `--allow-proposals` to expose private task IDs, validation and submission. Follow the [proposal contract](../docs/agents.md#propose-changes-for-approval). There is no approve or delete tool. The adapter runs no network listener.
+Append `--allow-proposals` for validation and submission. The adapter keeps the real IDs and digest on the Mac. Use the returned draft identifier and task aliases for the current session. Reading another base replaces those aliases. Follow the [proposal contract](../docs/agents.md#propose-changes-for-approval). There is no approve or delete tool. The adapter runs no network listener.
 
 Run `node test.js` from this directory with Node 18+ and Python 3 to check the browser model and MCP tool boundaries using fictional data.
+
+The Android app treats expired Mac copies as read-only. **Save file** then exports a snapshot for manual recovery. Do not submit that snapshot as a proposal. The widget refreshes its display on the next system update.
+
+Additional checks from this folder:
+
+```sh
+python3 -B test_mcp.py
+out="$(mktemp -d)"
+swiftc -swift-version 6 -warnings-as-errors WebTests.swift -o "$out/browser-tests"
+"$out/browser-tests"
+```
+
+The last two commands need a Mac. They test the local page in WebKit without hosting it.

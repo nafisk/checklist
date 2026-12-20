@@ -18,7 +18,8 @@ public final class TodayWidget extends AppWidgetProvider {
         if(action!=null && action.startsWith("toggle.")) {
             try {
                 Store state = Store.read(context);
-                if(action.equals("toggle."+state.token)) state.toggle(context,intent.getIntExtra("row",-1));
+                if(!state.expired() && action.equals("toggle."+state.token)) state.toggle(context,intent.getIntExtra("row",-1));
+                else refresh(context);
             } catch(JSONException ignored) { refresh(context); }
         } else super.onReceive(context,intent);
     }
@@ -32,6 +33,7 @@ public final class TodayWidget extends AppWidgetProvider {
             Store state = Store.read(context);
             int count = state.rows.length();
             String title = state.date.equals(Store.today()) ? "Today" : state.date;
+            if(state.expired()) title="Expired · Open app";
             card.setTextViewText(R.id.title, title + (count>3 ? "   +" + (count-3) + " more" : "   ·   " + count));
             for(int i=0;i<Math.min(3,count);i++) {
                 JSONObject row = state.rows.getJSONObject(i);
@@ -40,7 +42,7 @@ public final class TodayWidget extends AppWidgetProvider {
                 cell.setTextViewText(R.id.row,(done?"☑  ":"☐  ")+row.getString("title"));
                 cell.setTextColor(R.id.row,done?0xff299fff:0xffeeeeee);
                 Intent toggle = new Intent(context,TodayWidget.class).setAction("toggle."+state.token).putExtra("row",i);
-                cell.setOnClickPendingIntent(R.id.row, PendingIntent.getBroadcast(context,i,toggle,
+                if (!state.expired()) cell.setOnClickPendingIntent(R.id.row, PendingIntent.getBroadcast(context,i,toggle,
                     PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_ONE_SHOT));
                 card.addView(R.id.tasks,cell);
             }
