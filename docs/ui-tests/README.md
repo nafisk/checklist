@@ -4,7 +4,7 @@ These are captures from passing tests with fictional tasks. Open any image at fu
 
 ## iPhone and iPad
 
-On an iPhone 17 and an 11-inch iPad Pro simulator running iOS 27.3, the test adds **Review project notes**, completes it, terminates Checklist, then launches it again. The checkmark should still be there. The final tap reopens the task.
+On an iPhone 17 and an 11-inch iPad Pro simulator running iOS 27.3, the test adds **Review project notes**, completes it, terminates Checklist, then launches it again. The checkmark should still be there. The test switches to Midnight before relaunch. The final tap reopens the task.
 
 | Added | Completed | After relaunch | Reopened |
 |---|---|---|---|
@@ -57,3 +57,19 @@ Review images before sharing. Publish only the named captures from synthetic run
 The WebKit test selects two ideas, clears the second time, and captures this frame before approval. It verifies that progress stays unchanged until approval, saves both open tasks on their own dates, dismisses a third idea and reverses the batch.
 
 ![Suggested tasks in the Mac editor](suggestions.png)
+
+## Widget themes
+
+These renders use the Mac widget's SwiftUI view with the same fictional list, date and clock. System picks Graphite in dark mode and Daylight in light mode.
+
+**Graphite**
+
+![Graphite widget](../../design/widget.png)
+
+**Midnight**
+
+![Midnight widget](midnight.png)
+
+**Daylight**
+
+![Daylight widget](daylight.png)

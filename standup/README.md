@@ -87,3 +87,9 @@ If the volume is offline, reconnect it and reopen Checklist. **Locate** lets you
 [History.swift](History.swift) saves the prior list, time, source label and changes before replacing the active file. Restoring advances the revision and creates a new history entry. The history is local and bounded. It is not a synchronized backup or an authenticated audit log.
 
 Application Support holds private task text in `Pending/` and `History/`, separated by selection ID. Moving or reopening a different list creates a new selection. Old history and drafts stay in the former selection’s folder. The widget can read neither directory. Exports omit both.
+
+## Shared display settings
+
+Edit [the design tokens](../design/tokens.json) and run `python3 design/generate.py` from the repository root. Commit the generated Swift, Java and CSS. The generator also embeds the browser clock helper in the standalone HTML. The Mac test script runs `python3 design/generate.py --check`.
+
+Appearance is stored separately in `appearance.json`. Optional event records live in `standup.json` under `events`, keyed by stable task ID. A list without that field is still valid. Update all clients before sharing a calendar-linked file. History, local widget snapshots and backups may include private links.

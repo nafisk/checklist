@@ -101,3 +101,11 @@ Example payload with fictional values. Substitute a current date and the opaque 
 - Include up to three ET ranges after checking availability, duration and buffers. Otherwise send an empty array. Slots disappear after two hours or at their start. The app checks the offered times and batch overlaps. It cannot detect a later calendar change. Adding a task never books time.
 - A shortlist expires at midnight ET. Recheck sources before suggesting anything again. An unchanged idea can return the next day and on its original work date. Undo an accidental dismissal immediately. Otherwise dismissal suppresses that evidence for the 90-day local history window. Accepted IDs remain suppressed through edits and deletion. Title matching is a second check, so distinguish recurring work in the title.
 - The private review file lives beside app settings on this Mac. A refresh replaces stale display text. Suggestions do not sync. Review any pending whole-list proposal before adding suggestions.
+
+## Calendar sources
+
+Use the original event instance to identify a scheduled task. Match recurring meetings by instance. Preserve edits and completion even if the source changes. An unaccepted invitation can be a suggestion. It does not establish a commitment.
+
+Use `--calendar-base` only for an explicit private transfer. A linked row includes an optional `event` object. Its `url` points to a Google Calendar event, `day` and `time` describe the calendar source in New York, and `cancelled` records a confirmed cancellation. Optional `start` and `end` are Unix seconds. Omit unknown instants. Keep these fields out of proposals. The Mac preserves the source when applying a task edit.
+
+The Mac rechecks offered slots against linked, timed events already saved in the checklist. Refresh availability from the authorized calendar before suggesting slots. Another booking can still arrive after the review. No calendar access is implied by a task link.
