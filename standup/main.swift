@@ -527,7 +527,7 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
                 }
                 guard ready else {
                     let alert = NSAlert()
-                    alert.messageText = "Finish your edit or review before switching lists."
+                    alert.messageText = "Finish your current edit or review first."
                     alert.runModal()
                     _ = try? await view.evaluateJavaScript("resumeEditor()")
                     return
