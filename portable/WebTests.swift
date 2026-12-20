@@ -21,8 +21,13 @@ final class BrowserTest: NSObject, WKNavigationDelegate {
             savedDate:date,date,groups:[[],[item,literal],[]]});
         render();
         const groups = document.querySelector('#groups');
+        if(calendarURL('https://calendar.google.com/calendar/event?action=VIEW&eid=example&ctz=America/New_York&tok=dummy')!==item.event.url)throw Error('Unsafe event');
+        if(!eventLabel(item.time,{...item.event,start:1797706800,end:1797708600},true,date).includes('–'))throw Error('Missing device time');
+        note('Keep this message');
         const picker=document.querySelector('#theme');
         picker.value='Midnight';picker.onchange();
+        if(document.querySelector('#note').textContent!=='Keep this message')throw Error('Lost note');
+        render();
         if(document.documentElement.dataset.theme!=='Midnight'||groups.querySelectorAll('a').length!==1||
            !groups.querySelector('a').textContent.includes('2 PM'))throw Error('Bad theme or calendar link');
         if (groups.querySelector('b') || !groups.textContent.includes(literal.title)) throw Error('Expected literal text');

@@ -66,9 +66,12 @@ struct SharedList: Codable, Sendable {
 
     static func read(_ data: Data) throws -> Self {
         guard data.count < 2_000_000,
-              let fields = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+              var fields = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               Set(fields.keys).subtracting(["events"]) == ["date", "revision", "groups", "deleted"] else { throw ListIssue.invalid }
-        let list = try JSONDecoder().decode(Self.self, from: data)
+        // Broken optional metadata must not make valid tasks unavailable.
+        let sources = fields.removeValue(forKey: "events")
+        let core = sources == nil ? data : try JSONSerialization.data(withJSONObject: fields)
+        var list = try JSONDecoder().decode(Self.self, from: core)
         let ids = list.groups.joined().map(\.id) + list.deleted
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")
@@ -76,9 +79,17 @@ struct SharedList: Codable, Sendable {
         guard let day = f.date(from: list.date), f.string(from: day) == list.date,
               list.groups.count == 3, list.revision >= 0, list.revision < Int.max,
               Set(ids).count == ids.count else { throw ListIssue.invalid }
-        if let events = list.events {
+        if let entries = sources as? [String: Any] {
             let current = Set(list.groups.joined().map(\.id))
-            guard events.allSatisfy({ current.contains($0.key) && $0.value.valid }) else { throw ListIssue.invalid }
+            var events = [String: CalendarEvent]()
+            for (id, source) in entries where current.contains(id) {
+                guard let object = source as? [String: Any],
+                      let payload = try? JSONSerialization.data(withJSONObject: object),
+                      let event = try? JSONDecoder().decode(CalendarEvent.self, from: payload),
+                      event.valid else { continue }
+                events[id] = event
+            }
+            if !events.isEmpty { list.events = events }
         }
         return list
     }
@@ -162,11 +173,48 @@ struct CalendarEvent: Codable, Equatable, Sendable {
     var end: Int?
     var cancelled = false
 
-    var destination: URL? {
-        let pattern = #"\Ahttps://(?:www|calendar)\.google\.com/calendar/(?:u/\d+/)?(?:event\?eid=[A-Za-z0-9_=%+.-]+|r/eventedit/[A-Za-z0-9_=%+.-]+)(?:[?&][A-Za-z0-9_=%+&.-]+)?\z"#
-        guard url.utf8.count <= 2048, url.range(of: pattern, options: .regularExpression) != nil else { return nil }
-        return URL(string: url)
+    init(url: String, day: String, time: String, start: Int? = nil, end: Int? = nil, cancelled: Bool = false) {
+        self.url = Self.canonical(url) ?? ""
+        self.day = day
+        self.time = time
+        self.start = start
+        self.end = end
+        self.cancelled = cancelled
     }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        try self.init(url: c.decode(String.self, forKey: .url), day: c.decode(String.self, forKey: .day),
+                      time: c.decode(String.self, forKey: .time), start: c.decodeIfPresent(Int.self, forKey: .start),
+                      end: c.decodeIfPresent(Int.self, forKey: .end),
+                      cancelled: c.decodeIfPresent(Bool.self, forKey: .cancelled) ?? false)
+    }
+
+    // Keep only a single event identifier. Never persist invitation or account parameters.
+    static func canonical(_ raw: String) -> String? {
+        let prefix = #"\Ahttps://(?:calendar|www)\.google\.com/calendar/(?:u/[0-9]+/)?"#
+        guard raw.utf8.count <= 2048, !raw.contains("#"),
+              let head = raw.range(of: prefix, options: .regularExpression),
+              !raw.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) }) else { return nil }
+        let parts = raw[head.upperBound...].split(separator: "?", maxSplits: 1)
+        let root = "https://calendar.google.com/calendar/"
+        let identifier: String
+        let path: String
+        if parts.first == "event", parts.count == 2 {
+            let ids = parts[1].split(separator: "&").filter { $0.hasPrefix("eid=") }
+            guard ids.count == 1 else { return nil }
+            identifier = String(ids[0].dropFirst(4))
+            path = "event?eid="
+        } else if let first = parts.first, first.hasPrefix("r/eventedit/") {
+            identifier = String(first.dropFirst("r/eventedit/".count))
+            path = "r/eventedit/"
+        } else { return nil }
+        guard identifier.range(of: #"\A[A-Za-z0-9_+-]+(?:=|%3[Dd]){0,2}\z"#, options: .regularExpression) != nil
+        else { return nil }
+        return root + path + identifier
+    }
+
+    var destination: URL? { url.isEmpty ? nil : URL(string: url) }
 
     var valid: Bool {
         guard destination != nil, time.count <= 80, day.count == 10,

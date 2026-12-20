@@ -11,8 +11,8 @@ cat > "$dest/Contents/Info.plist" <<'PLIST'
 <plist version="1.0"><dict>
 <key>CFBundleName</key><string>Checklist</string>
 <key>CFBundleIdentifier</key><string>local.nafis.organizer.standup</string>
-<key>CFBundleShortVersionString</key><string>2.6.0</string>
-<key>CFBundleVersion</key><string>19</string>
+<key>CFBundleShortVersionString</key><string>2.6.1</string>
+<key>CFBundleVersion</key><string>20</string>
 <key>CFBundleURLTypes</key><array><dict>
 <key>CFBundleURLName</key><string>local.nafis.organizer.capture</string>
 <key>CFBundleURLSchemes</key><array><string>nafis-standup</string></array>

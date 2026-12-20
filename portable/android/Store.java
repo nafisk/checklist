@@ -34,13 +34,21 @@ final class Store {
                 || !today().equals(base.getString("savedDate"))) throw new JSONException("Stale base");
             for(String key : new String[]{"selectionID","baseDigest","baseRevision"}) base.get(key);
             Set<String> ids = new HashSet<>();
+            // Android imports Today only. Keep the comparison copy free of private event details.
             JSONArray source = groups.getJSONArray(1);
+            JSONArray original = new JSONArray();
+            base = new JSONObject(base, new String[]{"version","selectionID","baseRevision","baseDigest","date"});
+            base.put("groups",new JSONArray().put(new JSONArray()).put(original).put(new JSONArray()));
             for(int i=0;i<source.length();i++) {
                 JSONObject item = source.getJSONObject(i);
                 if (!(item.get("done") instanceof Boolean) || !ids.add(item.getString("id"))
                     || item.getString("title").isEmpty()) throw new JSONException("Invalid row");
                 item.getString("time");
-                rows.put(new JSONObject(item.toString()));
+                android.net.Uri url=Appearance.destination(item);
+                if(url==null)item.remove("event");
+                else item.getJSONObject("event").put("url",url.toString());
+                original.put(new JSONObject(item,new String[]{"id","done"}));
+                rows.put(new JSONObject(item,new String[]{"id","day","title","time","done","event"}));
             }
         }
         return new Store(new JSONObject().put("base",base).put("rows",rows)
@@ -66,7 +74,12 @@ final class Store {
     }
 
     JSONObject export() throws JSONException {
-        if (base==null || expired()) return new JSONObject().put("date", date).put("tasks", rows);
+        if (base==null || expired()) {
+            JSONArray tasks = new JSONArray();
+            for(int i=0;i<rows.length();i++)
+                tasks.put(new JSONObject(rows.getJSONObject(i),new String[]{"id","day","title","time","done"}));
+            return new JSONObject().put("date", date).put("tasks", tasks);
+        }
         JSONObject draft = new JSONObject(base, new String[]{"version","selectionID","baseRevision","baseDigest","date"});
         JSONArray changes = new JSONArray();
         JSONArray original = base.getJSONArray("groups").getJSONArray(1);

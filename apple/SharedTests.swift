@@ -24,6 +24,15 @@ import Foundation
                     "https://calendar.google.com/calendar/event?eid=foo#bar", "https://calendar.google.com/calendar/settings"] {
             precondition(CalendarEvent(url:bad,day:SharedList.today(),time:"").destination==nil)
         }
+        let source = "https://www.google.com/calendar/event?action=VIEW&eid=example&ctz=America/New_York&authuser=0&tok=dummy"
+        precondition(CalendarEvent.canonical(source) == event.url)
+        precondition(CalendarEvent.canonical(source + "&eid=two") == nil)
+        precondition(CalendarEvent.canonical("https://calendar.google.com/calendar/u/0/r/eventedit/test?tok=dummy") ==
+                     "https://calendar.google.com/calendar/r/eventedit/test")
+        let timestamp = Int(ISO8601DateFormatter().date(from:"2026-12-19T19:00:00Z")!.timeIntervalSince1970)
+        let timed = CalendarEvent(url:source,day:"2026-12-19",time:"2 PM",start:timestamp,end:timestamp+1800)
+        precondition(timed.valid && timed.label(for:"2 PM",day:timed.day,local:true).contains("–"))
+        precondition(timed.label(for:"2 PM",day:"2026-12-20",local:true)=="Check event")
         let complete = try store.edit(token: added.token) { try $0.toggle(id) }
         let readback = try store.read().list
         precondition(readback.groups[1][0].done && readback.revision == 2)

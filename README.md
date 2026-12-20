@@ -32,11 +32,11 @@ Choose **System**, **Graphite**, **Midnight** or **Daylight**. System follows li
 
 ## Calendar events
 
-In the Mac editor, click the calendar icon beside a task, choose its date and paste its Google Calendar event link. Click **Set**. The time with an arrow opens the original event. Use the calendar icon again to edit the task or remove the link. Only event pages on Google Calendar are accepted. An invite, a Meet link or a booking page won't work.
+In the Mac editor, click the calendar icon beside a task, choose its date and paste its Google Calendar event link. Click **Set**. The time with an arrow opens the original event. Use the calendar icon again to edit the task or remove the link. Only Google Calendar event pages are accepted. Checklist keeps the event identifier and drops extra parameters such as account selectors and RSVP tokens. Treat the identifier as private. An invite, a Meet link or a booking page won't work.
 
-Checklist groups days in New York time. Choose **Events · Device time** to convert events with exact timestamps supplied by an assistant. A pasted link alone has no timestamp. Manual task times and time suggestions stay in ET. **Check event** means the saved task and its calendar source differ. A cancellation leaves your task intact. Checklist does not book meetings or poll Google Calendar.
+Checklist groups days in New York time. Choose **Events · Device time** to convert events with exact timestamps supplied by an assistant. A pasted link alone has no timestamp. Device time, cancellation updates and availability checks use event details supplied by a trusted calendar-aware assistant. Manual task times and time suggestions stay in ET. **Check event** means the saved task and its calendar source differ. A cancellation leaves your task intact. Checklist does not book meetings or poll Google Calendar.
 
-Ordinary exports omit the links. For a private transfer to Android or web use [the calendar-enabled base](portable/README.md#transfer-todays-list).
+Update every device before sharing a calendar-linked list. Older clients may not recognize the extra field. Ordinary exports omit the links. For a private transfer to Android or web use [the calendar-enabled base](portable/README.md#transfer-todays-list).
 
 ## Export a stand-up
 

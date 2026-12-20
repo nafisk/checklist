@@ -601,7 +601,7 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
         let state = try checked(snapshot)
         revision = state["revision"] as! Int
         retryWidget()
-        let html = try Brief.html(with: snapshot, appearance: Appearance.load(in: store.support))
+        let html = try Brief.html(with: JSONSerialization.data(withJSONObject: state), appearance: Appearance.load(in: store.support))
         loaded = false
         view.loadHTMLString(html, baseURL: nil)
     }
@@ -626,13 +626,13 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
                 reviewProposal()
                 return
             }
-            let disk=try store.read(selection)
             if action == "appearance", let raw = request?["json"] {
                 let prefs = try JSONDecoder().decode(Appearance.self, from: Data(raw.utf8))
                 try prefs.save(in: store.support)
                 retryWidget()
                 replyHandler(true,nil);return
             }
+            let disk=try store.read(selection)
             if action == "calendar", let id = request?["id"], disk == snapshot,
                let event = try SharedList.read(disk).events?[id], let url = event.destination {
                 replyHandler(testing || NSWorkspace.shared.open(url), nil);return

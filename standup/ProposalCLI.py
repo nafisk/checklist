@@ -41,7 +41,19 @@ with tempfile.TemporaryDirectory() as home:
     assert b'Canceled' in preview and b"?eid=example" not in preview
     linked["events"]["key"]["url"]="https://outside.invalid/calendar/event?eid=example"
     file.write_text(json.dumps(linked))
-    run("calendar-base",ok=False)
+    assert "event" not in json.loads(run("calendar-base"))["groups"][1][0]
+    assert b"Meeting" in run("export-json")
+    event["url"]="https://www.google.com/calendar/event?action=VIEW&eid=test123&ctz=America/New_York&tok=dummy&authuser=1"
+    del event["cancelled"]
+    linked["events"]["orphan"]=event
+    file.write_text(json.dumps(linked))
+    safe=run("calendar-base")
+    clean=json.loads(safe)["groups"][1][0]["event"]
+    assert clean["url"]=="https://calendar.google.com/calendar/event?eid=test123" and not clean["cancelled"]
+    assert b"dummy" not in safe and b"authuser" not in safe
+    linked["events"]["key"]={"broken":True}
+    file.write_text(json.dumps(linked))
+    assert b"Meeting" in run("export-json") and b"broken" not in run("calendar-base")
     file.write_bytes(saved)
     assert run("proposal-status") == b"none"
     seed = run("suggestion-base").decode()

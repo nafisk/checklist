@@ -147,7 +147,7 @@ document.querySelector('[data-time="18:00"]').click();
 const eventURL=document.querySelector('.picker .eventURL');
 eventURL.value='https://calendar.google.com.evil.example/calendar/event?eid=fake';eventURL.oninput();
 check(document.querySelector('.apply').disabled,'reject foreign calendar link');
-eventURL.value='https://calendar.google.com/calendar/event?eid=example';eventURL.oninput();
+eventURL.value='https://www.google.com/calendar/event?action=VIEW&eid=example&ctz=America/New_York&tok=dummy';eventURL.oninput();
 document.querySelector('.apply').click();
 await pending;
 check(revision===13 && !statusLine.classList.contains('error'),'save acknowledgment '+revision+' '+statusLine.textContent);

@@ -17,7 +17,13 @@ function clockLabel(raw){
  return values.map(v=>(Math.floor(v/60)%12||12)+(v%60?':'+String(v%60).padStart(2,'0'):'')+(v<720?' AM':' PM')).join('–');
 }
 function calendarURL(raw){
- return typeof raw==='string'&&raw.length<=2048&&/^https:\/\/(?:calendar|www)\.google\.com\/calendar\/(?:u\/\d+\/)?(?:event\?eid=[A-Za-z0-9_=%+.-]+|r\/eventedit\/[A-Za-z0-9_=%+.-]+)(?:[?&][A-Za-z0-9_=%+&.-]+)?$/.test(raw)?raw:null;
+ if(typeof raw!=='string'||raw.length>2048||/[#\x00-\x1f\x7f]/.test(raw))return null;
+ const match=raw.match(/^https:\/\/(?:calendar|www)\.google\.com\/calendar\/(?:u\/\d+\/)?(event|r\/eventedit\/[^?]+)(?:\?(.*))?$/);
+ if(!match)return null;
+ const edit=match[1]!=='event';
+ const ids=edit?[match[1].slice(12)]:(match[2]||'').split('&').filter(k=>k.startsWith('eid=')).map(k=>k.slice(4));
+ if(ids.length!==1||!/^[A-Za-z0-9_+-]+(?:=|%3[Dd]){0,2}$/.test(ids[0]))return null;
+ return 'https://calendar.google.com/calendar/'+(edit?'r/eventedit/':'event?eid=')+ids[0];
 }
 function eventLabel(raw,event,local,taskDay){
  if(event?.cancelled)return 'Canceled';

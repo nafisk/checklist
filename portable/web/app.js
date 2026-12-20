@@ -6,7 +6,9 @@ function appearance(save) {
   document.documentElement.dataset.theme=$('theme').value;
   document.querySelector('meta[name=theme-color]').content=getComputedStyle(document.documentElement).getPropertyValue('--background').trim();
   if(save){
+    const message=$('note').textContent;
     render();
+    note(message);
     try {
       localStorage.setItem('checklist.theme',$('theme').value);
       localStorage.setItem('checklist.zone',$('zone').value);

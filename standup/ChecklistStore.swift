@@ -206,12 +206,15 @@ struct ChecklistStore: Sendable {
 
 func checked(_ bytes: Data) throws -> [String: Any] {
     guard bytes.count < 2_000_000,
-          let state = try JSONSerialization.jsonObject(with: bytes) as? [String: Any],
+          var state = try JSONSerialization.jsonObject(with: bytes) as? [String: Any],
           let groups = state["groups"] as? [[[Any]]], groups.count == 3,
           state["date"] is String, let revision = state["revision"] as? NSNumber,
           CFGetTypeID(revision) != CFBooleanGetTypeID(), let count = revision as? Int, count >= 0,
           let deleted = state["deleted"] as? [String] else { throw InvalidState() }
-    if state["events"] != nil { _ = try SharedList.read(bytes) }
+    if state["events"] != nil {
+        let events = try SharedList.read(bytes).events
+        state["events"] = try events.map { try JSONSerialization.jsonObject(with: JSONEncoder().encode($0)) }
+    }
     var ids = Set(deleted)
     for row in groups.joined() {
         guard row.count == 5, let title = row[0] as? String, !title.isEmpty,

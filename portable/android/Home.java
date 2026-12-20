@@ -51,7 +51,7 @@ public final class Home extends Activity {
         SharedPreferences prefs=getSharedPreferences("appearance",0);
         LinearLayout settings=new LinearLayout(this);
         theme=action("Theme", v -> new AlertDialog.Builder(this).setTitle("Theme")
-            .setSingleChoiceItems(Appearance.themes,prefs.getInt("theme",0),(dialog,i)->{
+            .setSingleChoiceItems(Appearance.themes,Appearance.choice(this),(dialog,i)->{
                 prefs.edit().putInt("theme",i).apply();
                 dialog.dismiss();render();TodayWidget.refresh(this);
             }).show());
@@ -119,7 +119,7 @@ public final class Home extends Activity {
         input.setTextColor(palette.ink);input.setHintTextColor(palette.muted);
         input.setBackgroundTintList(android.content.res.ColorStateList.valueOf(palette.line));
         SharedPreferences prefs=getSharedPreferences("appearance",0);
-        theme.setText("Theme · "+Appearance.themes[prefs.getInt("theme",0)]);
+        theme.setText("Theme · "+Appearance.themes[Appearance.choice(this)]);
         zone.setText(prefs.getBoolean("local",false)?"Events · Device":"Events · ET");
         colorActions(page);
         rows.removeAllViews();

@@ -38,6 +38,8 @@ final class ChecklistUITests: XCTestCase {
         app.terminate()
         app.launch()
         XCTAssertTrue(row.waitForExistence(timeout: 10))
+        let applied = expectation(for: NSPredicate(format: "value == 'Midnight'"), evaluatedWith: app.buttons["List options"])
+        wait(for: [applied], timeout: 8)
         verify("Done", "03-after-relaunch")
         row.tap()
         verify("Open", "04-reopened")

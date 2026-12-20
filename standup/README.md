@@ -92,4 +92,4 @@ Application Support holds private task text in `Pending/` and `History/`, separa
 
 Edit [the design tokens](../design/tokens.json) and run `python3 design/generate.py` from the repository root. Commit the generated Swift, Java and CSS. The generator also embeds the browser clock helper in the standalone HTML. The Mac test script runs `python3 design/generate.py --check`.
 
-Appearance is stored separately in `appearance.json`. Optional event records live in `standup.json` under `events`, keyed by stable task ID. A list without that field is still valid. Update all clients before sharing a calendar-linked file. History, local widget snapshots and backups may include private links.
+Appearance is stored separately in `appearance.json`. Optional event records live in `standup.json` under `events`, keyed by stable task ID. A list without that field is still valid. Update all clients before sharing a calendar-linked file. History, local widget snapshots and backups may include private links. When reading a list, Checklist ignores invalid event records and orphaned references. Valid tasks remain available. The next task save drops those invalid references.

@@ -104,7 +104,7 @@ Example payload with fictional values. Substitute a current date and the opaque 
 
 ## Calendar sources
 
-Use the original event instance to identify a scheduled task. Match recurring meetings by instance. Preserve edits and completion even if the source changes. An unaccepted invitation can be a suggestion. It does not establish a commitment.
+The local calendar importer belongs to the user’s assistant. The public app does not fetch events or include a Google login. A manual link opens the event, but supplies no timestamps or cancellation updates. Use the original event instance to identify a scheduled task. Match recurring meetings by instance. Preserve edits and completion even if the source changes. An unaccepted invitation can be a suggestion. It does not establish a commitment.
 
 Use `--calendar-base` only for an explicit private transfer. A linked row includes an optional `event` object. Its `url` points to a Google Calendar event, `day` and `time` describe the calendar source in New York, and `cancelled` records a confirmed cancellation. Optional `start` and `end` are Unix seconds. Omit unknown instants. Keep these fields out of proposals. The Mac preserves the source when applying a task edit.
 

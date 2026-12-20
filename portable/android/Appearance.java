@@ -11,8 +11,12 @@ import org.json.JSONObject;
 
 final class Appearance {
     static final String[] themes = {"System","Graphite","Midnight","Daylight"};
+    static int choice(Context context) {
+        int value=context.getSharedPreferences("appearance",0).getInt("theme",0);
+        return value>=0 && value<themes.length ? value : 0;
+    }
     static Palette palette(Context context) {
-        int choice = context.getSharedPreferences("appearance",0).getInt("theme",0);
+        int choice = choice(context);
         boolean dark = (context.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
                 == Configuration.UI_MODE_NIGHT_YES;
         if(choice==2)return Palette.Midnight;
@@ -52,8 +56,20 @@ final class Appearance {
         JSONObject event=item.optJSONObject("event");
         if(event==null)return null;
         String url=event.optString("url");
-        return url.length()<=2048 && url.matches("https://(?:calendar|www)\\.google\\.com/calendar/(?:u/\\d+/)?(?:event\\?eid=[A-Za-z0-9_=%+.-]+|r/eventedit/[A-Za-z0-9_=%+.-]+)(?:[?&][A-Za-z0-9_=%+&.-]+)?")
-            ? Uri.parse(url):null;
+        if(url.length()>2048 || url.contains("#") || url.chars().anyMatch(Character::isISOControl))return null;
+        Matcher parts=Pattern.compile("https://(?:calendar|www)\\.google\\.com/calendar/(?:u/[0-9]+/)?(event|r/eventedit/[^?]+)(?:\\?(.*))?").matcher(url);
+        if(!parts.matches())return null;
+        boolean edit=!parts.group(1).equals("event");
+        String id=edit?parts.group(1).substring(12):null;
+        if(!edit && parts.group(2)!=null){
+            for(String field:parts.group(2).split("&")){
+                if(!field.startsWith("eid="))continue;
+                if(id!=null)return null;
+                id=field.substring(4);
+            }
+        }
+        if(id==null || !id.matches("[A-Za-z0-9_+-]+(?:=|%3[Dd]){0,2}"))return null;
+        return Uri.parse("https://calendar.google.com/calendar/"+(edit?"r/eventedit/":"event?eid=")+id);
     }
 
     static String time(Context c, JSONObject item) {
