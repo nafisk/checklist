@@ -40,7 +40,7 @@ extension ChecklistStore {
         try JSONEncoder().encode(version).write(to: url, options: .atomic)
         do {
             guard try read(selection) == previous else { throw StorageError.changed }
-            try bytes.write(to: selection.file, options: .atomic)
+            try CoordinatedList.replace(selection.file, expected: previous, with: bytes)
         } catch {
             try? FileManager.default.removeItem(at: url)
             throw error

@@ -1,0 +1,18 @@
+# Checklist for iPhone and iPad
+
+Open [Checklist.xcodeproj](Checklist.xcodeproj) in Xcode. Select the Checklist scheme and an iOS 17 or later simulator. For a personal device, set your signing team on both targets. Use a unique CHECKLIST_PREFIX for the app and Today extension, then register their matching App Group (`group.<prefix>`). There is no server to configure.
+
+## Use the same list on your Mac and phone
+
+1. On the Mac, back up your list. In Checklist settings choose **Move list**. Pick an empty, private folder in iCloud Drive. Wait for the file to upload.
+2. On iPhone or iPad choose **List options → Open iCloud Drive folder** and select that folder. The app opens the existing `standup.json`. It keeps your previous on-device list separate.
+3. Pull to refresh or bring Checklist to the foreground. On Mac, bring the editor forward to read incoming changes. Only work on one device at a time and wait for iCloud to finish before switching. If you see a conflict, preserve both copies before resolving it in Files or Finder.
+4. Add Checklist from the Home Screen widget gallery. Use the Shortcuts app to find **Add to Checklist**. Long lists continue in the app.
+
+This uses iCloud Drive file sync. It needs a downloaded file and access to its folder. An unavailable file never starts an empty replacement. A widget or Shortcut that cannot access a folder needs the app to reopen it. Changes outside the Mac app do not create Mac history entries. Keep independent backups.
+
+For a standalone list, skip the folder picker. Day labels use New York time for compatibility. Review a previous nonempty day on the Mac before adding to a shared list.
+
+## Verify
+
+Run `sh apple/verify.sh` for data tests and a simulator build. Set `SIMULATOR_ID` to the UDID of a disposable simulator to run the UI test. The UI test creates one fictional task and verifies persistence across relaunch.
