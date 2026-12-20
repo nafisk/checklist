@@ -153,7 +153,7 @@ struct StorageUI {
             }
             detail += "\n\nNormal commits will skip your tasks. Git won’t back them up. Cleaning ignored files can delete them."
         }
-        detail += "\n\nAnyone with folder access may read your tasks. Synced folders can create conflicts."
+        detail += "\n\nFor iPhone or iPad, choose this same folder in iCloud Drive. Anyone with access may read your tasks. Let changes sync before editing on another device."
         let accept = destination.needsRule ? "Add rule and " + button.lowercased() : button
         guard ask(button + "?", detail, [accept, "Cancel"]) == 0 else { return nil }
         guard FileManager.default.fileExists(atPath: folder.path) else { throw StorageError.missing }

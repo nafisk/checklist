@@ -97,10 +97,7 @@ struct ChecklistStore: Sendable {
 
     func contents(_ file: URL) throws -> Data {
         try validatePath(file)
-        let metadata = try fm.attributesOfItem(atPath: file.path)
-        guard metadata[.type] as? FileAttributeType == .typeRegular,
-              let size = metadata[.size] as? Int, size < 2_000_000 else { throw StorageError.unsafe }
-        return try Data(contentsOf: file)
+        return try CoordinatedList.read(file)
     }
 
     func read(_ selection: Selection) throws -> Data {

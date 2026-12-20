@@ -2,7 +2,7 @@
 
 Keep one task list for yourself and the agents you choose. Check off tasks in a native macOS desktop widget, open the editor to plan your day, or export a standalone HTML checklist or JSON for an agent.
 
-The goal is to use the same list across devices. Today the app runs on macOS. Browser exports are portable snapshots. Mobile widgets and cross-device sync are planned.
+The goal is to use the same list across devices. Build the [iPhone and iPad app](apple/README.md) for a Today widget and Shortcuts. Share a folder through iCloud Drive or keep your lists on each device. Browser exports are portable snapshots.
 
 ![Checklist in dark mode with work, errands and appointments](design/widget.png)
 
@@ -60,6 +60,6 @@ Choose a regular folder to save directly inside it. Choose a Git checkout, inclu
 
 **Keep a backup outside the checkout.** Git normally skips ignored files. A forced add can publish them, and cleaning ignored files can delete them. Moving a list makes a recovery copy on this Mac. You can restore it to an empty folder or manage the copies in Settings. It only contains tasks as they were when you moved.
 
-No account is required. Folder access is controlled by your Mac. Choosing a folder doesn’t connect an agent or enable cross-device sync.
+No account is required. Folder access is controlled by your Mac. Choosing a folder doesn’t give an agent access. For Apple devices, explicitly select the same private iCloud Drive folder on each device.
 
 See the [developer guide](standup/README.md) for file locations, tests and troubleshooting.

@@ -23,3 +23,6 @@ brief-*.html
 
 # Private task storage inside this checkout
 /.checklist/
+
+# Local Xcode workspace settings
+*.xcworkspace/
