@@ -1,0 +1,57 @@
+# Maintaining Stand-up Checklist
+
+Run these commands from the repository root on a Mac. No third-party packages are required.
+
+## Build and test
+
+```sh
+out="$(mktemp -d)/checklist"
+sh standup/verify.sh "$out"
+open "$out/wide.png"
+```
+
+The output folder contains a signed local build, a test log and eight previews. The tests use fictional tasks in a temporary directory. They cover first launch, stale saves, rollover, duplicate clicks, editing and overflow in both widget sizes.
+
+## Updating the app
+
+1. Run the tests above. If you change the HTML, rebuild the app to bundle the updated template.
+2. Wait for **Saved on this Mac**, then quit the editor. If **Review changes** appears, resolve the conflict first.
+3. Move the existing app out of `~/Applications` and keep a backup. Move the verified `Stand-up Checklist.app` into its place and open it once. Leave the data folder alone.
+4. Quit the editor and check that the widget still refreshes.
+
+```sh
+app="$HOME/Applications/Stand-up Checklist.app/Contents/MacOS/Standup"
+"$app" --widget-status
+"$app" --refresh-widget
+```
+
+The first command counts configured widgets. The second rebuilds the snapshot and asks WidgetKit to refresh it.
+
+## Files and ownership
+
+| File | What it does |
+| --- | --- |
+| [ChecklistStore.swift](ChecklistStore.swift) | Finds the checklist, creates it on first launch and checks revisions before saving |
+| [main.swift](main.swift) | Runs the editor, handles widget links and publishes snapshots |
+| [standup.html](../assets/standup.html) | Draws the editor and handles task interactions |
+| [Design.swift](widget/Design.swift) | Lays out the widget and selects visible tasks |
+| [Snapshot.swift](widget/Snapshot.swift) | Defines the snapshot format and sample tasks |
+| [OrganizerWidget.swift](widget/OrganizerWidget.swift) | Schedules WidgetKit refreshes |
+
+New installations use `~/Library/Application Support/Stand-up Checklist/`. Back up **standup.json**. It contains the brief date, a revision, deleted IDs and three ordered groups. Each task has a title, completion flag, day, time and stable ID. The revision detects conflicts. It cannot reconstruct earlier versions or tell you when a task was completed.
+
+An existing installation keeps its original `Nafis Organizer/standup.json` under Application Support if the new checklist is absent. Keep the existing bundle identifiers and link scheme so installed widgets keep working.
+
+**widget.json** is a disposable snapshot. The sandboxed extension can only read that file from the data folder. When you click a checkbox, the app checks the link against the current task before saving. Repeated clicks on an old snapshot are ignored.
+
+## Troubleshooting
+
+**The widget is missing.** Launch the installed app once. Check that the extension appears at a single installed path with `pluginkit -mAv -i local.nafis.organizer.standup.widget`. Keep the `_NSExtensionMain` linker flag in [build.sh](build.sh) so the gallery can load the extension.
+
+**The widget is stale.** Run the refresh command above and check the latest timeline result.
+
+```sh
+/usr/bin/log show --last 2m --style compact --predicate 'process == "chronod" AND category == "timeline.store" AND eventMessage CONTAINS "local.nafis.organizer.standup.widget" AND eventMessage CONTAINS "on local reload"'
+```
+
+If the log reports a bundle version mismatch after an update, look for an OrganizerWidget process that predates the update. Quit that old extension in Activity Monitor and refresh again.

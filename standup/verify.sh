@@ -1,0 +1,34 @@
+#!/bin/sh
+# Run from any directory. Pass a new output directory to keep the signed build and previews.
+set -eu
+if [ "$#" -eq 0 ]; then
+    out=$(mktemp -d)
+else
+    mkdir "$1"
+    out=$(cd "$1" && pwd)
+fi
+cd "$(dirname "$0")"
+bundle="$out/Stand-up Checklist.app"
+sh build.sh "$bundle"
+codesign --verify --strict --deep "$bundle"
+plutil -lint "$bundle/Contents/Info.plist" widget/Info.plist
+# Avoid registering a second widget or a second handler for live links.
+probe="$out/Fixture.app"
+mkdir -p "$probe/Contents"
+cp -R "$bundle/Contents/MacOS" "$bundle/Contents/Resources" "$bundle/Contents/Info.plist" "$probe/Contents/"
+plutil -replace CFBundleIdentifier -string local.nafis.organizer.testhost "$probe/Contents/Info.plist"
+plutil -remove CFBundleURLTypes "$probe/Contents/Info.plist"
+codesign --force --sign - "$probe"
+cleanup() {
+    /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -u "$probe" || true
+}
+trap cleanup EXIT
+"$probe/Contents/MacOS/Standup" --self-test > "$out/self-test.log" || { cat "$out/self-test.log"; exit 1; }
+cat "$out/self-test.log"
+grep -q 'PASS: widget link check' "$out/self-test.log"
+swiftc -swift-version 6 -warnings-as-errors -parse-as-library widget/Snapshot.swift widget/Design.swift widget/Preview.swift -o "$out/preview"
+"$out/preview" "$out"
+echo "PASS: widget ranking, Today progress, next appointment, stale dates and eight renders"
+swiftc -swift-version 6 -warnings-as-errors -parse-as-library widget/Snapshot.swift ChecklistStore.swift StoreTests.swift -o "$out/store-tests"
+"$out/store-tests"
+echo "$out"
