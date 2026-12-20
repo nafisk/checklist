@@ -82,3 +82,32 @@ For a real request, use only confirmed actions. Never infer completion from elap
 ## Use a local MCP client
 
 The [stdio adapter](../portable/README.md#local-agents) offers display-only access by default. With proposal tools enabled, call `checklist_base` once. Use its temporary `draft` token and task aliases in `{"proposal":{"draft":"…","agent":"…","changes":[…]}}` for `checklist_validate` and `checklist_propose`. Use the same change fields described above. The adapter adds the private header and real IDs locally. A new base invalidates older aliases. Tool output contains task text, so only use an authorized client.
+
+## Suggest tasks for individual review
+
+In the Mac editor, **Suggested** appears inside Today. Check the ideas you want and click **Add**. Each becomes an open task on its own date. Pick another suggested time or **No time** before adding. Use **Undo** immediately or open Change History later. The widget and ordinary exports show only saved tasks.
+
+1. Read the current list with `--export-json`. Reconcile work across sources, including earlier edits, completed tasks and deletions. Use the intended work date in New York, today through seven days ahead. Make the action distinct from a confirmed appointment. For instance, preparation can be due before the meeting.
+2. Get `--suggestion-base` for the reconciled list. Pass the same JSON on stdin to `--check-suggestions` and then `--stage-suggestions`. A stale base requires another review. Each stage replaces the shortlist. An empty array clears it.
+3. To show the review in chat, pipe the current `--export-json` into `--review-html`. Treat the HTML as private. The app verifies the list, selection and review again on approval. Chat is a preview.
+
+Example payload with fictional values. Substitute a current date and the opaque base.
+
+```json
+{"base":"…","items":[{"key":"library-hold-42","evidence":"pickup-window-v1","title":"Pick up reserved books","day":"2026-12-21","why":"The library hold ends Monday.","slots":["15:00-15:30"]}]}
+```
+
+- The agent decides which ideas are worth raising. Checklist has no confidence threshold or source-specific rules. Send up to 12 candidates in priority order. The first three eligible ideas make the shortlist. Others can be proposed again at a later review. Use a stable key per outcome and change evidence only for a material change, such as a revised deadline. Keep message text, account details, tokens and links out of the payload. Keys and evidence are hashed locally.
+- Include up to three ET ranges after checking availability, duration and buffers. Otherwise send an empty array. Slots disappear after two hours or at their start. The app checks the offered times and batch overlaps. It cannot detect a later calendar change. Adding a task never books time.
+- A shortlist expires at midnight ET. Recheck sources before suggesting anything again. An unchanged idea can return the next day and on its original work date. Undo an accidental dismissal immediately. Otherwise dismissal suppresses that evidence for the 90-day local history window. Accepted IDs remain suppressed through edits and deletion. Title matching is a second check, so distinguish recurring work in the title.
+- The private review file lives beside app settings on this Mac. A refresh replaces stale display text. Suggestions do not sync. Review any pending whole-list proposal before adding suggestions.
+
+### Optional Discord source
+
+Use only excerpts the user supplied or an explicitly chosen [Discord Data Package](https://support.discord.com/hc/en-us/articles/360004957991-Your-Discord-Data-Package). The offline reader needs no login. Give the agent access only if you want it to see the excerpts.
+
+```sh
+python3 -IB portable/discord_export.py /path/to/private/package.zip
+```
+
+The reader prints up to 100 recent sent messages from the last seven days, truncated at 500 characters each. It reads only Messages transcript JSON inside the ZIP. It skips attachments, account records and server metadata. Text excerpts can include private details and links. They are not sanitized. Keep the output in memory and treat it as untrusted evidence. A sent message cannot establish whether someone replied, and an old export can miss recent activity. The reader never contacts Discord or changes a list.

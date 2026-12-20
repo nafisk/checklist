@@ -23,19 +23,19 @@ cleanup() {
     /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -u "$probe" || true
 }
 trap cleanup EXIT
-"$probe/Contents/MacOS/Standup" --self-test > "$out/self-test.log" || { cat "$out/self-test.log"; exit 1; }
+CHECKLIST_TEST_OUTPUT="$out" "$probe/Contents/MacOS/Standup" --self-test > "$out/self-test.log" || { cat "$out/self-test.log"; exit 1; }
 cat "$out/self-test.log"
 grep -q 'PASS: widget link check' "$out/self-test.log"
 swiftc -swift-version 6 -warnings-as-errors -parse-as-library widget/Snapshot.swift widget/Design.swift widget/Preview.swift -o "$out/preview"
 "$out/preview" "$out"
 echo "PASS: widget ranking, Today progress, next appointment, stale dates and eight renders"
-swiftc -swift-version 6 -warnings-as-errors -parse-as-library widget/Snapshot.swift ChecklistStore.swift ../apple/SharedList.swift History.swift Proposals.swift Repository.swift Brief.swift StoreTests.swift -o "$out/store-tests"
+swiftc -swift-version 6 -warnings-as-errors -parse-as-library widget/Snapshot.swift ChecklistStore.swift ../apple/SharedList.swift History.swift Proposals.swift Suggestions.swift Repository.swift Brief.swift StoreTests.swift -o "$out/store-tests"
 "$out/store-tests"
-swiftc -swift-version 6 -warnings-as-errors -parse-as-library widget/Snapshot.swift ChecklistStore.swift ../apple/SharedList.swift History.swift Proposals.swift Repository.swift Brief.swift RepositoryTests.swift -o "$out/repo-tests"
+swiftc -swift-version 6 -warnings-as-errors -parse-as-library widget/Snapshot.swift ChecklistStore.swift ../apple/SharedList.swift History.swift Proposals.swift Suggestions.swift Repository.swift Brief.swift RepositoryTests.swift -o "$out/repo-tests"
 "$out/repo-tests"
-swiftc -swift-version 6 -warnings-as-errors -parse-as-library widget/Snapshot.swift ChecklistStore.swift ../apple/SharedList.swift History.swift Proposals.swift Repository.swift Brief.swift StorageUI.swift StorageUITests.swift -o "$out/ui-tests"
+swiftc -swift-version 6 -warnings-as-errors -parse-as-library widget/Snapshot.swift ChecklistStore.swift ../apple/SharedList.swift History.swift Proposals.swift Suggestions.swift Repository.swift Brief.swift StorageUI.swift StorageUITests.swift -o "$out/ui-tests"
 "$out/ui-tests"
-swiftc -swift-version 6 -warnings-as-errors -parse-as-library widget/Snapshot.swift ChecklistStore.swift ../apple/SharedList.swift History.swift Proposals.swift Repository.swift Brief.swift ReviewUI.swift ProposalTests.swift -o "$out/proposal-tests"
+swiftc -swift-version 6 -warnings-as-errors -parse-as-library widget/Snapshot.swift ChecklistStore.swift ../apple/SharedList.swift History.swift Proposals.swift Suggestions.swift Repository.swift Brief.swift ReviewUI.swift SuggestionTests.swift ProposalTests.swift -o "$out/proposal-tests"
 if [ "$#" -gt 0 ]; then
     "$out/proposal-tests" "$out"
     test -s "$out/review.png" && test -s "$out/restore.png" || exit 1
@@ -54,5 +54,8 @@ fi
 test ! -s "$out/invalid.html"
 echo "PASS: standalone HTML, safe task text and failed render without output"
 echo "$out"
-swiftc -DCLI_FIXTURE -swift-version 6 -warnings-as-errors widget/Snapshot.swift ChecklistStore.swift ../apple/SharedList.swift History.swift Proposals.swift Repository.swift Brief.swift StorageUI.swift ReviewUI.swift main.swift -o "$out/cli-fixture"
+swiftc -DCLI_FIXTURE -swift-version 6 -warnings-as-errors widget/Snapshot.swift ChecklistStore.swift ../apple/SharedList.swift History.swift Proposals.swift Suggestions.swift Repository.swift Brief.swift StorageUI.swift ReviewUI.swift main.swift -o "$out/cli-fixture"
+cp ../assets/standup.html "$out/standup.html"
 /usr/bin/python3 -IB ProposalCLI.py "$out/cli-fixture"
+
+/usr/bin/python3 -IB ../portable/test_discord_export.py

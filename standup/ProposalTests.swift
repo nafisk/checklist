@@ -8,6 +8,7 @@ import AppKit
         let home = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? fm.removeItem(at: home) }
         let store = ChecklistStore(home: home)
+        try testSuggestions(ChecklistStore(home: home.appendingPathComponent("suggestion-test")))
         let date = Proposal.today(Date())
         let yesterday = Date().addingTimeInterval(-86400)
         let list = try store.select(store.local, action: .create(yesterday), expected: nil)

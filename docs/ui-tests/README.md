@@ -51,3 +51,9 @@ sh portable/android/test.sh emulator-5554 "$out/android.png"
 ```
 
 Review images before sharing. Publish only the named captures from synthetic runs. The tests never update this gallery automatically. Physical devices, Home Screen placement and iCloud sync need separate checks.
+
+## Suggested tasks on Mac
+
+The WebKit test selects two ideas, clears the second time, and captures this frame before approval. It verifies that progress stays unchanged until approval, saves both open tasks on their own dates, dismisses a third idea and reverses the batch.
+
+![Suggested tasks in the Mac editor](suggestions.png)

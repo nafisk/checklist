@@ -1,0 +1,101 @@
+import Foundation
+
+func testSuggestions(_ store: ChecklistStore) throws {
+    let now = Suggestion.clock().date(from: "2026-12-19 08:00")!
+    let selection = try store.select(store.local, action: .create(now), expected: nil)
+    let before = try store.read(selection)
+    let row = SuggestionRequest.Input(key: "outcome", evidence: "first", title: "Buy supplies",
+                                      day: "2026-12-19", why: "Running low", slots: ["12:00-12:30"])
+    let future = SuggestionRequest.Input(key: "reserve", evidence: "first", title: "Reserve seats",
+                                         day: "2026-12-22", why: "On sale Tuesday", slots: [])
+    let overlap = SuggestionRequest.Input(key: "other", evidence: "first", title: "Review notes",
+                                          day: row.day, why: "Review before meeting", slots: ["12:10-12:40"])
+    func token() throws -> String { try store.suggestionQueue(selection).token(selection, before, now) }
+    func rejected(_ body: () throws -> Void) {
+        do { try body(); fatalError("Invalid decision succeeded") } catch {}
+    }
+    let spare = SuggestionRequest.Input(key: "fourth", evidence: "first", title: "Return samples",
+                                        day: row.day, why: "Due soon", slots: ["08:30-09:00"])
+    let request = SuggestionRequest(base: try token(), items: [row, row, future, overlap, spare])
+    let count = try store.stageSuggestions(request, selection: selection, preview: false, now: now)
+    precondition(count == 3)
+    rejected { _ = try store.stageSuggestions(request, selection: selection, preview: false, now: now) }
+    let staged = try store.suggestionQueue(selection)
+    precondition(staged.seen.count == 3 && staged.entries.count == 3)
+    let list = try SharedList.read(before)
+    var alternate = staged
+    try alternate.stage(.init(base: token(), items: [spare]), for: selection, list: before, now: now)
+    let started = try alternate.visible(list, now: now.addingTimeInterval(1800))
+    precondition(started.count == 1 && started[0].item.slots.isEmpty)
+    rejected { try alternate.stage(.init(base: alternate.token(selection, before, now), items: Array(repeating: row, count: 13)),
+                                   for: selection, list: before, now: now) }
+    let invalid = SuggestionRequest.Input(key: "bad", evidence: "v", title: "Buy\nbooks", day: row.day, why: "Due", slots: [])
+    rejected { try alternate.stage(.init(base: alternate.token(selection, before, now), items: [invalid]),
+                                   for: selection, list: before, now: now) }
+    let stale = try staged.visible(list, now: now.addingTimeInterval(7200))
+    precondition(stale[0].item.slots.isEmpty)
+    let nextDay = try staged.visible(list, now: now.addingTimeInterval(86400))
+    precondition(nextDay.isEmpty)
+    let batch = try token()
+    func decide(_ action: String, _ choices: [SuggestionChoice], _ at: Date) throws -> Data {
+        try store.decide(.init(token: batch, action: action, choices: choices), selection: selection, before: before, now: at)
+    }
+    let selected = SuggestionChoice(index: 0, slot: "12:00-12:30")
+    rejected { _ = try decide("add", [selected, selected], now) }
+    rejected { _ = try decide("add", [selected], now.addingTimeInterval(7210)) }
+    rejected { _ = try decide("add", [selected, .init(index: 2, slot: "12:10-12:40")], now) }
+    rejected { _ = try decide("add", [.init(index: 0, slot: "10:00-11:00")], now) }
+    try store.createFolder(store.inbox(selection).deletingLastPathComponent())
+    try Data().write(to: store.inbox(selection))
+    rejected { _ = try decide("add", [selected], now) }
+    try FileManager.default.removeItem(at: store.inbox(selection))
+    let dismissed = try decide("dismiss", [selected], now)
+    precondition(dismissed == before)
+    rejected { _ = try decide("add", [selected], now) }
+    let repeatCount = try store.stageSuggestions(.init(base: token(), items: [row]), selection: selection, preview: false, now: now)
+    precondition(repeatCount == 0)
+    let revised = SuggestionRequest.Input(key: row.key, evidence: "changed deadline", title: row.title,
+                                          day: row.day, why: "Due today", slots: [])
+    let newCount = try store.stageSuggestions(.init(base: token(), items: [revised]), selection: selection, preview: false, now: now)
+    precondition(newCount == 1)
+    let decision = SuggestionDecision(token: try token(), action: "add", choices: [.init(index: 0, slot: "")])
+    var edited = list
+    edited.revision += 1
+    edited.groups[1].append(TaskRow(title: "BUY   supplies!", day: row.day))
+    let manual = try JSONEncoder().encode(edited)
+    try store.save(manual, replacing: before, selection: selection)
+    rejected { _ = try store.decide(decision, selection: selection, before: before, now: now) }
+    let matches = try store.suggestionQueue(selection).visible(edited, now: now)
+    let preserved = try store.read(selection)
+    precondition(matches.isEmpty && preserved == manual)
+    for n in 1...3 {
+        let day = now.addingTimeInterval(86400 * Double(n))
+        var queue = staged
+        let bytes = try ChecklistStore.empty(now: day)
+        let moved = SuggestionRequest.Input(key: row.key, evidence: row.evidence, title: row.title,
+                                            day: Proposal.today(day), why: row.why, slots: [])
+        try queue.stage(.init(base: queue.token(selection, bytes, day), items: [moved, future]),
+                        for: selection, list: bytes, now: day)
+        precondition(queue.entries.count == [2, 0, 1][n - 1])
+    }
+    let queue = try store.suggestionQueue(selection)
+    var renamed = edited
+    renamed.groups[1][0].title = "Hand edit"
+    renamed.revision += 1
+    renamed.deleted.append("previous")
+    let first = try JSONEncoder().encode(renamed)
+    try store.save(first, replacing: manual, selection: selection)
+    let review = SuggestionRequest(base: queue.token(selection, first, now), items: [revised, future])
+    _ = try store.stageSuggestions(review, selection: selection, preview: false, now: now)
+    let ready = try store.suggestionQueue(selection)
+    let yes = SuggestionDecision(token: ready.token(selection, first, now), action: "add",
+                                 choices: [.init(index: 0, slot: ""), .init(index: 1, slot: "")])
+    let approved = try store.decide(yes, selection: selection, before: first, now: now)
+    var updated = try SharedList.read(approved)
+    precondition(updated.groups[1].count == 2 && updated.groups[2][0].day == future.day && updated.deleted == ["previous"])
+    updated.groups[1][1].title = "Renamed"
+    updated.deleted.append(updated.groups[2].removeFirst().id)
+    let suppressed = try ready.visible(updated, now: now)
+    precondition(suppressed.isEmpty)
+    print("PASS: suggestions, expiry, carry, duplicate suppression, overlapping slots, dismissal and manual edits")
+}
