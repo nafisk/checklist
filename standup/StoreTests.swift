@@ -28,6 +28,29 @@ enum StoreTests {
         let attributes = try fm.attributesOfItem(atPath: fresh.local.path)
         precondition(attributes[.posixPermissions] as? Int == 0o600)
 
+        for (key, value) in [("extra", 1 as Any), ("date", "2026-02-31" as Any), ("deleted", ["x","x"] as Any)] {
+            var bad = state
+            bad[key] = value
+            for withEvents in [false,true] {
+                if withEvents { bad["events"] = [String:Any]() }
+                let data = try JSONSerialization.data(withJSONObject: bad)
+                rejects { _ = try checked(data) }
+                rejects { _ = try SharedList.read(data) }
+            }
+        }
+        let acquired = DispatchSemaphore(value: 0)
+        let released = DispatchSemaphore(value: 0)
+        DispatchQueue.global().async {
+            try! fresh.locked { acquired.signal(); usleep(100_000) }
+            released.signal()
+        }
+        precondition(acquired.wait(timeout: .now() + 3) == .success)
+        let succeeded = DispatchSemaphore(value: 0)
+        DispatchQueue.global().async {
+            do { try fresh.locked {}; succeeded.signal() } catch { return }
+        }
+        precondition(succeeded.wait(timeout: .now() + 3) == .success)
+        released.wait()
         state["revision"] = 1
         let updated = try JSONSerialization.data(withJSONObject: state)
         try fresh.save(updated, replacing: original, selection: initial)

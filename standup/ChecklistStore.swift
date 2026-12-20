@@ -37,7 +37,7 @@ struct ChecklistStore: Sendable {
 
     init(home: URL) {
         let home = home.resolvingSymlinksInPath()
-        support = home.appendingPathComponent(Snapshot.supportPath, isDirectory: true)
+        support = home.appendingPathComponent(SharedList.macSupportPath, isDirectory: true)
         legacy = home.appendingPathComponent("Library/Application Support/Nafis Organizer/standup.json")
     }
 
@@ -55,7 +55,13 @@ struct ChecklistStore: Sendable {
                       O_CREAT | O_RDWR | O_NOFOLLOW | O_CLOEXEC, 0o600)
         guard fd >= 0 else { throw StorageError.unavailable }
         defer { close(fd) }
-        guard flock(fd, LOCK_EX | LOCK_NB) == 0 else { throw StorageError.busy }
+        // Background writers can wait briefly. Never sleep on the UI thread.
+        let retries = Thread.isMainThread ? 0 : 40
+        for attempt in 0...retries {
+            if flock(fd, LOCK_EX | LOCK_NB) == 0 { break }
+            guard errno == EWOULDBLOCK, attempt < retries else { throw StorageError.busy }
+            usleep(25_000)
+        }
         return try body()
     }
 
@@ -108,15 +114,7 @@ struct ChecklistStore: Sendable {
     }
 
     static func empty(now: Date = Date()) throws -> Data {
-        let date = DateFormatter()
-        date.locale = Locale(identifier: "en_US_POSIX")
-        date.timeZone = TimeZone(identifier: "America/New_York")
-        date.dateFormat = "yyyy-MM-dd"
-        let initial: [String: Any] = [
-            "date": date.string(from: now), "revision": 0,
-            "groups": [[], [], []] as [[String]], "deleted": [String]()
-        ]
-        return try JSONSerialization.data(withJSONObject: initial)
+        try SharedList(date: SharedList.today(now)).encoded()
     }
 
     enum Action: Sendable {
@@ -157,7 +155,7 @@ struct ChecklistStore: Sendable {
                       backup.pathExtension == "json" else { throw StorageError.unsafe }
                 bytes = try Data(contentsOf: backup)
             }
-            _ = try Brief.displayData(from: bytes)
+            _ = try SharedList.read(bytes)
             if action.writesFile {
                 guard !fm.fileExists(atPath: target.path) else { throw StorageError.exists }
                 if case .copy = action {
@@ -204,24 +202,11 @@ struct ChecklistStore: Sendable {
     }
 }
 
+// Adapt the canonical model at the WebKit and legacy CLI boundary only.
+// Optimistic writes always compare the original bytes, never this projection.
 func checked(_ bytes: Data) throws -> [String: Any] {
-    guard bytes.count < 2_000_000,
-          var state = try JSONSerialization.jsonObject(with: bytes) as? [String: Any],
-          let groups = state["groups"] as? [[[Any]]], groups.count == 3,
-          state["date"] is String, let revision = state["revision"] as? NSNumber,
-          CFGetTypeID(revision) != CFBooleanGetTypeID(), let count = revision as? Int, count >= 0,
-          let deleted = state["deleted"] as? [String] else { throw InvalidState() }
-    if state["events"] != nil {
-        let events = try SharedList.read(bytes).events
-        state["events"] = try events.map { try JSONSerialization.jsonObject(with: JSONEncoder().encode($0)) }
-    }
-    var ids = Set(deleted)
-    for row in groups.joined() {
-        guard row.count == 5, let title = row[0] as? String, !title.isEmpty,
-              let done = row[1] as? NSNumber, CFGetTypeID(done) == CFBooleanGetTypeID(),
-              row[2] is String, row[3] is String,
-              let id = row[4] as? String, !id.isEmpty, ids.insert(id).inserted
-        else { throw InvalidState() }
-    }
-    return state
+    let list = try SharedList.read(bytes)
+    guard let object = try JSONSerialization.jsonObject(with: list.encoded()) as? [String: Any]
+    else { throw InvalidState() }
+    return object
 }

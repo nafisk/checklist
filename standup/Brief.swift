@@ -13,9 +13,9 @@ enum Brief {
     // A private review can show changes without embedding any event URL or task ID.
     static func calendarDisplay(_ saved: Data, appearance: Appearance) throws -> Data {
         let list = try SharedList.read(saved)
-        let groups: [[[Any]]] = list.groups.map { group in
+        let groups: [[[Any]]] = list.groups.enumerated().map { section, group in
             group.map { row in
-                let time = list.events?[row.id]?.label(for: row.time, day: row.day, local: appearance.localEvents)
+                let time = list.events?[row.id]?.label(for: row.time, day: SharedList.resolvedDay(row.day, group: section, base: list.date), local: appearance.localEvents)
                 return [row.title, row.done, row.day, time ?? row.time]
             }
         }
@@ -23,7 +23,7 @@ enum Brief {
     }
 
     static func displayData(fromInput input: Data) throws -> Data {
-        guard input.count < 2_000_000,
+        guard input.count < SharedList.byteLimit,
               let object = try JSONSerialization.jsonObject(with: input) as? [String: Any],
               let date = object["date"] as? String,
               let groups = object["groups"] as? [[[Any]]] else { throw InvalidState() }

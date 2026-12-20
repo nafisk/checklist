@@ -3,7 +3,7 @@ import CryptoKit
 
 // Keep internal IDs and deleted rows out of the widget. A token binds a tap to one rendered task.
 struct Snapshot: Codable {
-    static let supportPath = "Library/Application Support/Stand-up Checklist"
+    static let supportPath = SharedList.macSupportPath
     static let kind = "local.nafis.organizer.standup.widget"
     struct Item: Codable {
         let title: String
@@ -11,6 +11,7 @@ struct Snapshot: Codable {
         let day: String
         let time: String
         var event: CalendarEvent?
+        var effectiveDay: String?
         var token: String?
         var actionID: UUID?
         var completionURL: URL? {
@@ -46,22 +47,29 @@ struct Snapshot: Codable {
         ]
     ])
 
-    static func filtered(_ state:[String:Any]) throws -> Snapshot {
-        guard let date=state["date"] as? String,let groups=state["groups"] as? [[[Any]]],groups.count==3 else {throw CocoaError(.fileReadCorruptFile)}
-        let events = try (state["events"] as? [String:Any]).map {
-            try JSONDecoder().decode([String:CalendarEvent].self, from: JSONSerialization.data(withJSONObject: $0))
-        }
-        return Snapshot(date:date,groups:try groups.map { rows in
-            try rows.map { values in
-                guard values.count==5,let title=values[0] as? String,let done=values[1] as? Bool,
-                      let day=values[2] as? String,let time=values[3] as? String else {throw CocoaError(.fileReadCorruptFile)}
-                guard let id=values[4] as? String else {throw CocoaError(.fileReadCorruptFile)}
-                var item=Item(title,done,day,time)
-                item.event = events?[id]
-                let identity=try JSONEncoder().encode([date,id,title,day,time,done ? "1":"0"])
-                item.token=Data(SHA256.hash(data:identity)).base64EncodedString()
+    // A tap is valid across unrelated edits, but not a change to this row or its event.
+    private struct Identity: Encodable {
+        let date: String
+        let section: Int
+        let task: TaskRow
+        let event: CalendarEvent?
+    }
+
+    static func filtered(_ list: SharedList) throws -> Snapshot {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        let groups = try list.groups.enumerated().map { section, rows in
+            try rows.map { row in
+                var item = Item(row.title, row.done, row.day, row.time)
+                item.event = list.events?[row.id]
+                if item.event != nil {
+                    item.effectiveDay = SharedList.resolvedDay(row.day, group: section, base: list.date)
+                }
+                let key = Identity(date: list.date, section: section, task: row, event: item.event)
+                item.token = Data(SHA256.hash(data: try encoder.encode(key))).base64EncodedString()
                 return item
             }
-        })
+        }
+        return Snapshot(date: list.date, groups: groups)
     }
 }

@@ -2,10 +2,13 @@ import Foundation
 
 @main enum SharedTests {
     static func main() throws {
-        for (source, expected) in [("13:00","1 PM"),("11:30–12 PM","11:30 AM–12 PM"),
-                                   ("9:00 AM - 10:15 AM","9 AM–10:15 AM"),("2 hours","2 hours"),("","")] {
-            precondition(TaskClock.label(source)==expected)
-        }
+        let vectors = try JSONDecoder().decode([String:[[String]]].self,
+            from: Data(contentsOf: URL(fileURLWithPath: "../design/contracts.json")))
+        for pair in vectors["clocks"]! { precondition(TaskClock.label(pair[0]) == pair[1]) }
+        for pair in vectors["links"]! { precondition((CalendarEvent.canonical(pair[0]) ?? "") == pair[1]) }
+        let dst = SharedList(date: "2026-03-08")
+        _ = try SharedList.read(dst.encoded())
+        precondition(SharedList.resolvedDay("Sun",group:2,base:"2026-03-07") == dst.date)
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: dir) }
@@ -32,7 +35,7 @@ import Foundation
         let timestamp = Int(ISO8601DateFormatter().date(from:"2026-12-19T19:00:00Z")!.timeIntervalSince1970)
         let timed = CalendarEvent(url:source,day:"2026-12-19",time:"2 PM",start:timestamp,end:timestamp+1800)
         precondition(timed.valid && timed.label(for:"2 PM",day:timed.day,local:true).contains("–"))
-        precondition(timed.label(for:"2 PM",day:"2026-12-20",local:true)=="Check event")
+        precondition(timed.label(for:"2 PM",day:"2026-12-20",local:true)=="2 PM · Check event")
         let complete = try store.edit(token: added.token) { try $0.toggle(id) }
         let readback = try store.read().list
         precondition(readback.groups[1][0].done && readback.revision == 2)
@@ -53,6 +56,24 @@ import Foundation
         old.groups[1][0].day = old.date
         try old.startLocalDay()
         precondition(old.groups[1][0].day == SharedList.today())
+        var legacy = SharedList(date: "2026-12-19")
+        legacy.groups[0] = [TaskRow(title:"Past",day:"Fri",done:true),TaskRow(title:"Carry",day:"Sat")]
+        legacy.groups[2] = [TaskRow(title:"Tomorrow",day:"Sun"),TaskRow(title:"Later",day:"")]
+        try legacy.startLocalDay(now: ISO8601DateFormatter().date(from:"2026-12-20T14:00:00Z")!)
+        precondition(legacy.groups[0].first?.day == "2026-12-18")
+        precondition(legacy.groups[1].map(\.title) == ["Carry","Tomorrow"] && legacy.groups[2].first?.day == "")
+        var gate = RefreshGate()
+        precondition(gate.begin())
+        precondition(!gate.requestRefresh() && !gate.requestRefresh())
+        precondition(gate.finish() && gate.begin() && !gate.finish())
+        try added.bytes.write(to: dir.appendingPathComponent("local.json"))
+        let damaged = Data("broken".utf8)
+        try damaged.write(to: store.cache)
+        let recovered = try store.disconnect()
+        precondition(recovered.bytes == added.bytes)
+        let backups = try FileManager.default.contentsOfDirectory(at:dir,includingPropertiesForKeys:nil)
+        let copy = try Data(contentsOf: backups.first { $0.lastPathComponent.hasPrefix("damaged-") }!)
+        precondition(copy == damaged)
         var invalid = try added.list
         invalid.groups[0] = invalid.groups[1]
         do {

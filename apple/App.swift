@@ -23,16 +23,16 @@ struct ChecklistView: View {
     @State private var state: MobileState?
     @State private var draft = ""
     @State private var problem: String?
-    @State private var busy = false
+    @State private var refreshGate = RefreshGate()
+    private var busy: Bool { refreshGate.busy }
     @State private var picking = false
     @State private var disconnect = false
 
     private func update(clear: Bool = false, _ action: @escaping @Sendable (MobileStore) throws -> MobileState) async {
-        guard !busy else { return }
-        busy = true
+        guard refreshGate.begin() else { return }
         let activity = UIApplication.shared.beginBackgroundTask(withName: "Checklist update", expirationHandler: nil)
         defer {
-            busy = false
+            if refreshGate.finish() { Task { await refresh() } }
             if activity != .invalid { UIApplication.shared.endBackgroundTask(activity) }
         }
         do {
@@ -46,15 +46,19 @@ struct ChecklistView: View {
         }
     }
 
-    private func refresh() async { await update { try $0.read() } }
+    private func refresh() async {
+        if refreshGate.requestRefresh() { await update { try $0.read() } }
+    }
 
     private func add(_ token: UUID) {
         let title = draft
         Task { await update(clear: true) { try $0.edit(token: token) { try $0.add(title) } } }
     }
 
-    private func task(_ row: TaskRow, group: Int, state: MobileState, event: CalendarEvent?) -> some View {
-        let clock = event?.label(for: row.time, day: row.day, local: appearance.localEvents) ?? TaskClock.label(row.time)
+    private func task(_ row: TaskRow, group: Int, state: MobileState, list: SharedList) -> some View {
+        let event = list.events?[row.id]
+        let day = SharedList.resolvedDay(row.day, group: group, base: list.date)
+        let clock = event?.label(for: row.time, day: day, local: appearance.localEvents) ?? TaskClock.label(row.time)
         let subtitle = [group == 1 ? "" : row.day, clock].filter { !$0.isEmpty }.joined(separator: " ")
         return HStack(spacing: Palette.spacing) {
             Button {
@@ -122,7 +126,7 @@ struct ChecklistView: View {
                             Section(["Earlier", current ? "Today" : "Saved day", "Upcoming"][group]) {
                                 if list.groups[group].isEmpty { Text("No tasks").foregroundStyle(.secondary) }
                                 ForEach(list.groups[group]) { row in
-                                    task(row, group: group, state: state, event: list.events?[row.id])
+                                    task(row, group: group, state: state, list: list)
                                 }
                             }.listRowBackground(palette.panel)
                         }
@@ -158,7 +162,7 @@ struct ChecklistView: View {
             .fileImporter(isPresented: $picking, allowedContentTypes: [.folder]) { result in
                 do {
                     let directory = try result.get()
-                    guard let token = state?.token else { throw ListIssue.unavailable }
+                    let token = state?.token
                     Task { await update { try $0.connect(directory, replacing: token) } }
                 } catch { problem = error.localizedDescription }
             }

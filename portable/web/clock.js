@@ -1,9 +1,9 @@
 // Shared by the browser and the self-contained Mac HTML. Keep original strings for edits.
-function clockLabel(raw){
+function clockMinutes(raw){
  const parts=raw.trim().toUpperCase().split(/\s*[-–—]\s*/);
- if(parts.length>2)return raw;
+ if(parts.length>2)return null;
  const parsed=parts.map(s=>s.match(/^(\d{1,2})(?::([0-5]\d))?\s*(AM|PM)?$/));
- if(parsed.some(p=>!p))return raw;
+ if(parsed.some(p=>!p))return null;
  const values=parsed.map((p,i)=>{
   const h=+p[1],m=+(p[2]||0),suffix=p[3]||(!i&&parsed[1]?.[3]);
   if(suffix){
@@ -12,8 +12,13 @@ function clockLabel(raw){
   }
   return p[2]&&h<24?h*60+m:null;
  });
- if(values.includes(null))return raw;
+ if(values.includes(null))return null;
  if(!parsed[0][3]&&parsed[1]?.[3]&&values[0]>values[1])values[0]=(values[0]+720)%1440;
+ return values;
+}
+function clockLabel(raw){
+ const values=clockMinutes(raw);
+ if(!values)return raw;
  return values.map(v=>(Math.floor(v/60)%12||12)+(v%60?':'+String(v%60).padStart(2,'0'):'')+(v<720?' AM':' PM')).join('–');
 }
 function calendarURL(raw){
@@ -27,8 +32,11 @@ function calendarURL(raw){
 }
 function eventLabel(raw,event,local,taskDay){
  if(event?.cancelled)return 'Canceled';
- if(event&&((taskDay?.length===10&&event.day!==taskDay)||clockLabel(typeof event.time==='string'?event.time:'')!==clockLabel(raw)))return 'Check event';
+ if(event && (event.day!==taskDay || clockLabel(typeof event.time==='string'?event.time:'')!==clockLabel(raw)))
+  return (raw?clockLabel(raw)+' · ':'')+'Check event';
  if(local&&Number.isInteger(event?.start)&&event.start>=0&&event.start<=4102444800){
+  const eastern=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/New_York'}).format(new Date(event.start*1000));
+  if(eastern!==event.day)return clockLabel(raw);
   const hasEnd=Number.isInteger(event.end)&&event.end>event.start&&event.end<=event.start+86400;
   const fmt=new Intl.DateTimeFormat('en-US',{hour:'numeric',minute:'2-digit',hour12:true});
   const label=t=>fmt.format(new Date(t*1000)).replace(':00','').replace(/\s+/g,' ');

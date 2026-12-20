@@ -57,6 +57,7 @@ struct CaptureTask: AppIntent {
             try list.add(task)
         }
         WidgetCenter.shared.reloadAllTimelines()
+        await MainActor.run { NotificationCenter.default.post(name: .sharedListUpdated, object: nil) }
         return .result()
     }
 }

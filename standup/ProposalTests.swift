@@ -9,8 +9,9 @@ import AppKit
         defer { try? fm.removeItem(at: home) }
         let store = ChecklistStore(home: home)
         try testSuggestions(ChecklistStore(home: home.appendingPathComponent("suggestion-test")))
-        let date = Proposal.today(Date())
-        let yesterday = Date().addingTimeInterval(-86400)
+        let now = Date()
+        let date = Proposal.today(now)
+        let yesterday = SharedList.eastern.date(byAdding: .day, value: -1, to: now)!
         let list = try store.select(store.local, action: .create(yesterday), expected: nil)
         let original = try store.read(list)
         func payload(_ bytes: Data, _ changes: [[String: Any]]) throws -> Data {
@@ -21,6 +22,17 @@ import AppKit
             base["changes"] = changes
             return try JSONSerialization.data(withJSONObject: base)
         }
+        var sample = SharedList(date: date)
+        let task = TaskRow(title:"Legacy\ntitle",day:"2026-12-22",time:"2 PM")
+        sample.groups[1] = [task]
+        sample.events = [task.id: CalendarEvent(url:"https://calendar.google.com/calendar/event?eid=id",day:task.day,time:task.time)]
+        let input = try sample.encoded()
+        let completion: [String:Any] = ["op":"complete","id":task.id,"done":true]
+        let checkedTask = try Proposal(payload(input,[completion]),selection:list,before:input)
+        let completed = try SharedList.read(checkedTask.result)
+        var expected = task
+        expected.done = true
+        precondition(completed.groups[1] == [expected] && completed.events == sample.events)
         func rejects(_ run: () throws -> Void) {
             do { try run(); fatalError("Invalid proposal accepted") } catch {}
         }
@@ -89,7 +101,7 @@ import AppKit
         }
         rejects { try store.stage(payload(after, [edit, edit]), selection: list) }
         rejects { _ = try Proposal(changes, selection: Selection(list.file), before: after) }
-        rejects { _ = try Proposal(changes, selection: list, before: after, now: Date().addingTimeInterval(86400)) }
+        rejects { _ = try Proposal(changes, selection: list, before: after, now: SharedList.eastern.date(byAdding: .day, value: 1, to: now)!) }
         var stale = state
         stale["date"] = Proposal.today(yesterday)
         let older = try JSONSerialization.data(withJSONObject: stale)

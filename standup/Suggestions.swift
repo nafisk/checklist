@@ -251,8 +251,7 @@ extension ChecklistStore {
             }
             guard request.action == "add" else { throw ProposalError.invalid }
             guard !FileManager.default.fileExists(atPath: inbox(selection).path) else { throw ProposalError.pending }
-            var state = try checked(before)
-            var groups = state["groups"] as! [[[Any]]]
+            var updated = list
             var chosen = [DateInterval]()
             for choice in choices {
                 let entry = items[choice.index]
@@ -264,11 +263,11 @@ extension ChecklistStore {
                     chosen.append(interval)
                     time = Suggestion.label(interval)
                 }
-                groups[entry.item.day == list.date ? 1 : 2].append([entry.item.title, false, entry.item.day, time, entry.id])
+                updated.groups[entry.item.day == list.date ? 1 : 2].append(
+                    TaskRow(title: entry.item.title, day: entry.item.day, time: time, id: entry.id))
             }
-            state["groups"] = groups
-            state["revision"] = list.revision + 1
-            let bytes = try JSONSerialization.data(withJSONObject: state, options: .sortedKeys)
+            updated.revision += 1
+            let bytes = try updated.encoded()
             _ = try SharedList.read(bytes)
             try Repository.verify(selection.file)
             try commit(bytes, replacing: before, revision: list.revision, selection: selection, actor: "Approved suggestions")

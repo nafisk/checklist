@@ -21,12 +21,12 @@ struct TaskRow: Codable, Identifiable, Equatable, Sendable {
     var day: String
     var time: String
 
-    init(title: String, day: String) {
-        id = UUID().uuidString
+    init(title: String, day: String, done: Bool = false, time: String = "", id: String = UUID().uuidString) {
+        self.id = id
         self.title = title
         self.day = day
-        done = false
-        time = ""
+        self.done = done
+        self.time = time
     }
 
     init(from decoder: Decoder) throws {
@@ -56,6 +56,37 @@ struct SharedList: Codable, Sendable {
     var deleted = [String]()
     var events: [String: CalendarEvent]?
 
+    static let macSupportPath = "Library/Application Support/Stand-up Checklist"
+    static let byteLimit = 2_000_000
+    static var eastern: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "America/New_York")!
+        return calendar
+    }
+
+    func encoded() throws -> Data {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        return try encoder.encode(self)
+    }
+
+    // Weekday labels in old lists are relative to the saved day, never the device clock.
+    static func resolvedDay(_ raw: String, group: Int, base: String) -> String {
+        if raw.count == 10,
+           let day = ISO8601DateFormatter().date(from: raw + "T12:00:00Z"), today(day) == raw { return raw }
+        let cal = eastern
+        guard let day = ISO8601DateFormatter().date(from: base + "T12:00:00Z") else { return "" }
+        let names = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"]
+        var offset = -1
+        if let index = names.firstIndex(of: raw.prefix(3).lowercased()) {
+            offset = (index + 1 - cal.component(.weekday, from: day) + 7) % 7
+            if group == 0 { offset -= 7 }
+            if group == 2 && offset == 0 { offset = 7 }
+        } else if group != 0 { return group == 1 ? base : "" }
+        guard let result = cal.date(byAdding: .day, value: offset, to: day) else { return "" }
+        return today(result)
+    }
+
     static func today(_ now: Date = Date()) -> String {
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")
@@ -65,7 +96,7 @@ struct SharedList: Codable, Sendable {
     }
 
     static func read(_ data: Data) throws -> Self {
-        guard data.count < 2_000_000,
+        guard data.count < SharedList.byteLimit,
               var fields = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               Set(fields.keys).subtracting(["events"]) == ["date", "revision", "groups", "deleted"] else { throw ListIssue.invalid }
         // Broken optional metadata must not make valid tasks unavailable.
@@ -76,6 +107,7 @@ struct SharedList: Codable, Sendable {
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")
         f.dateFormat = "yyyy-MM-dd"
+        f.timeZone = TimeZone(secondsFromGMT: 0)
         guard let day = f.date(from: list.date), f.string(from: day) == list.date,
               list.groups.count == 3, list.revision >= 0, list.revision < Int.max,
               Set(ids).count == ids.count else { throw ListIssue.invalid }
@@ -96,7 +128,10 @@ struct SharedList: Codable, Sendable {
 
     mutating func add(_ title: String) throws {
         let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, trimmed.count <= 500 else { throw ListIssue.invalid }
+        guard !trimmed.isEmpty, trimmed.count <= 500,
+              !trimmed.unicodeScalars.contains(where: {
+                  $0.properties.isBidiControl || CharacterSet.controlCharacters.contains($0) || CharacterSet.newlines.contains($0)
+              }) else { throw ListIssue.invalid }
         if date != Self.today() {
             guard groups.joined().isEmpty else { throw ListIssue.rollover }
             date = Self.today()
@@ -104,17 +139,24 @@ struct SharedList: Codable, Sendable {
         groups[1].append(TaskRow(title: trimmed, day: date))
     }
 
-    mutating func startLocalDay() throws {
-        let today = Self.today()
+    mutating func startLocalDay(now: Date = Date()) throws {
+        let today = Self.today(now)
         guard date < today else { throw ListIssue.changed }
         var updated: [[TaskRow]] = [[], [], []]
-        for row in groups.joined() {
-            if row.day > today { updated[2].append(row) }
-            else if row.day == today || !row.done {
-                var carried = row
-                carried.day = today
-                updated[1].append(carried)
-            } else { updated[0].append(row) }
+        for (section, rows) in groups.enumerated() {
+            for var row in rows {
+                let day = Self.resolvedDay(row.day, group: section, base: date)
+                if !row.day.isEmpty { row.day = day }
+                if day > today || (day.isEmpty && section == 2) {
+                    updated[2].append(row)
+                } else if day == today || !row.done {
+                    row.day = today
+                    updated[1].append(row)
+                } else {
+                    if row.day.isEmpty { row.day = day }
+                    updated[0].append(row)
+                }
+            }
         }
         date = today
         groups = updated
@@ -134,7 +176,7 @@ struct SharedList: Codable, Sendable {
 enum CoordinatedList {
     static func load(_ url: URL) throws -> Data {
         guard (try url.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey, .isSymbolicLinkKey])).isRegularFile == true,
-              (try url.resourceValues(forKeys: [.fileSizeKey])).fileSize ?? Int.max < 2_000_000,
+              (try url.resourceValues(forKeys: [.fileSizeKey])).fileSize ?? Int.max < SharedList.byteLimit,
               (try? FileManager.default.destinationOfSymbolicLink(atPath: url.path)) == nil else { throw ListIssue.invalid }
         if NSFileVersion.unresolvedConflictVersionsOfItem(at: url)?.isEmpty == false { throw ListIssue.conflict }
         return try Data(contentsOf: url)
@@ -228,12 +270,12 @@ struct CalendarEvent: Codable, Equatable, Sendable {
     }
 
     func differs(from raw: String, day taskDay: String) -> Bool {
-        (taskDay.count == 10 && taskDay != day) || TaskClock.label(raw) != TaskClock.label(time)
+        taskDay != day || TaskClock.label(raw) != TaskClock.label(time)
     }
 
     func label(for raw: String, day taskDay: String, local: Bool) -> String {
         if cancelled { return "Canceled" }
-        if differs(from: raw, day: taskDay) { return "Check event" }
+        if differs(from: raw, day: taskDay) { return raw.isEmpty ? "Check event" : TaskClock.label(raw) + " · Check event" }
         guard local, let start else { return TaskClock.label(raw) }
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")

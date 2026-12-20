@@ -5,6 +5,7 @@ case "${RESULT_BUNDLE:-}" in
     *) RESULT_BUNDLE="$PWD/$RESULT_BUNDLE" ;;
 esac
 cd "$(dirname "$0")"
+python3 ../design/generate.py --check
 out="$(mktemp -d)"
 cleanup() {
     if [ -n "${test_prefix:-}" ]; then

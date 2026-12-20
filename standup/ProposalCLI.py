@@ -12,9 +12,11 @@ import uuid
 from zoneinfo import ZoneInfo
 
 
-def run(flag, data=b"", ok=True):
+def run(flag, data=b"", ok=True, code=None):
     result = subprocess.run([sys.argv[1], "--" + flag], input=data, capture_output=True, timeout=10)
     assert (result.returncode == 0) == ok, (flag, result.stderr)
+    if code is not None:
+        assert result.returncode == code, (flag,result.returncode,code)
     return result.stdout.strip()
 
 
@@ -26,7 +28,8 @@ with tempfile.TemporaryDirectory() as home:
     today = datetime.datetime.now(ZoneInfo("America/New_York")).date().isoformat()
     saved = json.dumps(dict(date=today, revision=0, groups=[[], [], []], deleted=[])).encode()
     file.write_bytes(saved)
-    assert not run("proposal-base", ok=False)
+    assert not run("proposal-base", ok=False, code=6)
+    run("render-html", b"x"*2000000, ok=False, code=2)
     (folder / "location.json").write_text(json.dumps(dict(file=file.as_uri(), id=str(uuid.uuid4()))))
     event = dict(url="https://calendar.google.com/calendar/event?eid=example",day=today,time="2 PM",cancelled=False)
     linked = dict(date=today, revision=0, groups=[[], [["Meeting",False,today,"2 PM","key"]], []],
@@ -86,7 +89,8 @@ with tempfile.TemporaryDirectory() as home:
     run("check-proposal", b"x" * 512001, ok=False)
     run("propose", draft)
     assert run("proposal-status") == b"pending" and file.read_bytes() == saved
-    run("propose", draft, ok=False)
+    run("propose", draft, ok=False, code=4)
     file.write_bytes(saved + b" ")
     assert run("proposal-status") == b"stale"
+    run("check-proposal",draft,ok=False,code=3)
     print("PASS: proposal commands, unconfigured, pending, oversized input and stale base")
