@@ -27,9 +27,34 @@ import AppKit
         let raw = try payload(original, [add,add])
         try store.stage(raw, selection: list)
         rejects { try store.stage(raw, selection: list) }
+        func capture(_ alert: NSAlert, as name: String) {
+            guard CommandLine.arguments.count == 2 else { return }
+            let url = URL(fileURLWithPath: CommandLine.arguments[1]).appendingPathComponent(name)
+            alert.layout()
+            guard let view = alert.window.contentView else { fatalError("Missing alert content") }
+            view.layoutSubtreeIfNeeded()
+            guard let image = view.bitmapImageRepForCachingDisplay(in: view.bounds) else {
+                fatalError("Cannot capture the alert frame")
+            }
+            view.cacheDisplay(in: view.bounds, to: image)
+            // The alert's translucent backdrop normally comes from the desktop.
+            NSGraphicsContext.saveGraphicsState()
+            NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: image)
+            view.effectiveAppearance.performAsCurrentDrawingAppearance {
+                NSColor.windowBackgroundColor.setFill()
+                view.bounds.fill(using: .destinationOver)
+            }
+            NSGraphicsContext.restoreGraphicsState()
+            guard let png = image.representation(using: .png, properties: [:]) else {
+                fatalError("Could not encode alert PNG")
+            }
+            do { try png.write(to: url, options: .atomic) }
+            catch { fatalError("Cannot save alert snapshot: \(error)") }
+        }
         func display(_ snapshot: Data, _ button: NSApplication.ModalResponse) -> ReviewUI {
             ReviewUI(store: store, selection: list, snapshot: snapshot, answer: { alert in
                 precondition(alert.accessoryView is NSScrollView)
+                if button == .alertSecondButtonReturn { capture(alert, as: "review.png") }
                 return button
             })
         }
@@ -84,7 +109,9 @@ import AppKit
         let badFile = store.historyFolder(list).appendingPathComponent("broken.json")
         try Data("broken".utf8).write(to: badFile)
         let restore = ReviewUI(store: store, selection: list, snapshot: after, answer: { alert in
-            alert.accessoryView is NSPopUpButton ? .alertFirstButtonReturn : .alertSecondButtonReturn
+            if alert.accessoryView is NSPopUpButton { return .alertFirstButtonReturn }
+            capture(alert, as: "restore.png")
+            return .alertSecondButtonReturn
         })
         let restored = try await restore.history()
         let prior = try store.read(list)

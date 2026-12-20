@@ -18,3 +18,5 @@ For a standalone list, skip the folder picker. Day labels use New York time for 
 Run `sh apple/verify.sh` for data tests and a simulator build. Set `SIMULATOR_ID` to the UDID of a disposable simulator to run the UI test. The UI test creates one fictional task and verifies persistence across relaunch.
 
 Shared-folder access belongs to the app. The widget displays a cached copy and opens Checklist to apply a shared-file checkbox action. Stale actions fail if the file has changed. On-device checkboxes work in place. The Add shortcut carries unfinished tasks into a new local day. Shared lists keep Mac day review. The Mac widget reflects phone changes after the editor refreshes or the CLI runs `--refresh-widget`.
+
+See the [UI test gallery](../docs/ui-tests/README.md#run-the-tests) for screenshot commands and examples.

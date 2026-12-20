@@ -1,0 +1,53 @@
+# UI test screenshots
+
+These are captures from passing tests with fictional tasks. Open any image at full size. The tests check task state in code. These images are for visual review.
+
+## iPhone and iPad
+
+On an iPhone 17 and an 11-inch iPad Pro simulator running iOS 27.3, the test adds **Review project notes**, completes it, terminates Checklist, then launches it again. The checkmark should still be there. The final tap reopens the task.
+
+| Added | Completed | After relaunch | Reopened |
+|---|---|---|---|
+| ![iPhone task added](iphone-01-added.png) | ![iPhone task checked](iphone-02-completed.png) | ![iPhone task still checked](iphone-03-after-relaunch.png) | ![iPhone task reopened](iphone-04-reopened.png) |
+| ![iPad task added](ipad-01-added.png) | ![iPad task checked](ipad-02-completed.png) | ![iPad task still checked](ipad-03-after-relaunch.png) | ![iPad task reopened](ipad-04-reopened.png) |
+
+## Mac
+
+The test captures the native dialogs before it simulates approval and restoration. The duplicate titles test that each row gets a different ID.
+
+| Review a proposal | Preview a restore |
+|---|---|
+| ![Review dialog with two proposed tasks](review.png) | ![Restore dialog with a summary of changes](restore.png) |
+
+## Android and web
+
+On an Android 14 emulator, the test delivers the same widget action twice, then opens the app and checks that the task is still complete. This tests the handler and the app, leaving launcher placement for a manual check. WebKit loads the local page, checks one task, adds another and verifies the proposal. The angle brackets around `<b>Example</b>` should appear as typed.
+
+| Android app | Offline web page |
+|---|---|
+| <img src="android.png" width="255" alt="Checked Android task after duplicate widget action"> | ![One completed task and a new task in WebKit](web.png) |
+
+## Run the tests
+
+From the repository root, use a fresh output directory. Keep result bundles, logs and personal screenshots out of Git.
+
+```sh
+out="$(mktemp -d)"
+sh standup/verify.sh "$out/mac"
+(cd portable && swiftc -swift-version 6 -warnings-as-errors WebTests.swift -o "$out/web-test" && "$out/web-test" "$out/web.png")
+```
+
+For each disposable iPhone or iPad simulator, choose its UDID from `xcrun simctl list devices`. Use a different bundle name for each run. In Xcode, open the test report and expand the attachments, or export the PNGs and check their names in `manifest.json`.
+
+```sh
+SIMULATOR_ID="<UDID>" RESULT_BUNDLE="$out/phone.xcresult" sh apple/verify.sh
+xcrun xcresulttool export attachments --path "$out/phone.xcresult" --output-path "$out/phone" --filter '*.png'
+```
+
+For Android, start a disposable emulator and use its serial. The [Android build requirements](../../portable/README.md#android) apply.
+
+```sh
+sh portable/android/test.sh emulator-5554 "$out/android.png"
+```
+
+Review images before sharing. Publish only the named captures from synthetic runs. The tests never update this gallery automatically. Physical devices, Home Screen placement and iCloud sync need separate checks.

@@ -2,16 +2,49 @@ package org.nafisk.checklist;
 import android.app.*;
 import android.content.*;
 import android.os.Bundle;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.view.View;
+import android.widget.CheckBox;
+import java.io.FileOutputStream;
+import java.util.ArrayList;
+import java.util.concurrent.FutureTask;
 import org.json.*;
 
 public class WidgetTest extends Instrumentation {
     @Override public void onCreate(Bundle args) { super.onCreate(args); start(); }
+    private void captureHome(Context c) throws Exception {
+        Activity home = startActivitySync(new Intent(c, Home.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        waitForIdleSync();
+        FutureTask<Bitmap> draw = new FutureTask<>(() -> {
+            View page = home.findViewById(android.R.id.content);
+            ArrayList<View> matches = new ArrayList<>();
+            page.findViewsWithText(matches, "Review project notes", View.FIND_VIEWS_WITH_TEXT);
+            if (matches.size() != 1 || !(matches.get(0) instanceof CheckBox) ||
+                !((CheckBox) matches.get(0)).isChecked()) throw new AssertionError("Expected a checked task");
+            if (page.getWidth() <= 0 || page.getHeight() <= 0) throw new AssertionError("Unlock the emulator");
+            Bitmap image = Bitmap.createBitmap(page.getWidth(), page.getHeight(), Bitmap.Config.ARGB_8888);
+            Canvas canvas = new Canvas(image);
+            android.graphics.drawable.Drawable background = home.getWindow().getDecorView().getBackground();
+            if (background != null) background.draw(canvas);
+            page.draw(canvas);
+            return image;
+        });
+        try {
+            runOnMainSync(draw);
+            Bitmap image = draw.get();
+            try (FileOutputStream file = c.openFileOutput("home.png", Context.MODE_PRIVATE)) {
+                if (!image.compress(Bitmap.CompressFormat.PNG, 100, file)) throw new AssertionError("PNG failed");
+            }
+        } finally { runOnMainSync(home::finish); }
+    }
+
     @Override public void onStart() {
         Bundle result = new Bundle();
         try {
             Context c = getTargetContext();
             String date = Store.today();
-            JSONObject task = new JSONObject().put("title","Read sample").put("done",false)
+            JSONObject task = new JSONObject().put("title","Review project notes").put("done",false)
                 .put("time","").put("id","example").put("day",date);
             JSONObject base = new JSONObject().put("date",date).put("savedDate",date)
                 .put("baseDigest","sample").put("baseRevision",4).put("version",1).put("selectionID","example")
@@ -24,6 +57,7 @@ public class WidgetTest extends Instrumentation {
             JSONObject out = Store.read(c).export().getJSONArray("changes").getJSONObject(0);
             if (!out.getBoolean("done") || !out.getString("id").equals("example") || !out.getString("op").equals("set"))
                 throw new AssertionError("Lost update");
+            captureHome(c);
             result.putString("result","PASS Android widget handler, replay prevention and proposal export");
             finish(Activity.RESULT_OK,result);
         } catch(Throwable t) {
