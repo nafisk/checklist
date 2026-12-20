@@ -31,17 +31,25 @@ import AppKit
             guard CommandLine.arguments.count == 2 else { return }
             let url = URL(fileURLWithPath: CommandLine.arguments[1]).appendingPathComponent(name)
             alert.layout()
-            let view = alert.window.contentView!
+            guard let view = alert.window.contentView else { fatalError("Missing alert content") }
             view.layoutSubtreeIfNeeded()
-            let image = view.bitmapImageRepForCachingDisplay(in: view.bounds)!
+            guard let image = view.bitmapImageRepForCachingDisplay(in: view.bounds) else {
+                fatalError("Cannot capture the alert frame")
+            }
             view.cacheDisplay(in: view.bounds, to: image)
             // The alert's translucent backdrop normally comes from the desktop.
             NSGraphicsContext.saveGraphicsState()
             NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: image)
-            NSColor.windowBackgroundColor.setFill()
-            view.bounds.fill(using: .destinationOver)
+            view.effectiveAppearance.performAsCurrentDrawingAppearance {
+                NSColor.windowBackgroundColor.setFill()
+                view.bounds.fill(using: .destinationOver)
+            }
             NSGraphicsContext.restoreGraphicsState()
-            try! image.representation(using: .png, properties: [:])!.write(to: url, options: .atomic)
+            guard let png = image.representation(using: .png, properties: [:]) else {
+                fatalError("Could not encode alert PNG")
+            }
+            do { try png.write(to: url, options: .atomic) }
+            catch { fatalError("Cannot save alert snapshot: \(error)") }
         }
         func display(_ snapshot: Data, _ button: NSApplication.ModalResponse) -> ReviewUI {
             ReviewUI(store: store, selection: list, snapshot: snapshot, answer: { alert in

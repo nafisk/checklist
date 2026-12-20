@@ -8,6 +8,7 @@ import android.view.View;
 import android.widget.CheckBox;
 import java.io.FileOutputStream;
 import java.util.ArrayList;
+import java.util.concurrent.FutureTask;
 import org.json.*;
 
 public class WidgetTest extends Instrumentation {
@@ -15,21 +16,27 @@ public class WidgetTest extends Instrumentation {
     private void captureHome(Context c) throws Exception {
         Activity home = startActivitySync(new Intent(c, Home.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         waitForIdleSync();
-        runOnMainSync(() -> {
+        FutureTask<Bitmap> draw = new FutureTask<>(() -> {
             View page = home.findViewById(android.R.id.content);
             ArrayList<View> matches = new ArrayList<>();
             page.findViewsWithText(matches, "Review project notes", View.FIND_VIEWS_WITH_TEXT);
             if (matches.size() != 1 || !(matches.get(0) instanceof CheckBox) ||
                 !((CheckBox) matches.get(0)).isChecked()) throw new AssertionError("Expected a checked task");
+            if (page.getWidth() <= 0 || page.getHeight() <= 0) throw new AssertionError("Unlock the emulator");
             Bitmap image = Bitmap.createBitmap(page.getWidth(), page.getHeight(), Bitmap.Config.ARGB_8888);
             Canvas canvas = new Canvas(image);
-            home.getWindow().getDecorView().getBackground().draw(canvas);
+            android.graphics.drawable.Drawable background = home.getWindow().getDecorView().getBackground();
+            if (background != null) background.draw(canvas);
             page.draw(canvas);
+            return image;
+        });
+        try {
+            runOnMainSync(draw);
+            Bitmap image = draw.get();
             try (FileOutputStream file = c.openFileOutput("home.png", Context.MODE_PRIVATE)) {
                 if (!image.compress(Bitmap.CompressFormat.PNG, 100, file)) throw new AssertionError("PNG failed");
-            } catch (java.io.IOException e) { throw new AssertionError(e); }
-            home.finish();
-        });
+            }
+        } finally { runOnMainSync(home::finish); }
     }
 
     @Override public void onStart() {

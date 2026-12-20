@@ -13,13 +13,13 @@ final class BrowserTest: NSObject, WKNavigationDelegate {
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         let script = """
         const date = Checklist.today();
-        const item = {id:'x',title:'<b>Example</b>',done:false,day:date,time:''};
+        const item = {id:'x',title:'Review project notes',done:false,day:date,time:''};
+        const literal = {...item, id:'y', title:'Check the <b>Example</b> tag'};
         list = Checklist.load({version:1,baseRevision:1,baseDigest:'abc',selectionID:'demo',
-            savedDate:date,date,groups:[[],[item],[]]});
+            savedDate:date,date,groups:[[],[item,literal],[]]});
         render();
-        if (document.querySelector('#groups b')) throw Error('Injected markup');
-        list.rows[1][0].title = 'Review project notes';
-        render();
+        const groups = document.querySelector('#groups');
+        if (groups.querySelector('b') || !groups.textContent.includes(literal.title)) throw Error('Expected literal text');
         document.querySelector('#groups input').click();
         document.querySelector('#title').value='Groceries';
         document.querySelector('form').requestSubmit();
@@ -34,8 +34,13 @@ final class BrowserTest: NSObject, WKNavigationDelegate {
             let output = URL(fileURLWithPath: CommandLine.arguments[1])
             webView.takeSnapshot(with: nil) { image, error in
                 guard let tiff = image?.tiffRepresentation,
-                      let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:])
+                      let bitmap = NSBitmapImageRep(data: tiff),
+                      let png = bitmap.representation(using: .png, properties: [:])
                 else { print(error?.localizedDescription ?? "No WebKit image"); exit(1) }
+                let background = bitmap.colorAt(x: 0, y: 0)
+                guard (0..<bitmap.pixelsHigh).contains(where: {
+                    bitmap.colorAt(x: bitmap.pixelsWide / 2, y: $0) != background
+                }) else { print("Blank WebKit capture"); exit(1) }
                 do { try png.write(to: output, options: .atomic) }
                 catch { print(error); exit(1) }
                 print(passed)

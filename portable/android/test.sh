@@ -15,7 +15,9 @@ python3 - <<'PY'
 from pathlib import Path
 for file in [Path('AndroidManifest.xml'),*Path().glob('*.java')]:
     text=file.read_text().replace('org.nafisk.checklist','org.nafisk.checklist.qa')
-    text=text.replace('<application ', '<application android:debuggable="true" ')
+    if file.name == 'AndroidManifest.xml':
+        assert text.count('<application ') == 1
+        text=text.replace('<application ', '<application android:debuggable="true" ')
     file.write_text(text.replace('</manifest>', '<instrumentation android:name=".WidgetTest" android:targetPackage="org.nafisk.checklist.qa"/></manifest>'))
 p=Path('build.sh')
 p.write_text(p.read_text().replace('/nafisk/checklist/','/nafisk/checklist/qa/'))
@@ -27,7 +29,9 @@ fi
 sh build.sh "$out/result"
 "$adb" -s "$serial" install --no-incremental result/Checklist.apk
 trap '"$adb" -s "$serial" uninstall org.nafisk.checklist.qa; rm -rf "$out"' EXIT
-"$adb" -s "$serial" shell am instrument -w org.nafisk.checklist.qa/.WidgetTest |grep 'PASS Android'
+"$adb" -s "$serial" shell am instrument -w org.nafisk.checklist.qa/.WidgetTest > "$out/test.log"
+cat "$out/test.log"
+grep -q '^INSTRUMENTATION_RESULT: result=PASS Android' "$out/test.log"
 
 if [ -n "$destination" ]; then
     "$adb" -s "$serial" exec-out run-as org.nafisk.checklist.qa cat files/home.png > "$out/home.png"
