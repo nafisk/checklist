@@ -377,6 +377,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) TODAY_EXTENSION";
 				CHECKLIST_PREFIX = org.nafisk.checklist;
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_ENTITLEMENTS = Shared.entitlements;
@@ -461,6 +462,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) TODAY_EXTENSION";
 				CHECKLIST_PREFIX = org.nafisk.checklist;
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_ENTITLEMENTS = Shared.entitlements;

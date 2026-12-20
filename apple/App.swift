@@ -18,13 +18,20 @@ struct ChecklistView: View {
     private func update(clear: Bool = false, _ action: @escaping @Sendable (MobileStore) throws -> MobileState) async {
         guard !busy else { return }
         busy = true
-        defer { busy = false }
+        let activity = UIApplication.shared.beginBackgroundTask(withName: "Checklist update", expirationHandler: nil)
+        defer {
+            busy = false
+            if activity != .invalid { UIApplication.shared.endBackgroundTask(activity) }
+        }
         do {
             state = try await Task.detached { try action(MobileStore.shared()) }.value
             if clear { draft = "" }
             problem = nil
             WidgetCenter.shared.reloadAllTimelines()
-        } catch { problem = error.localizedDescription }
+        } catch {
+            if state == nil { state = try? MobileStore.shared().lastKnown() }
+            problem = error.localizedDescription
+        }
     }
 
     private func refresh() async { await update { try $0.read() } }
@@ -116,6 +123,7 @@ struct ChecklistView: View {
                 Button("Use local list") { Task { await update { try $0.disconnect() } } }
             }
         }.task { await refresh() }
+        .onReceive(NotificationCenter.default.publisher(for: .sharedListUpdated)) { _ in Task { await refresh() } }
         .onChange(of: phase) { _, value in if value == .active { Task { await refresh() } } }
     }
 }

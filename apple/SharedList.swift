@@ -138,10 +138,10 @@ enum CoordinatedList {
     static func replace(_ url: URL, expected: Data, with next: Data) throws {
         var error: NSError?
         var result: Result<Void, Error>?
-        NSFileCoordinator().coordinate(writingItemAt: url, options: .forReplacing, error: &error) { coordinated in
+        NSFileCoordinator().coordinate(readingItemAt: url, options: [], writingItemAt: url, options: .forReplacing, error: &error) { input, output in
             result = Result {
-                guard try load(coordinated) == expected else { throw ListIssue.changed }
-                try next.write(to: coordinated, options: .atomic)
+                guard try load(input) == expected else { throw ListIssue.changed }
+                try next.write(to: output, options: .atomic)
             }
         }
         if let error { throw error }

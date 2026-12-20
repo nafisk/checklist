@@ -4,6 +4,7 @@ import WidgetKit
 struct Entry: TimelineEntry {
     let date: Date
     var state: MobileState?
+    var cached = false
 }
 
 struct Provider: TimelineProvider {
@@ -13,7 +14,9 @@ struct Provider: TimelineProvider {
         return Entry(date: Date(), state: try? MobileState(bytes: JSONEncoder().encode(list)))
     }
     func getSnapshot(in context: Context, completion: @escaping (Entry) -> Void) {
-        completion(context.isPreview ? placeholder(in: context) : Entry(date: Date(), state: try? MobileStore.shared().read()))
+        if context.isPreview { completion(placeholder(in: context)); return }
+        let snapshot = try? MobileStore.shared().lastKnown()
+        completion(Entry(date: Date(), state: snapshot, cached: snapshot?.bookmark != nil))
     }
     func getTimeline(in context: Context, completion: @escaping (Timeline<Entry>) -> Void) {
         getSnapshot(in: context) { entry in
@@ -31,15 +34,20 @@ struct ChecklistCard: View {
                 let rows = list.groups[1]
                 let limit = family == .systemSmall ? 2 : family == .systemMedium ? 3 : 8
                 HStack {
-                    Text(list.date == SharedList.today() ? "Today" : list.date).bold()
+                    Text(entry.cached ? "Cached" : (list.date == SharedList.today() ? "Today" : list.date)).bold()
                     Spacer()
                     Text("\(rows.filter(\.done).count)/\(rows.count)").foregroundStyle(.blue)
                 }
                 ForEach(rows.prefix(limit)) { row in
                     HStack(spacing: 7) {
-                        Button(intent: CompleteItem(row.id, token: state.token)) {
-                            Image(systemName: row.done ? "checkmark.square.fill" : "square")
-                                .foregroundStyle(row.done ? Color.blue : Color.secondary)
+                        let icon = Image(systemName: row.done ? "checkmark.square.fill" : "square")
+                            .foregroundStyle(row.done ? Color.blue : Color.secondary)
+                        Group {
+                            if entry.cached {
+                                Button(intent: SharedCompletion(row.id, token: state.token)) { icon }
+                            } else {
+                                Button(intent: CompleteItem(row.id, token: state.token)) { icon }
+                            }
                         }.buttonStyle(.plain).accessibilityLabel(row.done ? "Reopen " + row.title : "Complete " + row.title)
                         Text(row.title).lineLimit(1).foregroundStyle(row.done ? Color.blue : Color.primary)
                         Spacer(minLength: 0)
