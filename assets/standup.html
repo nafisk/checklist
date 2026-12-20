@@ -446,7 +446,7 @@ async function prepareQuit(){
 }
 function resumeEditor(){closing=false;document.body.inert=false}
 function showList(next){
- events=next.events||{};
+ events={...next.events};
  forgetDay();
  setDay(next.date);
  revision=next.revision;baseline=next;
@@ -821,11 +821,11 @@ function openPicker(anchor,row,commit){
    if(url)events[id]={url,day:value,time,cancelled:false};
    else delete events[id];
   }
-  commit(day,time);
   if(value&&newDay){
    const destination=lists[value<date?0:value===date?1:2];
    if(row.parentElement!==destination)destination.append(row);
   }
+  commit(day,time);
   changed();row.scrollIntoView({block:'nearest'});anchor.focus({preventScroll:true});
  },close,preferredMode,bridge?oldLink:undefined);
  row.classList.add('scheduling');
@@ -876,7 +876,7 @@ function addRow(list,[name,done,day='',time='',id]){
    when.classList.remove('linked');when.removeAttribute('aria-label');when.onclick=calendar.onclick;
    when.refreshTime=()=>{
     let value=eventLabel(timing,event,preferences.localEvents,weekday);
-    if(linked&&!event.cancelled&&(event.day!==initialDay(weekday,lists.indexOf(list))||clockLabel(event.time)!==clockLabel(timing))){
+    if(linked&&!event.cancelled&&(event.day!==initialDay(weekday,lists.indexOf(row.parentElement))||clockLabel(event.time)!==clockLabel(timing))){
      value=(clockLabel(timing)||'Task')+' · Check event';
     }
     when.textContent=linked?(value||'Calendar')+' ↗':value;
@@ -888,7 +888,11 @@ function addRow(list,[name,done,day='',time='',id]){
     when.title='Open Google Calendar · '+event.day+' · '+clockLabel(event.time)+' ET';
     when.setAttribute('aria-label',when.title);
     when.onclick=async()=>{
-     try{if(!await bridge.postMessage({action:'calendar',id}))throw Error()}
+     try{
+      await pending;
+      if(failed||saving||!row.isConnected||events[id]?.url!==linked)return;
+      if(!await bridge.postMessage({action:'calendar',id}))throw Error();
+     }
      catch{warn('Could not open this event. Refresh the saved list.')}
     };
    }
@@ -974,7 +978,9 @@ for(const [i,rows] of data.groups.entries()){
 }
 main.addEventListener('change',e=>{if(e.target.matches('.list input[type=checkbox]'))changed()});progress();
 function move(row,list,before){
- list.insertBefore(row,before);changed();
+ list.insertBefore(row,before);
+ row.querySelector('.when').refreshTime();
+ changed();
  document.querySelector('.sr').textContent=row.querySelector('.name').textContent+' moved to '+headings[lists.indexOf(list)];
 }
 let drag=null;

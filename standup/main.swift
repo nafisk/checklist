@@ -633,9 +633,12 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
                 replyHandler(true,nil);return
             }
             let disk=try store.read(selection)
-            if action == "calendar", let id = request?["id"], disk == snapshot,
-               let event = try SharedList.read(disk).events?[id], let url = event.destination {
-                replyHandler(testing || NSWorkspace.shared.open(url), nil);return
+            if action == "calendar" {
+                guard let id = request?["id"], disk == snapshot,
+                      let url = try SharedList.read(disk).events?[id]?.destination
+                else { replyHandler(false, nil); return }
+                replyHandler(testing || NSWorkspace.shared.open(url), nil)
+                return
             }
             if testing, action == "stageFixture" {
                 let base = try store.suggestionQueue(selection).token(selection, disk, suggestionTime)

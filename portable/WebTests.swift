@@ -23,6 +23,13 @@ final class BrowserTest: NSObject, WKNavigationDelegate {
         const groups = document.querySelector('#groups');
         if(calendarURL('https://calendar.google.com/calendar/event?action=VIEW&eid=example&ctz=America/New_York&tok=dummy')!==item.event.url)throw Error('Unsafe event');
         if(!eventLabel(item.time,{...item.event,start:1797706800,end:1797708600},true,date).includes('–'))throw Error('Missing device time');
+        const linked = list.rows[1][0];
+        linked.time=linked.event.time='';
+        render();
+        if(groups.querySelector('a time').textContent!=='Calendar')throw Error('Unnamed link');
+        linked.time=linked.event.time='14:00';
+        if(eventLabel(item.time,{...item.event,start:1e30},true,date)!=='2 PM')throw Error('Invalid start');
+        if(eventLabel(item.time,{...item.event,start:1797706800,end:1e30},true,date).includes('–'))throw Error('Invalid end');
         note('Keep this message');
         const picker=document.querySelector('#theme');
         picker.value='Midnight';picker.onchange();

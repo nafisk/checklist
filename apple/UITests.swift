@@ -1,7 +1,7 @@
 import XCTest
 
 final class ChecklistUITests: XCTestCase {
-    @MainActor func testCaptureToggleRelaunch() {
+    @MainActor func testCaptureToggleRelaunch() throws {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launch()
@@ -22,6 +22,20 @@ final class ChecklistUITests: XCTestCase {
             add(capture)
         }
 
+        let menu = app.buttons["List options"]
+        let system = try XCTUnwrap(menu.value as? String)
+        XCTAssertTrue(["System (Dark)", "System (Light)"].contains(system))
+        func chooseTheme(_ name: String, expected: String) {
+            menu.tap()
+            let options = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Theme'")).firstMatch
+            if options.waitForExistence(timeout: 2) { options.tap() }
+            let choice = app.buttons[name]
+            XCTAssertTrue(choice.waitForExistence(timeout: 4))
+            choice.tap()
+            let applied = expectation(for: NSPredicate(format: "value == %@", expected), evaluatedWith: menu)
+            wait(for: [applied], timeout: 8)
+        }
+
         input.tap()
         input.typeText(name)
         app.buttons["Add task"].tap()
@@ -29,12 +43,7 @@ final class ChecklistUITests: XCTestCase {
         verify("Open", "01-added")
         row.tap()
         verify("Done", "02-completed")
-        app.buttons["List options"].tap()
-        let options = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Theme'")).firstMatch
-        if options.waitForExistence(timeout: 2) { options.tap() }
-        let midnight = app.buttons["Midnight"]
-        XCTAssertTrue(midnight.waitForExistence(timeout: 4))
-        midnight.tap()
+        chooseTheme("Midnight", expected: "Midnight")
         app.terminate()
         app.launch()
         XCTAssertTrue(row.waitForExistence(timeout: 10))
@@ -43,5 +52,7 @@ final class ChecklistUITests: XCTestCase {
         verify("Done", "03-after-relaunch")
         row.tap()
         verify("Open", "04-reopened")
+        if system == "System (Dark)" { chooseTheme("Daylight", expected: "Daylight") }
+        chooseTheme("System", expected: system)
     }
 }

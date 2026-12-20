@@ -42,7 +42,7 @@ function render() {
       const time = document.createElement('time');
       const url=calendarURL(row.event?.url);
       const value=eventLabel(row.time,url?row.event:null,$('zone').value==='local',row.day);
-      time.textContent = [i===1?'':row.day,value].filter(Boolean).join(' ');
+      time.textContent = [i===1?'':row.day,value].filter(Boolean).join(' ') || (url?'Calendar':'');
       label.append(input, row.title, time);
       const line=document.createElement('div');
       line.className='line';

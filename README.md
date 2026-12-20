@@ -26,7 +26,7 @@ Already installed? See [updating the app](standup/README.md#updating-the-app).
 
 ## Appearance
 
-Choose **System**, **Graphite**, **Midnight** or **Daylight**. System follows light and dark mode. The Mac picker is at the bottom of the editor. On iPhone and iPad, open **List options → Theme**. Android and web put the picker above the task list. Preferences stay on each device. Its widget follows the app when the timeline refreshes. macOS and iOS may apply their own tint.
+Choose **System**, **Graphite**, **Midnight** or **Daylight**. System follows light and dark mode. The Mac picker is at the bottom of the editor. On iPhone and iPad, open **List options → Theme**. Android and web put the picker above the task list. Preferences stay on each device. Its widget follows the app when the timeline refreshes. macOS and iOS may apply their own tint. The smallest iOS widget keeps room for task titles by hiding times and event links.
 
 [Compare the three widget palettes](docs/ui-tests/README.md#widget-themes).
 

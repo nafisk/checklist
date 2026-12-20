@@ -34,11 +34,19 @@ check(task[0]==='Changed <example>' && task[1]===true && task[2]==='2026-12-20' 
  await checkExternal();
  check(edit.querySelector('.task').value==='Recovered'&&!notice.hidden,'preserve draft');
  check(!await prepareQuit(),'conflict blocks quit');resumeEditor();
+ check(await bridge.postMessage({action:'calendar',id:edit.dataset.id})===false,'reject stale calendar click');
+ edit.querySelector('.calendar').click();
+ const replacement=document.querySelector('.picker .eventURL');
+ replacement.value='https://calendar.google.com/calendar/event?eid=recovered';replacement.oninput();
+ document.querySelector('.picker .apply').click();
+ await pending;
+ check(baseline.events[edit.dataset.id].url.endsWith('eid=example'),'reload retains independent saved link');
  await checkExternal(true);
- check(review.open && failed,'review offered');
+ check(review.open && failed && review.textContent.includes('Calendar link edited'),'review includes link change');
  review.querySelector('input').click();
  await review.querySelector('.primary').onclick();
  check(!failed && lists[1].children.length===2 && revision===17,'both edits retained');
+ check(events[edit.dataset.id].url.endsWith('eid=recovered'),'link retained on conflict');
  const before=state();
  const legacy={...before,groups:[
   [['Last Friday',false,'Fri','2 PM','past'],['Last Saturday',false,'Sat','','past2']],
@@ -149,6 +157,8 @@ eventURL.value='https://calendar.google.com.evil.example/calendar/event?eid=fake
 check(document.querySelector('.apply').disabled,'reject foreign calendar link');
 eventURL.value='https://www.google.com/calendar/event?action=VIEW&eid=example&ctz=America/New_York&tok=dummy';eventURL.oninput();
 document.querySelector('.apply').click();
-await pending;
+await row.querySelector('.when').onclick();
+check(!saving && notice.hidden,'opening a fresh link waits for save');
+check(await bridge.postMessage({action:'calendar',id:'missing'})===false,'reject missing event');
 check(revision===13 && !statusLine.classList.contains('error'),'save acknowledgment '+revision+' '+statusLine.textContent);
 return 'reload';

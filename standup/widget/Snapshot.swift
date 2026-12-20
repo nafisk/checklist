@@ -48,7 +48,7 @@ struct Snapshot: Codable {
 
     static func filtered(_ state:[String:Any]) throws -> Snapshot {
         guard let date=state["date"] as? String,let groups=state["groups"] as? [[[Any]]],groups.count==3 else {throw CocoaError(.fileReadCorruptFile)}
-        let events = try state["events"].map {
+        let events = try (state["events"] as? [String:Any]).map {
             try JSONDecoder().decode([String:CalendarEvent].self, from: JSONSerialization.data(withJSONObject: $0))
         }
         return Snapshot(date:date,groups:try groups.map { rows in

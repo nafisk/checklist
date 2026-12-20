@@ -58,13 +58,15 @@ struct ChecklistCard: View {
                         }.buttonStyle(.plain).accessibilityLabel(row.done ? "Reopen " + row.title : "Complete " + row.title)
                         Text(row.title).lineLimit(1).foregroundStyle(row.done ? palette.accent : palette.ink)
                         Spacer(minLength: 0)
-                        let event = list.events?[row.id]
-                        let time = event?.label(for: row.time, day: row.day, local: entry.appearance.localEvents) ?? TaskClock.label(row.time)
-                        if family != .systemSmall, let url = event?.destination {
-                            Link((time.isEmpty ? "Calendar" : time) + " ↗", destination: url)
-                                .foregroundStyle(palette.accent).font(.caption).lineLimit(1)
-                        } else if !time.isEmpty {
-                            Text(time).foregroundStyle(palette.muted).font(.caption2).lineLimit(1).minimumScaleFactor(0.8)
+                        if family != .systemSmall {
+                            let event = list.events?[row.id]
+                            let time = event?.label(for: row.time, day: row.day, local: entry.appearance.localEvents) ?? TaskClock.label(row.time)
+                            if let url = event?.destination {
+                                Link((time.isEmpty ? "Calendar" : time) + " ↗", destination: url)
+                                    .foregroundStyle(palette.accent).font(.caption).lineLimit(1)
+                            } else if !time.isEmpty {
+                                Text(time).foregroundStyle(palette.muted).font(.caption2).lineLimit(1).minimumScaleFactor(0.8)
+                            }
                         }
                     }.font(.subheadline)
                 }

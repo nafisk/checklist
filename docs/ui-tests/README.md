@@ -4,7 +4,7 @@ These are captures from passing tests with fictional tasks. Open any image at fu
 
 ## iPhone and iPad
 
-On an iPhone 17 and an 11-inch iPad Pro simulator running iOS 27.3, the test adds **Review project notes**, completes it, terminates Checklist, then launches it again. The checkmark should still be there. The test switches to Midnight before relaunch. The final tap reopens the task.
+On an iPhone 17 and an 11-inch iPad Pro simulator running iOS 27.3, the test adds **Review project notes**, completes it, terminates Checklist, then launches it again. The checkmark should still be there. The test switches to Midnight before relaunch and checks that the theme and the checkmark both persist. After reopening the task, it switches back to System and checks that the original light or dark appearance returns.
 
 | Added | Completed | After relaunch | Reopened |
 |---|---|---|---|

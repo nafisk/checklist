@@ -151,7 +151,8 @@ struct ChecklistView: View {
                     if state?.bookmark != nil { Button("Return to on-device list") { disconnect = true } }
                     Button("Refresh") { Task { await refresh() } }
                 } label: { Image(systemName: "ellipsis.circle") }.accessibilityLabel("List options")
-                .accessibilityValue(appearance.theme.rawValue)
+                .accessibilityValue(appearance.theme == .system
+                    ? (scheme == .dark ? "System (Dark)" : "System (Light)") : appearance.theme.rawValue)
                 .disabled(busy)
             }
             .fileImporter(isPresented: $picking, allowedContentTypes: [.folder]) { result in

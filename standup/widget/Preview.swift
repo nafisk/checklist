@@ -7,6 +7,9 @@ enum Preview {
     @MainActor
     static func main() throws {
         let root = URL(fileURLWithPath:CommandLine.arguments[1])
+        let noEvents = try Snapshot.filtered(["date":"2026-12-19","events":NSNull(),
+            "groups":[[],[["Task",false,"","","example"]],[]] as [[[Any]]]])
+        precondition(noEvents.groups[1][0].event == nil)
         let height: CGFloat = 344
         let now=ISO8601DateFormatter().date(from:"2026-12-19T14:00:00Z")!
         func layout(_ groups:[[Snapshot.Item]]) -> RowLayout {
