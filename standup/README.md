@@ -27,6 +27,10 @@ app="$HOME/Applications/Stand-up Checklist.app/Contents/MacOS/Standup"
 
 The first command counts configured widgets. The second rebuilds the snapshot and asks WidgetKit to refresh it.
 
+## Rendering a stand-up
+
+[Brief.swift](Brief.swift) takes the saved list or a proposed set of display rows and fills the JSON block in the bundled HTML template. It leaves out IDs and revision metadata when exporting, and escapes embedded markup in task titles. See the [agent guide](../docs/agents.md) for commands and examples.
+
 ## Files and ownership
 
 | File | What it does |
