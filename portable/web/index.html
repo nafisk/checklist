@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#131517">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'">
+<title>Checklist</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+<main>
+<header><img src="icon.svg" width="35" height="35" alt=""><h1>Checklist</h1>
+<button id="open">Open file</button><input type="file" id="file" accept=".json" hidden></header>
+<p id="note" role="status">Open a private Checklist base exported from your Mac.</p>
+<section id="desk" hidden>
+<h2 id="date"></h2>
+<form><input id="title" required maxlength="500" placeholder="Add a task for today" aria-label="New task"><button>Add</button></form>
+<div id="groups"></div>
+<footer><button id="save">Save proposal</button><button id="clear">Close list</button></footer>
+</section>
+<details><summary>How file exchange works</summary>
+<p>Export a current list using the Mac app’s <code>--proposal-base</code> command. Open the JSON here, make your edits, then save the proposal. Return it to your Mac with <code>--propose</code> and approve it in Checklist.</p>
+<p>Edits stay in memory until you save. Closing this page clears them. Keep both files private. Start a new day on the Mac first.</p></details>
+</main>
+<script src="model.js"></script>
+<script src="app.js"></script>
+</html>
