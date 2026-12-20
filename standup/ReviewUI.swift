@@ -65,6 +65,7 @@ struct ReviewUI {
     }
 
     func history() async throws -> Bool {
+        guard try store.read(selection) == snapshot else { throw StorageError.changed }
         let files = try store.versions(selection)
         let alert = NSAlert()
         alert.messageText = "Change history"
@@ -82,7 +83,7 @@ struct ReviewUI {
                   let version = try? decoder.decode(Version.self, from: data),
                   (try? checked(version.before)) != nil else { continue }
             readable.append(version)
-            menu.addItem(withTitle: "#\(version.revision + 1) · " +
+            menu.addItem(withTitle: "\(readable.count).  #\(version.revision + 1) · " +
                 version.timestamp.formatted(date: .abbreviated, time: .standard) + " · " + version.actor)
         }
         guard !readable.isEmpty else { throw InvalidState() }
@@ -90,7 +91,7 @@ struct ReviewUI {
         alert.accessoryView = menu
         alert.addButton(withTitle: "View change")
         alert.addButton(withTitle: "Cancel")
-        guard ask(alert) == .alertFirstButtonReturn else { return false }
+        guard ask(alert) == .alertFirstButtonReturn, readable.indices.contains(menu.indexOfSelectedItem) else { return false }
         let version = readable[menu.indexOfSelectedItem]
         let restored = try version.restored(over: snapshot)
         let preview = NSAlert()

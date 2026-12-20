@@ -187,7 +187,7 @@ extension ChecklistStore {
 
     func discard(_ bytes: Data, selection: Selection) throws {
         try locked {
-            guard try active() == selection, try Data(contentsOf: inbox(selection)) == bytes
+            guard try configured() == selection, try Data(contentsOf: inbox(selection)) == bytes
             else { throw StorageError.changed }
             try FileManager.default.removeItem(at: inbox(selection))
         }
