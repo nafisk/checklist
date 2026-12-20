@@ -2,21 +2,29 @@ import AppKit
 import WebKit
 import WidgetKit
 
-// A single, offline WKWebView. The script can update only this one fixed file.
+// A single, offline WKWebView. The script can update only the list opened by the host.
 let testing = CommandLine.arguments.contains("--self-test")
 let fm = FileManager.default
 let base = testing ? fm.temporaryDirectory.appendingPathComponent(UUID().uuidString) : fm.homeDirectoryForCurrentUser
 let store = ChecklistStore(home: base)
-let file = store.checklist
 let widgetFile = store.widget
 umask(0o077)
 
-func publishWidget(_ state: [String:Any]) throws {
-    var summary = try Snapshot.filtered(state)
+func publishWidget(_ selection: Selection) throws {
+    try store.locked {
+        try writeSnapshot(selection)
+    }
+    if !testing { WidgetCenter.shared.reloadTimelines(ofKind:Snapshot.kind) }
+}
+
+private func writeSnapshot(_ selection: Selection) throws {
+    var summary = try Snapshot.filtered(checked(store.read(selection)))
+    summary.selectionID = selection.id
     // URLs carry only a random, single-use row reference. Keep links stable for
     // unchanged rows across refreshes, but retire them on any change to that row.
     var links=[String:UUID]()
-    if let data=try? Data(contentsOf:widgetFile),let old=try? JSONDecoder().decode(Snapshot.self,from:data) {
+    if let data=try? Data(contentsOf:widgetFile),let old=try? JSONDecoder().decode(Snapshot.self,from:data),
+       old.selectionID == selection.id {
         for item in old.groups.joined() {
             if let token=item.token,let id=item.actionID {links[token]=id}
         }
@@ -31,23 +39,22 @@ func publishWidget(_ state: [String:Any]) throws {
     encoder.outputFormatting=[.sortedKeys]
     let bytes=try encoder.encode(summary)
     if (try? Data(contentsOf:widgetFile)) != bytes {
-        try store.prepareFolder()
         try bytes.write(to:widgetFile,options:.atomic)
     }
-    if !testing { WidgetCenter.shared.reloadTimelines(ofKind:Snapshot.kind) }
 }
-
 
 // The app serializes editor and widget writes on the main actor. An old tap may
 // survive edits to other rows but can never target a renamed, removed or changed row.
 @MainActor
 func setCompletion(from url:URL) throws {
     let rendered=try JSONDecoder().decode(Snapshot.self,from:Data(contentsOf:widgetFile))
-    guard let item=rendered.groups.joined().first(where:{$0.completionURL?.absoluteString==url.absoluteString}),
+    let selection = try store.active()
+    guard rendered.selectionID == selection.id,
+          let item=rendered.groups.joined().first(where:{$0.completionURL?.absoluteString==url.absoluteString}),
           let token=item.token else {throw InvalidState()}
     let completed = !item.done
     defer { if !testing { editor.checkForChanges() } }
-    let bytes=try Data(contentsOf:file)
+    let bytes=try store.read(selection)
     var state=try checked(bytes)
     let snapshot=try Snapshot.filtered(state)
     guard var groups=state["groups"] as? [[[Any]]],
@@ -58,12 +65,12 @@ func setCompletion(from url:URL) throws {
             state["groups"]=groups
             state["revision"]=revision+1
             let updated=try JSONSerialization.data(withJSONObject:state,options:[.sortedKeys])
-            try store.save(updated, replacing: bytes)
-            try publishWidget(state)
+            try store.save(updated, replacing: bytes, selection: selection)
+            try publishWidget(selection)
             return
         }
     }
-    try publishWidget(state)
+    try publishWidget(selection)
     throw InvalidState()
 }
 
@@ -90,7 +97,9 @@ if let command = CommandLine.arguments.dropFirst().first,
     do {
         guard CommandLine.arguments.count == 2 else { throw InvalidState() }
         if command == "--data-path" {
-            print(file.path)
+            let current = try store.active()
+            _ = try checked(store.read(current))
+            print(current.file.path)
             exit(0)
         }
         let display: Data
@@ -98,7 +107,7 @@ if let command = CommandLine.arguments.dropFirst().first,
             let input = FileHandle.standardInput.readDataToEndOfFile()
             display = try Brief.displayData(fromInput: input)
         } else {
-            display = try Brief.displayData(from: Data(contentsOf: file))
+            display = try Brief.displayData(from: store.read(store.active()))
         }
         if command == "--export-json" {
             FileHandle.standardOutput.write(display)
@@ -109,7 +118,7 @@ if let command = CommandLine.arguments.dropFirst().first,
     } catch {
         let message = command == "--render-html"
             ? "Expected a date and three groups of [title, done, day, time] rows."
-            : "Cannot export the saved checklist. Open Checklist and check the list."
+            : (error as? LocalizedError)?.errorDescription ?? "Cannot read the saved list. Open Checklist to check storage."
         FileHandle.standardError.write(Data((message + "\n").utf8))
         exit(1)
     }
@@ -120,9 +129,7 @@ if CommandLine.arguments.contains("--widget-status") { reportWidgetStatus() }
 // Standalone refresh for the morning brief, without opening the editor.
 if CommandLine.arguments.contains("--refresh-widget") {
     do {
-        let saved=try Data(contentsOf:file)
-        try publishWidget(checked(saved))
-        if try Data(contentsOf:file) != saved { try publishWidget(checked(Data(contentsOf:file))) }
+        try publishWidget(store.active())
         print("Widget snapshot refreshed, timeline reload requested")
         reportWidgetStatus()
     } catch { print("Widget refresh failed");exit(1) }
@@ -156,6 +163,7 @@ final class StandupWindow: NSWindow {
 final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithReply, WKNavigationDelegate, NSWindowDelegate {
     var view: WKWebView!
     var window: StandupWindow!
+    private var selection: Selection!
     var snapshot = Data()
     var revision = 0
     var loaded = false
@@ -327,7 +335,7 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
     func stop(_ error: Error) {
         if testing { print("Test failed:", error); exit(1) }
         let alert = NSAlert()
-        alert.messageText = "Could not open the stand-up"
+        alert.messageText = "Could not open Checklist"
         alert.informativeText = "Check the saved list and its permissions. No tasks were overwritten."
         alert.runModal()
         app.terminate(nil)
@@ -344,11 +352,16 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
     private func createEditor(present:Bool=true) {
         do {
             if testing {
-                try store.prepareFolder()
+                try store.createFolder(store.support)
                 let sample = #"{"date":"2026-12-19","revision":0,"deleted":[],"groups":[[["Example",false,"","","old"]],[],[]]}"#
-                try Data(sample.utf8).write(to: file, options: .withoutOverwriting)
+                try Data(sample.utf8).write(to: store.local, options: .withoutOverwriting)
+            }
+            if let saved = try store.configured() {
+                selection = saved
+            } else if let found = try store.discover() {
+                selection = try store.select(found.file, action: .open, expected: nil)
             } else {
-                try store.createIfMissing()
+                selection = try store.select(store.local, action: .create(Date()), expected: nil)
             }
             let conf = WKWebViewConfiguration()
             conf.websiteDataStore = .nonPersistent()
@@ -415,10 +428,10 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
     }
 
     func render() throws {
-        snapshot = try Data(contentsOf: file)
+        snapshot = try store.read(selection)
         let state = try checked(snapshot)
         revision = state["revision"] as! Int
-        do {try publishWidget(state)} catch {window?.title="Checklist · Widget refresh failed"}
+        do {try publishWidget(selection)} catch {window?.title="Checklist · Widget refresh failed"}
         let html = try Brief.html(with: snapshot)
         loaded = false
         view.loadHTMLString(html, baseURL: nil)
@@ -434,7 +447,7 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
         do {
             guard message.frameInfo.isMainFrame, message.webView === view else {throw InvalidState()}
             let request=message.body as? [String:String]
-            let disk=try Data(contentsOf:file)
+            let disk=try store.read(selection)
             let action=request?["action"]
             if testing,action == "fixture" {
                 var external=try checked(disk)
@@ -442,7 +455,7 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
                 var groups=external["groups"] as! [[[Any]]]
                 groups[1].append(["External",false,"","",UUID().uuidString])
                 external["groups"]=groups
-                try JSONSerialization.data(withJSONObject:external).write(to:file,options:.atomic)
+                try JSONSerialization.data(withJSONObject:external).write(to:selection.file,options:.atomic)
                 replyHandler(true,nil);return
             }
             if action == "inspect" {
@@ -466,7 +479,7 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
             }
             guard let json=resolving ? request?["json"] : message.body as? String else {throw InvalidState()}
             let bytes=Data(json.utf8)
-            let state = try store.save(bytes, replacing: disk)
+            let state = try store.save(bytes, replacing: disk, selection: selection)
             adopt(state,bytes)
             if resolving {replyHandler(true,nil)} else {replyHandler(revision,nil)}
         } catch { replyHandler(nil,"Save failed. Check file permissions.") }
@@ -477,7 +490,7 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
         revision=state["revision"] as! Int
         reviewed=nil
         do {
-            try publishWidget(state)
+            try publishWidget(selection)
             needsReload=true
             window.title="Checklist"
         } catch {window.title="Checklist · Saved, widget refresh failed"}
@@ -520,9 +533,9 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
     }
     private func testWidget(_ sample:Snapshot) throws {
         guard testing,let url=sample.groups[1].first?.completionURL else {throw InvalidState()}
-        let before=try checked(Data(contentsOf:file))
+        let before=try checked(store.read(selection))
         application(app,open:[url])
-        let after=try Data(contentsOf:file)
+        let after=try store.read(selection)
         let state=try checked(after)
         let result=try JSONDecoder().decode(Snapshot.self,from:Data(contentsOf:widgetFile))
         guard result.done==2,result.groups[1][0].done,!result.groups[1][1].done,
@@ -531,10 +544,21 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
               let fresh=result.groups[1][0].completionURL else {throw InvalidState()}
         var rejected=false
         do {try setCompletion(from:url)} catch is InvalidState {rejected=true}
-        guard rejected,try Data(contentsOf:file)==after else {throw InvalidState()}
+        guard rejected,try store.read(selection)==after else {throw InvalidState()}
         try setCompletion(from:fresh)
-        let restored=try Snapshot.filtered(checked(Data(contentsOf:file)))
+        let restored=try Snapshot.filtered(checked(store.read(selection)))
         guard restored.done==1,restored.groups[1][0].done==false else {throw InvalidState()}
+        let oldWidget = try JSONDecoder().decode(Snapshot.self, from: Data(contentsOf: widgetFile))
+        guard let oldLink = oldWidget.groups[1][0].completionURL else { throw InvalidState() }
+        let copy = base.appendingPathComponent("copy/standup.json")
+        let original = try store.read(selection)
+        selection = try store.select(copy, action: .copy(selection, original), expected: selection)
+        do { try setCompletion(from: oldLink); throw StorageError.changed } catch is InvalidState {}
+        try publishWidget(selection)
+        let republished = try JSONDecoder().decode(Snapshot.self, from: Data(contentsOf: widgetFile))
+        guard republished.selectionID == selection.id,
+              republished.groups[1][0].completionURL != oldLink, try store.read(selection) == original
+        else { throw InvalidState() }
         print("PASS: widget link check, duplicate rejection and uncheck on identical fictional titles")
     }
 

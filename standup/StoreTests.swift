@@ -15,31 +15,52 @@ enum StoreTests {
 
         let fresh = ChecklistStore(home: home)
         let instant = ISO8601DateFormatter().date(from: "2026-12-20T02:00:00Z")!
-        try fresh.createIfMissing(now: instant)
-        let original = try Data(contentsOf: fresh.checklist)
+        func rejects(_ operation: () throws -> Void) {
+            do { try operation(); fatalError("Unsafe operation succeeded") }
+            catch { }
+        }
+        rejects { _ = try fresh.active() }
+        precondition(!fm.fileExists(atPath: fresh.support.path))
+        let initial = try fresh.select(fresh.local, action: .create(instant), expected: nil)
+        let original = try Data(contentsOf: fresh.local)
         var state = try checked(original)
         precondition(state["date"] as? String == "2026-12-19")
-        let attributes = try fm.attributesOfItem(atPath: fresh.checklist.path)
+        let attributes = try fm.attributesOfItem(atPath: fresh.local.path)
         precondition(attributes[.posixPermissions] as? Int == 0o600)
 
         state["revision"] = 1
         let updated = try JSONSerialization.data(withJSONObject: state)
-        try fresh.save(updated, replacing: original)
-        do {
-            try fresh.save(updated, replacing: original)
-            fatalError("Accepted a stale save")
-        } catch is InvalidState {}
-        try fresh.createIfMissing()
-        let retained = try Data(contentsOf: fresh.checklist)
-        precondition(retained == updated)
-
-        let legacy = home.appendingPathComponent("Library/Application Support/Nafis Organizer/standup.json")
-        try fm.createDirectory(at: legacy.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try fm.moveItem(at: fresh.checklist, to: legacy)
+        try fresh.save(updated, replacing: original, selection: initial)
+        rejects { try fresh.save(updated, replacing: original, selection: initial) }
+        rejects { try fresh.save(updated, replacing: updated, selection: initial) }
+        try fresh.locked { rejects { try fresh.locked {} } }
+        let target = home.appendingPathComponent("folder/standup.json")
+        rejects { try fresh.select(target, action: .copy(initial, original), expected: initial) }
+        precondition(!fm.fileExists(atPath: target.path))
+        let copy = try fresh.select(target, action: .copy(initial, updated), expected: initial)
+        let retained = try fresh.read(copy)
+        precondition(retained == updated && copy.id != initial.id)
+        rejects { _ = try fresh.read(initial) }
+        rejects { try fresh.select(fresh.local, action: .copy(copy, updated), expected: copy) }
+        rejects { try fresh.select(fresh.local, action: .open, expected: initial) }
+        try fm.removeItem(at: target)
+        rejects { _ = try fresh.read(fresh.active()) }
+        precondition(!fm.fileExists(atPath: target.path))
+        let backups = try fm.contentsOfDirectory(at: fresh.recovery, includingPropertiesForKeys: nil)
+        let restored = try fresh.select(target, action: .restore(backups[0]), expected: copy)
+        let recovered = try fresh.read(restored)
+        precondition(recovered == updated)
+        try fm.removeItem(at: fresh.pointer)
+        try fresh.createFolder(fresh.legacy.deletingLastPathComponent())
+        try fm.moveItem(at: fresh.local, to: fresh.legacy)
         let upgraded = ChecklistStore(home: home)
-        try upgraded.createIfMissing()
-        let existing = try Data(contentsOf: upgraded.checklist)
-        precondition(existing == updated && !fm.fileExists(atPath: fresh.checklist.path))
+        let existing = try upgraded.read(upgraded.active())
+        precondition(existing == updated && !fm.fileExists(atPath: fresh.local.path))
+        try updated.write(to: fresh.local)
+        rejects { _ = try fresh.discover() }
+        try Data("bad".utf8).write(to: fresh.pointer)
+        rejects { _ = try fresh.active() }
+        print("PASS: lock, move, no overwrite, selection changes, unavailable storage and restore")
         let saved = #"{"date":"2026-12-19","revision":5,"deleted":["hidden-deletion"],"groups":[[],[["Read <notes>",true,"","11 AM","hidden-id"]],[]]}"#
         let display = try Brief.displayData(from: Data(saved.utf8))
         let expected = #"{"date":"2026-12-19","groups":[[],[["Read <notes>",true,"","11 AM"]],[]]}"#

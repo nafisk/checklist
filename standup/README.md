@@ -61,3 +61,11 @@ An existing installation keeps its original `Nafis Organizer/standup.json` under
 ```
 
 If the log reports a bundle version mismatch after an update, look for an OrganizerWidget process that predates the update. Quit that old extension in Activity Monitor and refresh again.
+
+## Storage contract
+
+The editor, widget links and CLI resolve the same selection. Application Support holds a private `location.json` (file URL and selection ID), `writer.lock` and `widget.json`. The CLI reads the current selection on every invocation. If a selected list disappears, exports fail. Rendering input from stdin still works.
+
+The host checks the selection, revision and original bytes under a lock before replacing a list. The lock coordinates Checklist processes only. Use the CLI for reads and the editor for changes. Another program writing JSON directly could bypass these checks.
+
+Switching lists rotates the selection ID. Even an identical copy gets new widget links. Moving copies the original to Recovery under Application Support, verifies the destination and updates the selection last. The previous file remains in place. Recovery copies capture the time of the move and do not track later edits.
