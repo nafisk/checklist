@@ -8,6 +8,15 @@ from mcp import checklist
 
 
 class AdapterTest(unittest.TestCase):
+    def test_empty_arguments(self):
+        ping = dict(jsonrpc="2.0", id=1, method="ping", params=None)
+        self.assertEqual(checklist.handle(ping,[],{}),{})
+        with patch.object(subprocess,"run") as run:
+            run.return_value = subprocess.CompletedProcess([],0,b"none")
+            self.assertFalse(checklist.invoke("checklist_status",None,["checklist_status"],{})["isError"])
+            run.return_value = subprocess.CompletedProcess([],0,bytes([255]))
+            self.assertTrue(checklist.invoke("checklist_status",None,["checklist_status"],{})["isError"])
+
     def test_aliases(self):
         row = dict(id="private-1", title="Example", day="", done=False, time="")
         base = dict(version=1,baseRevision=2,selectionID="private-2",baseDigest="private-3",

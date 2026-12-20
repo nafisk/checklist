@@ -7,6 +7,8 @@ import android.widget.RemoteViews;
 import org.json.*;
 
 public final class TodayWidget extends AppWidgetProvider {
+    static final String TOGGLE = "org.nafisk.checklist.TOGGLE";
+
     static void refresh(Context context) {
         AppWidgetManager manager = AppWidgetManager.getInstance(context);
         int[] ids = manager.getAppWidgetIds(new ComponentName(context,TodayWidget.class));
@@ -15,10 +17,10 @@ public final class TodayWidget extends AppWidgetProvider {
 
     @Override public void onReceive(Context context, Intent intent) {
         String action = intent.getAction();
-        if(action!=null && action.startsWith("toggle.")) {
+        if(TOGGLE.equals(action)) {
             try {
                 Store state = Store.read(context);
-                if(!state.expired() && action.equals("toggle."+state.token)) state.toggle(context,intent.getIntExtra("row",-1));
+                if(!state.expired() && state.token.equals(intent.getStringExtra("token"))) state.toggle(context,intent.getIntExtra("row",-1));
                 else refresh(context);
             } catch(JSONException ignored) { refresh(context); }
         } else super.onReceive(context,intent);
@@ -41,9 +43,9 @@ public final class TodayWidget extends AppWidgetProvider {
                 RemoteViews cell = new RemoteViews(context.getPackageName(), R.layout.task);
                 cell.setTextViewText(R.id.row,(done?"☑  ":"☐  ")+row.getString("title"));
                 cell.setTextColor(R.id.row,done?0xff299fff:0xffeeeeee);
-                Intent toggle = new Intent(context,TodayWidget.class).setAction("toggle."+state.token).putExtra("row",i);
+                Intent toggle = new Intent(context,TodayWidget.class).setAction(TOGGLE).putExtra("token",state.token).putExtra("row",i);
                 if (!state.expired()) cell.setOnClickPendingIntent(R.id.row, PendingIntent.getBroadcast(context,i,toggle,
-                    PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_ONE_SHOT));
+                    PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_CANCEL_CURRENT));
                 card.addView(R.id.tasks,cell);
             }
         } catch(JSONException unavailable) { card.setTextViewText(R.id.title,"Open Checklist"); }

@@ -56,6 +56,8 @@ class PrivateBase:
 
 
 def invoke(name, args, enabled, session):
+    if args is None:
+        args = {}
     if name not in enabled or not isinstance(args, dict) or args.keys() != describe(name)["inputSchema"]["properties"].keys():
         raise ValueError
     if args and not isinstance(args["proposal"], dict):
@@ -75,7 +77,7 @@ def invoke(name, args, enabled, session):
         if name == "checklist_propose":
             session.clear()
         return {"isError": False, "content": [{"type": "text", "text": output}]}
-    except (OSError, subprocess.TimeoutExpired):
+    except (OSError, subprocess.TimeoutExpired, UnicodeError, json.JSONDecodeError):
         return {"isError": True, "content": [{"type": "text", "text": "Checklist unavailable. Check status before retrying."}]}
 
 
@@ -85,7 +87,9 @@ def handle(req, enabled, session):
     if "id" not in req:
         return None
     method = req["method"]
-    args = req.get("params", {})
+    args = req.get("params")
+    if args is None:
+        args = {}
     if not isinstance(args, dict):
         raise ValueError
     if method == "initialize":
@@ -105,6 +109,8 @@ def main():
     enabled = list(TOOLS) if sys.argv[1:] == ["--allow-proposals"] else ["checklist_read", "checklist_status"]
     session = {}
     for line in sys.stdin:
+        if not line.strip():
+            continue
         response = {"jsonrpc": "2.0", "id": None}
         try:
             req = json.loads(line)

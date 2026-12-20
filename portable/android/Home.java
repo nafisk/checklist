@@ -14,7 +14,19 @@ public final class Home extends Activity {
     private LinearLayout rows;
     private TextView heading;
     private Store list;
-    private byte[] export;
+    private String exporting;
+
+    @Override public void onSaveInstanceState(Bundle state) {
+        state.putString("exporting",exporting);
+        super.onSaveInstanceState(state);
+    }
+
+    private static byte[] serialize(Store current) throws JSONException {
+        byte[] bytes = current.export().toString().getBytes(StandardCharsets.UTF_8);
+        if(current.base!=null && !current.expired() && bytes.length>512000)
+            throw new JSONException("Large draft");
+        return bytes;
+    }
 
     private Button action(String text, View.OnClickListener click) {
         Button button = new Button(this);
@@ -25,6 +37,7 @@ public final class Home extends Activity {
 
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
+        if (saved!=null) exporting = saved.getString("exporting");
         LinearLayout page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
         page.setPadding(36,54,36,24);
@@ -53,12 +66,13 @@ public final class Home extends Activity {
         scroll.addView(rows);
         page.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         page.addView(action("Open Mac base",v -> startActivityForResult(
-            new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/json"),1)));
+            new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+                .putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"application/json","text/plain","application/octet-stream"}),1)));
         page.addView(action("Save file",v -> {
             try {
                 if(list==null) return;
-                export = list.export().toString().getBytes(StandardCharsets.UTF_8);
-                if(list.base!=null && export.length>512000) throw new JSONException("Large draft");
+                serialize(list);
+                exporting = list.token + ":" + list.expired();
                 startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("application/json")
                     .putExtra(Intent.EXTRA_TITLE,list.base==null || list.expired()?"tasks.json":"checklist-proposal.json"),2);
             } catch(JSONException e) { message("Make 1–250 changes to a current list before exporting."); }
@@ -112,10 +126,20 @@ public final class Home extends Activity {
                     .setNegativeButton("Cancel",null).setPositiveButton("Replace",(d,i)->{
                         try { next.save(this,expected); render(); } catch(JSONException e) { failed(); }
                     }).show();
-            } else if(request==2 && export!=null) {
-                try(OutputStream out=getContentResolver().openOutputStream(data.getData(),"wt")) { out.write(export); }
+            } else if(request==2) {
+                Store current = Store.read(this);
+                if (!(current.token + ":" + current.expired()).equals(exporting)) {
+                    message("List changed. File not saved. Discard the empty file and retry.");
+                    return;
+                }
+                byte[] bytes = serialize(current);
+                try(OutputStream out=getContentResolver().openOutputStream(data.getData(),"wt")) {
+                    if (out==null) throw new IOException();
+                    out.write(bytes);
+                }
+                exporting = null;
                 message("File saved");
             }
-        } catch(Exception e) { message("Check file access and use a current Mac base."); }
+        } catch(Exception e) { message(request==2 ? "Save failed. Check the file and try again." : "Check file access and use a current Mac base."); }
     }
 }
