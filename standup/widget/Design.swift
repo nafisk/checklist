@@ -176,7 +176,7 @@ struct StandupView: View {
             }
             .padding(.horizontal,18)
             .padding(.vertical,12)
-        } else { Text("Open Stand-up Checklist to refresh.").font(.subheadline).foregroundStyle(.secondary).padding() }
+        } else { Text("Open Checklist to refresh.").font(.subheadline).foregroundStyle(.secondary).padding() }
     }
     private func task(_ item:Snapshot.Item,labels:Labels,wide:Bool,isNext:Bool)->some View {
         HStack(spacing:wide ? 7:4){

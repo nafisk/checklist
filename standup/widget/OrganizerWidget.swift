@@ -46,7 +46,7 @@ struct OrganizerWidget: Widget {
         StaticConfiguration(kind:Snapshot.kind,provider:Provider()) { entry in
             ViewForSize(entry:entry)
         }
-        .configurationDisplayName("Stand-up Checklist")
+        .configurationDisplayName("Checklist")
         .description("Check off today’s tasks and see what’s coming up.")
         .contentMarginsDisabled()
         .supportedFamilies([.systemLarge,.systemExtraLarge])

@@ -9,10 +9,10 @@ cp test.js "$dest/Contents/Resources/"
 cat > "$dest/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0"><dict>
-<key>CFBundleName</key><string>Stand-up Checklist</string>
+<key>CFBundleName</key><string>Checklist</string>
 <key>CFBundleIdentifier</key><string>local.nafis.organizer.standup</string>
-<key>CFBundleShortVersionString</key><string>2.1</string>
-<key>CFBundleVersion</key><string>12</string>
+<key>CFBundleShortVersionString</key><string>2.2</string>
+<key>CFBundleVersion</key><string>13</string>
 <key>CFBundleURLTypes</key><array><dict>
 <key>CFBundleURLName</key><string>local.nafis.organizer.capture</string>
 <key>CFBundleURLSchemes</key><array><string>nafis-standup</string></array>

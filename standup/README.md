@@ -1,4 +1,4 @@
-# Maintaining Stand-up Checklist
+# Maintaining Checklist
 
 Run these commands from the repository root on a Mac. No third-party packages are required.
 
@@ -14,13 +14,15 @@ The output folder contains a signed local build, a test log and eight previews. 
 
 ## Updating the app
 
+Upgrading from Stand-up Checklist? Move the old app outside Applications first. Both names use the same bundle identifiers. Keep only one app registered. Update CLI shortcuts to `~/Applications/Checklist.app/Contents/MacOS/Standup`. The executable, URL scheme, stored files and widget identity stay the same.
+
 1. Run the tests above. If you change the HTML, rebuild the app to bundle the updated template.
 2. Wait for **Saved on this Mac**, then quit the editor. If **Review changes** appears, resolve the conflict first.
-3. Move the existing app out of `~/Applications` and keep a backup. Move the verified `Stand-up Checklist.app` into its place and open it once. Leave the data folder alone.
+3. Move the existing app out of `~/Applications` and keep a backup. Move the verified `Checklist.app` into its place and open it once. Leave the data folder alone.
 4. Quit the editor and check that the widget still refreshes.
 
 ```sh
-app="$HOME/Applications/Stand-up Checklist.app/Contents/MacOS/Standup"
+app="$HOME/Applications/Checklist.app/Contents/MacOS/Standup"
 "$app" --widget-status
 "$app" --refresh-widget
 ```

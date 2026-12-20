@@ -73,7 +73,7 @@ func reportWidgetStatus() -> Never {
     WidgetCenter.shared.getCurrentConfigurations { result in
         switch result {
         case .success(let configurations):
-            print("Stand-up Checklist widgets configured:", configurations.filter { $0.kind == Snapshot.kind }.count)
+            print("Checklist widgets configured:", configurations.filter { $0.kind == Snapshot.kind }.count)
             exit(0)
         case .failure(let error):
             print("WidgetKit configuration unavailable:", error.localizedDescription)
@@ -109,7 +109,7 @@ if let command = CommandLine.arguments.dropFirst().first,
     } catch {
         let message = command == "--render-html"
             ? "Expected a date and three groups of [title, done, day, time] rows."
-            : "Cannot export the saved checklist. Open Stand-up Checklist and check the list."
+            : "Cannot export the saved checklist. Open Checklist and check the list."
         FileHandle.standardError.write(Data((message + "\n").utf8))
         exit(1)
     }
@@ -189,7 +189,7 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
         } else {
             window.level = .normal
             window.collectionBehavior = originalBehavior
-            window.title = "Stand-up Checklist"
+            window.title = "Checklist"
         }
         if !testing { app.setActivationPolicy(enabled ? .accessory : .regular) }
         desktopItem.state = enabled ? .on : .off
@@ -363,13 +363,13 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
             window.center()
             if !testing {
                 window.delegate = self
-                window.title = "Stand-up Checklist"
+                window.title = "Checklist"
                 window.contentMinSize = NSSize(width:340,height:320)
                 window.setFrameAutosaveName("Standup")
                 let menu = NSMenu()
                 let appMenu = NSMenu()
                 appMenu.addItem(withTitle:"Quick Capture",action:#selector(quickCapture),keyEquivalent:"n").target=self
-                appMenu.addItem(withTitle:"Quit Stand-up Checklist",action:#selector(NSApplication.terminate(_:)),keyEquivalent:"q")
+                appMenu.addItem(withTitle:"Quit Checklist",action:#selector(NSApplication.terminate(_:)),keyEquivalent:"q")
                 let appItem = NSMenuItem(); menu.addItem(appItem); appItem.submenu = appMenu
                 let edit = NSMenu(title:"Edit")
                 for (title,action,key) in [("Undo","undo:","z"),("Cut","cut:","x"),("Copy","copy:","c"),("Paste","paste:","v"),("Select All","selectAll:","a")] {
@@ -385,7 +385,7 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
                 display.addItem(desktopItem)
                 let restore = window.desktopMenu.addItem(withTitle:"Open as Window", action:#selector(toggleDesktop), keyEquivalent:"")
                 restore.target = self
-                window.desktopMenu.addItem(withTitle:"Quit Stand-up Checklist",action:#selector(NSApplication.terminate(_:)),keyEquivalent:"q").target = app
+                window.desktopMenu.addItem(withTitle:"Quit Checklist",action:#selector(NSApplication.terminate(_:)),keyEquivalent:"q").target = app
                 let displayItem = NSMenuItem(); menu.addItem(displayItem); displayItem.submenu = display
                 app.mainMenu = menu
                 if present {showEditor()}
@@ -418,7 +418,7 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
         snapshot = try Data(contentsOf: file)
         let state = try checked(snapshot)
         revision = state["revision"] as! Int
-        do {try publishWidget(state)} catch {window?.title="Stand-up Checklist · Widget refresh failed"}
+        do {try publishWidget(state)} catch {window?.title="Checklist · Widget refresh failed"}
         let html = try Brief.html(with: snapshot)
         loaded = false
         view.loadHTMLString(html, baseURL: nil)
@@ -479,8 +479,8 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
         do {
             try publishWidget(state)
             needsReload=true
-            window.title="Stand-up Checklist"
-        } catch {window.title="Stand-up Checklist · Saved, widget refresh failed"}
+            window.title="Checklist"
+        } catch {window.title="Checklist · Saved, widget refresh failed"}
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
