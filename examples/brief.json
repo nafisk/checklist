@@ -1,0 +1,8 @@
+{
+  "date": "2026-12-19",
+  "groups": [
+    [["Shared the weekly notes", true, "", ""]],
+    [["Review the project timeline", false, "", "11 AM"], ["Pick up groceries", false, "", ""]],
+    [["Team check-in", false, "Mon", "10 AM"]]
+  ]
+}

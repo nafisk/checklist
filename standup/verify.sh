@@ -29,6 +29,17 @@ grep -q 'PASS: widget link check' "$out/self-test.log"
 swiftc -swift-version 6 -warnings-as-errors -parse-as-library widget/Snapshot.swift widget/Design.swift widget/Preview.swift -o "$out/preview"
 "$out/preview" "$out"
 echo "PASS: widget ranking, Today progress, next appointment, stale dates and eight renders"
-swiftc -swift-version 6 -warnings-as-errors -parse-as-library widget/Snapshot.swift ChecklistStore.swift StoreTests.swift -o "$out/store-tests"
+swiftc -swift-version 6 -warnings-as-errors -parse-as-library widget/Snapshot.swift ChecklistStore.swift Brief.swift StoreTests.swift -o "$out/store-tests"
 "$out/store-tests"
+cli="$probe/Contents/MacOS/Standup"
+"$cli" --render-html < ../examples/brief.json > "$out/brief-example.html"
+grep -q 'Review the project timeline' "$out/brief-example.html"
+printf '%s' '{"date":"2026-12-19","groups":[[],[["</script><b>literal",false,"",""]],[]]}' | "$cli" --render-html > "$out/escaped.html"
+grep -Fq '\u003cb>literal' "$out/escaped.html"
+if printf '%s' '{"groups":[]}' | "$cli" --render-html > "$out/invalid.html" 2>/dev/null; then
+    echo "Invalid input accepted" >&2
+    exit 1
+fi
+test ! -s "$out/invalid.html"
+echo "PASS: standalone HTML, safe task text and failed render without output"
 echo "$out"

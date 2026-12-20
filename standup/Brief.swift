@@ -1,0 +1,46 @@
+import Foundation
+
+// The editor needs IDs for saves. Only display fields may leave it in a brief.
+enum Brief {
+    static func displayData(from saved: Data) throws -> Data {
+        let state = try checked(saved)
+        guard let date = state["date"] as? String,
+              let groups = state["groups"] as? [[[Any]]] else { throw InvalidState() }
+        let rows = groups.map { group in group.map { Array($0.prefix(4)) } }
+        return try encode(date: date, groups: rows)
+    }
+
+    static func displayData(fromInput input: Data) throws -> Data {
+        guard input.count < 2_000_000,
+              let object = try JSONSerialization.jsonObject(with: input) as? [String: Any],
+              let date = object["date"] as? String,
+              let groups = object["groups"] as? [[[Any]]] else { throw InvalidState() }
+        return try encode(date: date, groups: groups)
+    }
+
+    private static func encode(date: String, groups: [[[Any]]]) throws -> Data {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(secondsFromGMT: 0)
+        formatter.dateFormat = "yyyy-MM-dd"
+        guard let parsed = formatter.date(from: date), formatter.string(from: parsed) == date,
+              groups.count == 3 else { throw InvalidState() }
+
+        for row in groups.joined() {
+            guard row.count == 4, let title = row[0] as? String, !title.isEmpty,
+                  let done = row[1] as? NSNumber, CFGetTypeID(done) == CFBooleanGetTypeID(),
+                  row[2] is String, row[3] is String else { throw InvalidState() }
+        }
+        return try JSONSerialization.data(withJSONObject: ["date": date, "groups": groups], options: [.sortedKeys])
+    }
+
+    static func html(with json: Data, bundle: Bundle = .main) throws -> String {
+        guard let url = bundle.url(forResource: "standup", withExtension: "html") else { throw InvalidState() }
+        let template = try String(contentsOf: url, encoding: .utf8)
+        let placeholder = #"{"date":null,"groups":[[],[],[]]}"#
+        guard template.contains(placeholder) else { throw InvalidState() }
+        // A title containing </script> must remain text inside the JSON block.
+        let safe = String(decoding: json, as: UTF8.self).replacingOccurrences(of: "<", with: "\\u003c")
+        return template.replacingOccurrences(of: placeholder, with: safe)
+    }
+}

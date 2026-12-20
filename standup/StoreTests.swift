@@ -35,6 +35,20 @@ enum StoreTests {
         try upgraded.createIfMissing()
         let existing = try Data(contentsOf: upgraded.checklist)
         precondition(existing == updated && !fm.fileExists(atPath: fresh.checklist.path))
+        let saved = #"{"date":"2026-12-19","revision":5,"deleted":["hidden-deletion"],"groups":[[],[["Read <notes>",true,"","11 AM","hidden-id"]],[]]}"#
+        let display = try Brief.displayData(from: Data(saved.utf8))
+        let expected = #"{"date":"2026-12-19","groups":[[],[["Read <notes>",true,"","11 AM"]],[]]}"#
+        precondition(String(decoding: display, as: UTF8.self) == expected)
+        let repeated = try Brief.displayData(fromInput: display)
+        precondition(display == repeated)
+        for invalid in [saved, expected.replacingOccurrences(of: "true", with: "1"),
+                        expected.replacingOccurrences(of: "12-19", with: "02-31")] {
+            do {
+                _ = try Brief.displayData(fromInput: Data(invalid.utf8))
+                fatalError("Invalid brief accepted")
+            } catch is InvalidState {}
+        }
+        print("PASS: display fields only, JSON round trip and invalid input rejection")
         print("PASS: first launch, ET date, private mode, stale saves and existing checklist reuse")
     }
 }
