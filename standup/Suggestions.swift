@@ -154,7 +154,11 @@ extension ChecklistStore {
 
     func suggestionQueue(_ selection: Selection) throws -> SuggestionQueue {
         let url = queueURL(selection)
+        guard url.standardizedFileURL.path == url.resolvingSymlinksInPath().standardizedFileURL.path
+        else { throw StorageError.unsafe }
         guard FileManager.default.fileExists(atPath: url.path) else { return SuggestionQueue() }
+        guard try url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true
+        else { throw StorageError.unsafe }
         return try JSONDecoder().decode(SuggestionQueue.self, from: Data(contentsOf: url))
     }
 
@@ -171,6 +175,7 @@ extension ChecklistStore {
             var queue = try suggestionQueue(selection)
             try queue.stage(request, for: selection, list: data, now: now)
             let count = try queue.visible(SharedList.read(data), now: now).count
+            guard try read(selection) == data else { throw StorageError.changed }
             if !preview { try writeQueue(queue, selection) }
             return count
         }

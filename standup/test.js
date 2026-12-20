@@ -72,15 +72,17 @@ suggested.querySelectorAll('select')[1].value='';
 progress();
 check(document.querySelector('#progress').textContent==='0 of 1 done','selections excluded from progress');
 check(suggested.querySelector('.accept').textContent==='Add 2','batch count');
+await refreshSuggestions();
+check(revision===0 && suggested.querySelector('.accept').textContent==='Add 2','refresh retains selections without a save');
 await bridge.postMessage({action:'captureFixture'});
 await suggested.querySelector('.accept').onclick();
-check(state().groups[1].length===1,'approval '+feedback.textContent+' '+JSON.stringify(state()));
+check(state().groups[1].length===1,'approval '+feedback.textContent);
 check(revision===1 && state().groups[1][0][3]==='11:00 AM–11:30 AM' && !state().groups[1][0][1],'approved open task');
 check(state().groups[2][0][2]==='2026-12-21' && state().groups[2][0][3]==='','future untimed task');
-const undoBatch=feedback.querySelector('button');
+
 await suggested.querySelector('[aria-label^=Dismiss]').onclick();
 check(suggested.hidden && revision===1,'dismissal does not change tasks');
-await undoBatch.onclick();
+await batchNote.querySelector('button').onclick();
 check(revision===2 && !state().groups[1].length && !state().groups[2].length,'undo approval');
 
 quickCapture(1);

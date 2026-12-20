@@ -920,6 +920,8 @@ function quickCapture(index){
 const suggested=make('aside',lists[1].parentElement,'suggested');
 suggested.hidden=true;
 const feedback=make('div',lists[1].parentElement,'suggestionNote');
+const batchNote=make('div',lists[1].parentElement,'suggestionNote');
+batchNote.setAttribute('role','status');
 feedback.setAttribute('role','status');
 let currentSuggestions='',deciding=false,refreshID=0;
 function renderSuggestions({items,token}){
@@ -948,15 +950,22 @@ function renderSuggestions({items,token}){
     if(action==='add'){
      showList(next);
      const days=selection.map(c=>items[c.index].day);
-     feedback.textContent='Added '+days.length+' · '+[...new Set(days)].map(d=>d===date?'Today':shortDate(asDay(d))).join(', ')+' ';
-     const revert=make('button',feedback,'','Undo');
+     feedback.textContent='';
+     batchNote.textContent='Added '+days.length+' · '+[...new Set(days)].map(d=>d===date?'Today':shortDate(asDay(d))).join(', ')+' ';
+     const revert=make('button',batchNote,'','Undo');
      revert.onclick=async()=>{
-      if(revision!==next.revision||closing||saving||checking||failed||drafts()){
-       feedback.textContent='List changed. Use Change History to review earlier versions.';return;
+      if(closing||saving||checking||failed||deciding||drafts()){
+       feedback.textContent='Finish your edits before undoing.';return;
+      }
+      if(revision!==next.revision||JSON.stringify(state().groups)!==JSON.stringify(next.groups)||
+         JSON.stringify(state().deleted)!==JSON.stringify(next.deleted)||date!==next.date){
+       batchNote.textContent='List changed. Use Change History to review earlier versions.';return;
       }
       document.body.inert=true;
-      try{await replaceDay(before);feedback.textContent='Add undone.'}
-      catch{feedback.textContent='Could not undo. Review Change History.'}
+      try{
+       await replaceDay(before);batchNote.textContent='Add undone.';feedback.textContent='';
+      }
+      catch{batchNote.textContent='Could not undo. Review Change History.'}
       finally{if(!closing)document.body.inert=false}
      };
     }else feedback.textContent='Suggestion dismissed.';
@@ -1003,7 +1012,7 @@ async function refreshSuggestions(){
  try{
   const next=await bridge.postMessage({action:'suggestions'});
   if(id!==refreshID||deciding||saving||closing)return;
-  const signature=JSON.stringify(next);
+  const signature=JSON.stringify([next.token,next.items.map(i=>[i.title,i.day,i.why,i.slots])]);
   if(signature!==currentSuggestions){
    renderSuggestions(next);currentSuggestions=signature;
   }
