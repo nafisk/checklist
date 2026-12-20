@@ -29,7 +29,9 @@ public final class TodayWidget extends AppWidgetProvider {
     @Override public void onUpdate(Context context, AppWidgetManager manager, int[] ids) {
         RemoteViews card = new RemoteViews(context.getPackageName(), R.layout.today);
         Palette palette=Appearance.palette(context);
-        card.setInt(R.id.card,"setBackgroundColor",palette.background);
+        int background = palette == Palette.Midnight ? R.drawable.card_midnight :
+                palette == Palette.Daylight ? R.drawable.card_daylight : R.drawable.card_graphite;
+        card.setInt(R.id.card,"setBackgroundResource",background);
         card.setTextColor(R.id.title,palette.accent);
         card.removeAllViews(R.id.tasks);
         card.setOnClickPendingIntent(R.id.title, PendingIntent.getActivity(context,0,

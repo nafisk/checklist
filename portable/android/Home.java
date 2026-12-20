@@ -68,7 +68,8 @@ public final class Home extends Activity {
         page.addView(input);
         page.addView(action("Add task", v -> {
             String title = input.getText().toString().trim();
-            if(title.isEmpty() || title.length()>500 || list==null) return;
+            if(list==null)return;
+            if(!Store.validTitle(title)){ message("Use one line of up to 500 characters."); return; }
             if (list.expired()) { render(); return; }
             try {
                 list.rows.put(new JSONObject().put("title",title).put("done",false).put("time",""));

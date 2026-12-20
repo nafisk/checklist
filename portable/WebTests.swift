@@ -22,7 +22,7 @@ final class BrowserTest: NSObject, WKNavigationDelegate {
         render();
         const groups = document.querySelector('#groups');
         if(calendarURL('https://calendar.google.com/calendar/event?action=VIEW&eid=example&ctz=America/New_York&tok=dummy')!==item.event.url)throw Error('Unsafe event');
-        if(!eventLabel(item.time,{...item.event,start:1797706800,end:1797708600},true,date).includes('–'))throw Error('Missing device time');
+        if(!eventLabel(item.time,{...item.event,day:'2026-12-19',start:1797706800,end:1797708600},true,'2026-12-19').includes('–'))throw Error('Missing device time');
         const linked = list.rows[1][0];
         linked.time=linked.event.time='';
         render();

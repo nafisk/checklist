@@ -43,6 +43,21 @@ public class WidgetTest extends Instrumentation {
         Bundle result = new Bundle();
         try {
             Context c = getTargetContext();
+            try (java.io.InputStream stream = c.getResources().openRawResource(R.raw.contracts);
+                 java.util.Scanner scanner = new java.util.Scanner(stream,"UTF-8")) {
+                JSONObject vectors = new JSONObject(scanner.useDelimiter("\\A").next());
+                JSONArray clocks = vectors.getJSONArray("clocks"), links = vectors.getJSONArray("links");
+                for(int i=0;i<clocks.length();i++) {
+                    JSONArray pair=clocks.getJSONArray(i);
+                    if(!Appearance.clock(pair.getString(0)).equals(pair.getString(1)))throw new AssertionError("Clock "+i);
+                }
+                for(int i=0;i<links.length();i++) {
+                    JSONArray pair=links.getJSONArray(i);
+                    JSONObject event=new JSONObject().put("url",pair.getString(0));
+                    android.net.Uri url=Appearance.destination(new JSONObject().put("event",event));
+                    if(!(url==null?"":url.toString()).equals(pair.getString(1)))throw new AssertionError("Link "+i);
+                }
+            }
             c.getSharedPreferences("appearance",0).edit().putInt("theme",2).commit();
             if(Appearance.palette(c)!=Palette.Midnight || !Appearance.clock("11:30–12 PM").equals("11:30 AM–12 PM") ||
                !Appearance.clock("14:00").equals("2 PM"))throw new AssertionError("Theme or time");
@@ -53,7 +68,9 @@ public class WidgetTest extends Instrumentation {
             task.put("time","14:00");
             if(Appearance.destination(task)==null)throw new AssertionError("Missing link");
             JSONObject example=new JSONObject(task.toString());
-            example.getJSONObject("event").put("url","https://www.google.com/calendar/event?action=VIEW&eid=example&tok=dummy")
+            if(Store.validTitle("bad\nline") || Store.validTitle("bad\u202e"))throw new AssertionError("Title");
+            example.put("day","2026-12-19");
+            example.getJSONObject("event").put("day","2026-12-19").put("url","https://www.google.com/calendar/event?action=VIEW&eid=example&tok=dummy")
                 .put("start",1797706800L).put("end",1797708600L);
             c.getSharedPreferences("appearance",0).edit().putBoolean("local",true).commit();
             if(!Appearance.time(c,example).contains("–") || !Appearance.destination(example).toString().endsWith("eid=example"))
@@ -62,6 +79,9 @@ public class WidgetTest extends Instrumentation {
             JSONObject base = new JSONObject().put("date",date).put("savedDate",date)
                 .put("baseDigest","sample").put("baseRevision",4).put("version",1).put("selectionID","example")
                 .put("groups",new JSONArray().put(new JSONArray()).put(new JSONArray().put(task)).put(new JSONArray()));
+            Store offline = new Store(new JSONObject().put("date","2001-01-01").put("token","local")
+                .put("rows",new JSONArray()));
+            if(!offline.date.equals(date))throw new AssertionError("Stale local date");
             Store imported = Store.fresh(base);
             if(imported.base.toString().contains("event"))throw new AssertionError("Private comparison copy");
             Store expired = new Store(new JSONObject().put("date","2001-01-01").put("token","old")
@@ -75,7 +95,7 @@ public class WidgetTest extends Instrumentation {
             w.onReceive(c,click);
             w.onReceive(c,click);
             JSONObject out = Store.read(c).export().getJSONArray("changes").getJSONObject(0);
-            if (out.has("event") || !out.getBoolean("done") || !out.getString("id").equals("example") || !out.getString("op").equals("set"))
+            if (out.has("event") || !out.getBoolean("done") || !out.getString("id").equals("example") || !out.getString("op").equals("complete") || out.length()!=3)
                 throw new AssertionError("Lost update");
             captureHome(c);
             result.putString("result","PASS Android widget handler, replay prevention and proposal export");

@@ -6,6 +6,7 @@ from pathlib import Path
 root = Path(__file__).resolve().parents[1]
 tokens = json.loads((root / "design/tokens.json").read_text())
 themes = tokens.pop("themes")
+system = tokens.pop("system")
 colors = dict(background="background", ink="foreground", muted="muted-foreground",
               line="border", panel="secondary", accent="standup-accent")
 
@@ -41,13 +42,15 @@ java += "".join(f"        this.{k}={k};\n" for k in colors) + "    }\n"
 for name, theme in themes.items():
     rule = "color-scheme:" + theme["scheme"] + ";" + "".join(f"--{v}:#{theme[k]};" for k,v in colors.items())
     css += f'html[data-theme="{name}"]{{{rule}}}\n'
-    if name != "Midnight":
+    if system[theme["scheme"]] == name:
         css += '@media(prefers-color-scheme:'+theme["scheme"]+'){html[data-theme="System"]{'+rule+'}}\n'
     swift += f"    static let {name.lower()} = Palette(\n"
     for key in colors:
         rgb = [int(theme[key][i:i+2],16) for i in (0,2,4)]
         swift += f"        {key}: Color(.sRGB, red: {rgb[0]}.0/255, green: {rgb[1]}.0/255, blue: {rgb[2]}.0/255),\n"
     swift += f'        scheme: .{theme["scheme"]})\n'
+    drawable = (root / "portable/android/res/drawable/card.xml").read_text()
+    write(f"portable/android/res/drawable/card_{name.lower()}.xml", drawable.replace("#17191D", "#"+theme["background"]))
     java += f'    static final Palette {name} = new Palette(' + ', '.join("0xff"+theme[k] for k in colors) + ');\n'
 write("apple/Palette.swift",swift+"}\n")
 write("portable/android/Palette.java",java+"}\n")

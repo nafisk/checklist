@@ -17,6 +17,18 @@ class AdapterTest(unittest.TestCase):
             run.return_value = subprocess.CompletedProcess([],0,bytes([255]))
             self.assertTrue(checklist.invoke("checklist_status",None,["checklist_status"],{})["isError"])
 
+    def test_safe_errors(self):
+        with patch.object(subprocess, "run") as run:
+            seen = set()
+            for code in range(1,8):
+                run.return_value = subprocess.CompletedProcess([],code,b"",b"/private/path")
+                result = checklist.invoke("checklist_status",{},["checklist_status"],{})
+                self.assertTrue(result["isError"])
+                message = result["content"][0]["text"]
+                self.assertNotIn("private",message)
+                seen.add(message)
+            self.assertEqual(len(seen),7)
+
     def test_aliases(self):
         row = dict(id="private-1", title="Example", day="", done=False, time="")
         base = dict(version=1,baseRevision=2,selectionID="private-2",baseDigest="private-3",

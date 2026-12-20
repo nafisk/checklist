@@ -17,13 +17,19 @@ final class Store {
         base = state.optJSONObject("base");
         rows = state.getJSONArray("rows");
         token = state.getString("token");
-        date = state.getString("date");
+        date = base == null ? today() : state.getString("date");
     }
 
     static Store read(Context context) throws JSONException {
         String data = context.getSharedPreferences("local", 0).getString("list", null);
         if (data != null) return new Store(new JSONObject(data));
         return new Store(new JSONObject().put("token","empty").put("date",today()).put("rows",new JSONArray()));
+    }
+
+    static boolean validTitle(String value) {
+        return !value.trim().isEmpty() && value.codePointCount(0,value.length())<=500 &&
+            value.codePoints().noneMatch(c -> Character.isISOControl(c) || c==0x061c || c==0x200e || c==0x200f
+                || (c>=0x2028 && c<=0x202e) || (c>=0x2066 && c<=0x2069));
     }
 
     static Store fresh(JSONObject base) throws JSONException {
@@ -41,14 +47,16 @@ final class Store {
             base.put("groups",new JSONArray().put(new JSONArray()).put(original).put(new JSONArray()));
             for(int i=0;i<source.length();i++) {
                 JSONObject item = source.getJSONObject(i);
-                if (!(item.get("done") instanceof Boolean) || !ids.add(item.getString("id"))
+                if (!(item.get("done") instanceof Boolean) || !(item.get("id") instanceof String)
+                    || item.getString("id").isEmpty() || !ids.add(item.getString("id"))
+                    || !(item.get("title") instanceof String) || !(item.get("time") instanceof String)
                     || item.getString("title").isEmpty()) throw new JSONException("Invalid row");
                 item.getString("time");
                 android.net.Uri url=Appearance.destination(item);
                 if(url==null)item.remove("event");
                 else item.getJSONObject("event").put("url",url.toString());
                 original.put(new JSONObject(item,new String[]{"id","done"}));
-                rows.put(new JSONObject(item,new String[]{"id","day","title","time","done","event"}));
+                rows.put(new JSONObject(item,new String[]{"id","day","title","time","done","event","effectiveDay"}));
             }
         }
         return new Store(new JSONObject().put("base",base).put("rows",rows)
@@ -78,7 +86,7 @@ final class Store {
             JSONArray tasks = new JSONArray();
             for(int i=0;i<rows.length();i++)
                 tasks.put(new JSONObject(rows.getJSONObject(i),new String[]{"id","day","title","time","done"}));
-            return new JSONObject().put("date", date).put("tasks", tasks);
+            return new JSONObject().put("date", base==null?today():date).put("tasks", tasks);
         }
         JSONObject draft = new JSONObject(base, new String[]{"version","selectionID","baseRevision","baseDigest","date"});
         JSONArray changes = new JSONArray();
@@ -87,9 +95,12 @@ final class Store {
             JSONObject row = rows.getJSONObject(i);
             boolean add = i>=original.length();
             if(!add && original.getJSONObject(i).getBoolean("done")==row.getBoolean("done")) continue;
-            JSONObject change = new JSONObject(row,new String[]{"title","time","done"});
-            if(!add) change.put("id", row.getString("id"));
-            changes.put(change.put("day", date).put("op",add?"add":"set"));
+            if(add) {
+                JSONObject change = new JSONObject(row,new String[]{"title","time","done"});
+                changes.put(change.put("day",date).put("op","add"));
+            } else {
+                changes.put(new JSONObject(row,new String[]{"id","done"}).put("op","complete"));
+            }
         }
         if(changes.length()==0 || changes.length()>250) throw new JSONException("No valid edits");
         return draft.put("agent","Checklist Android").put("changes",changes);
