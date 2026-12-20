@@ -18,7 +18,7 @@ sh standup/build.sh "$HOME/Applications/Checklist.app"
 open "$HOME/Applications/Checklist.app"
 ```
 
-On first launch, press **⌘N**, type a task and press **Return**. Right-click your wallpaper, choose **Edit Widgets** and search for **Checklist**. Add **Large** or **Extra Large**. You can quit the editor with **⌘Q** and keep using the widget.
+On first launch, choose **Start on this Mac**. Type your first task under Today and press **Return**. Use **⌘N** to add another. Right-click your wallpaper, choose **Edit Widgets** and search for **Checklist**. Add **Large** or **Extra Large**. You can quit the editor with **⌘Q** and keep using the widget.
 
 Already installed? See [updating the app](standup/README.md#updating-the-app).
 
@@ -44,6 +44,16 @@ Click a square to complete a task, **+** to add one or a task title to open the 
 
 ## Where tasks live
 
-The app saves the current list in a private JSON file on your Mac. Run `"$cli" --data-path` to locate it. Back up this file if you want to restore the list later. The widget reads a separate snapshot, and HTML exports are independent copies. There’s no account, cloud sync or built-in history.
+Checklist saves one file, `standup.json`. The default is a private folder in Application Support. Existing users keep their list and skip setup. To change locations, open the editor and press **⌘,** for **Settings → Storage**.
+
+- **Move list** copies your current tasks to a new location and switches to it after verifying the copy. Your old file stays where it was. Only the new copy receives edits.
+- **Open list** selects an existing checklist. It leaves the two lists separate.
+- **Reveal in Finder** shows the active file. You can also run `"$cli" --data-path`.
+
+Choose a regular folder to save directly inside it. Choose a Git checkout, including this one or a private agent repository, to use `.checklist/standup.json` at its root. Checklist shows the full path first. If the folder needs a local Git exclusion, you’ll be asked before it’s added.
+
+**Keep a backup outside the checkout.** Git normally skips ignored files. A forced add can publish them, and cleaning ignored files can delete them. Moving a list makes a recovery copy on this Mac. You can restore it to an empty folder or manage the copies in Settings. It only contains tasks as they were when you moved.
+
+No account is required. Folder access is controlled by your Mac. Choosing a folder doesn’t connect an agent or enable cross-device sync.
 
 See the [developer guide](standup/README.md) for file locations, tests and troubleshooting.

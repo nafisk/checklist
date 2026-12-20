@@ -26,6 +26,12 @@ When you’re ready to use real tasks, give the agent access only to the data yo
 
 In T3, an agent can pass the generated file’s absolute path to `html_preview` and then to `html_render` with the returned content height. For a plain terminal session, use `open` on the HTML file.
 
+## Follow the active list
+
+The user chooses storage in **Checklist → Settings**. For example, selecting a private agent repository puts the list at `<repo>/.checklist/standup.json`. A local Git exclusion stays on that machine. Cloning the repository elsewhere will not bring the tasks along.
+
+Use `--export-json` for each brief. If an authorized workflow needs the file location, run `--data-path` each time. A move leaves a previous copy behind, so a cached path may show stale tasks. If the command fails, ask the user to locate the list in Checklist. Don’t create a replacement, search old copies, or write to the JSON directly.
+
 ## Command reference
 
 | Command | What it reads | Standard output |

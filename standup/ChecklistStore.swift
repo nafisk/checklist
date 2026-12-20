@@ -124,14 +124,26 @@ struct ChecklistStore: Sendable {
 
     enum Action: Sendable {
         case open, create(Date), copy(Selection, Data), restore(URL)
+
+        var writesFile: Bool {
+            if case .open = self { return false }
+            return true
+        }
     }
 
     // Write the pointer last. If copying or verification fails, the old list stays active.
     @discardableResult
-    func select(_ target: URL, action: Action, expected: Selection?) throws -> Selection {
-        try locked {
-            guard try configured() == expected else { throw StorageError.changed }
+    func select(_ target: URL, action: Action, expected: Selection?, damagedPointer: Data? = nil) throws -> Selection {
+        func unchanged() throws -> Bool {
+            if let damagedPointer {
+                return try Data(contentsOf: pointer) == damagedPointer
+            }
+            return try configured() == expected
+        }
+        return try locked {
+            guard try unchanged() else { throw StorageError.changed }
             try validatePath(target)
+            try Repository.verify(target)
             let bytes: Data
             switch action {
             case .open:
@@ -139,6 +151,7 @@ struct ChecklistStore: Sendable {
             case .create(let now):
                 bytes = try Self.empty(now: now)
             case .copy(let source, let original):
+                try Repository.verify(source.file)
                 guard try read(source) == original else { throw StorageError.changed }
                 bytes = original
             case .restore(let backup):
@@ -148,9 +161,7 @@ struct ChecklistStore: Sendable {
                 bytes = try Data(contentsOf: backup)
             }
             _ = try Brief.displayData(from: bytes)
-            if case .open = action {
-                // Existing files are never overwritten by setup.
-            } else {
+            if action.writesFile {
                 guard !fm.fileExists(atPath: target.path) else { throw StorageError.exists }
                 if case .copy = action {
                     try createFolder(recovery)
@@ -160,12 +171,13 @@ struct ChecklistStore: Sendable {
                 }
                 try createFolder(target.deletingLastPathComponent())
                 try validatePath(target)
+                try Repository.verify(target)
                 try bytes.write(to: target, options: .withoutOverwriting)
             }
             if case .copy(let source, _) = action {
                 guard try read(source) == bytes else { throw StorageError.changed }
             }
-            guard try contents(target) == bytes, try configured() == expected else {
+            guard try contents(target) == bytes, try unchanged() else {
                 throw StorageError.changed
             }
             let selected = Selection(target)
@@ -179,6 +191,7 @@ struct ChecklistStore: Sendable {
         let old = try checked(previous)
         let new = try checked(bytes)
         return try locked {
+            try Repository.verify(selection.file)
             guard let revision = old["revision"] as? Int, revision < Int.max,
                   new["revision"] as? Int == revision + 1,
                   try read(selection) == previous else { throw StorageError.changed }
@@ -192,12 +205,14 @@ func checked(_ bytes: Data) throws -> [String: Any] {
     guard bytes.count < 2_000_000,
           let state = try JSONSerialization.jsonObject(with: bytes) as? [String: Any],
           let groups = state["groups"] as? [[[Any]]], groups.count == 3,
-          state["date"] is String, state["revision"] is Int,
+          state["date"] is String, let revision = state["revision"] as? NSNumber,
+          CFGetTypeID(revision) != CFBooleanGetTypeID(), let count = revision as? Int, count >= 0,
           let deleted = state["deleted"] as? [String] else { throw InvalidState() }
     var ids = Set(deleted)
     for row in groups.joined() {
         guard row.count == 5, let title = row[0] as? String, !title.isEmpty,
-              row[1] is Bool, row[2] is String, row[3] is String,
+              let done = row[1] as? NSNumber, CFGetTypeID(done) == CFBooleanGetTypeID(),
+              row[2] is String, row[3] is String,
               let id = row[4] as? String, !id.isEmpty, ids.insert(id).inserted
         else { throw InvalidState() }
     }

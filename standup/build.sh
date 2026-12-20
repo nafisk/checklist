@@ -37,6 +37,6 @@ nm -uj "$ext/Contents/MacOS/OrganizerWidget" | grep -qx '_NSExtensionMain' || {
   exit 1
 }
 codesign --force --sign - --entitlements widget/Widget.entitlements "$ext"
-swiftc -swift-version 6 -warnings-as-errors -target "$target" widget/Snapshot.swift ChecklistStore.swift Brief.swift main.swift -o "$dest/Contents/MacOS/Standup"
+swiftc -swift-version 6 -warnings-as-errors -target "$target" widget/Snapshot.swift ChecklistStore.swift Repository.swift Brief.swift StorageUI.swift main.swift -o "$dest/Contents/MacOS/Standup"
 codesign --force --sign - "$dest"
 codesign --verify --deep --strict "$dest"
