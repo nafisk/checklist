@@ -19,6 +19,7 @@ struct Snapshot: Codable {
             self.title=title;self.done=done;self.day=day;self.time=time
         }
     }
+    var selectionID: UUID?
     let date: String
     var groups: [[Item]]
     var total: Int {groups.joined().count}
