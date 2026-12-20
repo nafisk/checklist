@@ -36,7 +36,13 @@ extension ChecklistStore {
         try createFolder(folder)
         let version = Version(timestamp: Date(), actor: actor, revision: revision, before: previous,
                               changes: try differences(previous, bytes))
-        let url = folder.appendingPathComponent(String(format: "%020lld-", Int64(revision)) + UUID().uuidString + ".json")
+        // A file restored outside Checklist can have a lower revision. Retention follows save order.
+        let existing = try versions(selection)
+        let last = existing.compactMap { UInt64($0.lastPathComponent.prefix(20)) }.max() ?? 0
+        guard last < UInt64.max else { throw InvalidState() }
+        let milestone = actor.hasPrefix("Approved proposal") || actor.hasPrefix("Restored revision")
+        let name = String(format: "%020llu-", last + 1) + UUID().uuidString
+        let url = folder.appendingPathComponent(name + (milestone ? ".review.json" : ".json"))
         try JSONEncoder().encode(version).write(to: url, options: .atomic)
         do {
             guard try read(selection) == previous else { throw StorageError.changed }
@@ -45,8 +51,9 @@ extension ChecklistStore {
             try? FileManager.default.removeItem(at: url)
             throw error
         }
-        if let files = try? versions(selection) {
-            for file in files.dropFirst(30) { try? FileManager.default.removeItem(at: file) }
-        }
+        let files = [url] + existing
+        var keep = Set(files.lazy.filter { $0.lastPathComponent.hasSuffix(".review.json") }.prefix(3))
+        for file in files where keep.count < 30 { keep.insert(file) }
+        for file in files where !keep.contains(file) { try? FileManager.default.removeItem(at: file) }
     }
 }

@@ -1,0 +1,44 @@
+"""Use only the test-only executable compiled with CLI_FIXTURE."""
+import base64
+import datetime
+import hashlib
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import uuid
+from zoneinfo import ZoneInfo
+
+
+def run(flag, data=b"", ok=True):
+    result = subprocess.run([sys.argv[1], "--" + flag], input=data, capture_output=True, timeout=10)
+    assert (result.returncode == 0) == ok, (flag, result.stderr)
+    return result.stdout.strip()
+
+
+with tempfile.TemporaryDirectory() as home:
+    os.environ["FIXTURE_HOME"] = home
+    folder = Path(home, "Library/Application Support/Stand-up Checklist")
+    folder.mkdir(parents=True)
+    file = folder / "standup.json"
+    today = datetime.datetime.now(ZoneInfo("America/New_York")).date().isoformat()
+    saved = json.dumps(dict(date=today, revision=0, groups=[[], [], []], deleted=[])).encode()
+    file.write_bytes(saved)
+    assert not run("proposal-base", ok=False)
+    (folder / "location.json").write_text(json.dumps(dict(file=file.as_uri(), id=str(uuid.uuid4()))))
+    assert run("proposal-status") == b"none"
+    base = json.loads(run("proposal-base"))
+    assert base.pop("savedDate") == today and base.pop("groups") == [[], [], []]
+    assert base["baseDigest"] == base64.b64encode(hashlib.sha256(saved).digest()).decode()
+    change = dict(op="add", title="Fixture", done=False, day=today, time="")
+    draft = json.dumps(dict(base, agent="Test", changes=[change])).encode()
+    run("check-proposal", draft)
+    run("check-proposal", b"x" * 512001, ok=False)
+    run("propose", draft)
+    assert run("proposal-status") == b"pending" and file.read_bytes() == saved
+    run("propose", draft, ok=False)
+    file.write_bytes(saved + b" ")
+    assert run("proposal-status") == b"stale"
+    print("PASS: proposal commands, unconfigured, pending, oversized input and stale base")

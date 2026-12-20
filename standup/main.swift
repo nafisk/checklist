@@ -5,7 +5,11 @@ import WidgetKit
 // A single, offline WKWebView. The script can update only the list opened by the host.
 let testing = CommandLine.arguments.contains("--self-test")
 let fm = FileManager.default
+#if CLI_FIXTURE
+let base = URL(fileURLWithPath: ProcessInfo.processInfo.environment["FIXTURE_HOME"]!)
+#else
 let base = testing ? fm.temporaryDirectory.appendingPathComponent(UUID().uuidString) : fm.homeDirectoryForCurrentUser
+#endif
 let store = ChecklistStore(home: base)
 let widgetFile = store.widget
 umask(0o077)
@@ -94,7 +98,7 @@ if let command = CommandLine.arguments.dropFirst().first,
    ["--proposal-base", "--check-proposal", "--propose", "--proposal-status"].contains(command) {
     do {
         guard CommandLine.arguments.count == 2 else { throw ProposalError.invalid }
-        let selection = try store.active()
+        guard let selection = try store.configured() else { throw ProposalError.unconfigured }
         let before = try store.read(selection)
         let inbox = store.inbox(selection)
         switch command {
@@ -105,7 +109,11 @@ if let command = CommandLine.arguments.dropFirst().first,
             else if (try? Proposal(Data(contentsOf: inbox), selection: selection, before: before)) != nil { print("pending") }
             else { print("stale") }
         default:
-            let raw = FileHandle.standardInput.readDataToEndOfFile()
+            var raw = Data()
+            while let chunk = try FileHandle.standardInput.read(upToCount: 512_001 - raw.count), !chunk.isEmpty {
+                raw.append(chunk)
+                guard raw.count <= 512_000 else { throw ProposalError.invalid }
+            }
             let draft = try Proposal(raw, selection: selection, before: before)
             if command == "--propose" {
                 try store.stage(raw, selection: selection)
@@ -527,9 +535,14 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
                 }
                 guard ready else {
                     let alert = NSAlert()
-                    alert.messageText = "Finish your edit or review before switching lists."
+                    alert.messageText = "Finish your current edit or review first."
                     alert.runModal()
-                    _ = try? await view.evaluateJavaScript("resumeEditor()")
+                    _ = try? await view.evaluateJavaScript("if (closing) resumeEditor()")
+                    return
+                }
+                if panel != .settings, try store.read(selection) != snapshot {
+                    reviewed = nil
+                    try render()
                     return
                 }
                 let review = ReviewUI(store: store, selection: selection, snapshot: snapshot)
@@ -548,7 +561,7 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
                     return
                 }
             } catch { ui.explain(error) }
-            _ = try? await view.evaluateJavaScript("resumeEditor()")
+            _ = try? await view.evaluateJavaScript("if (closing) resumeEditor()")
         }
     }
 

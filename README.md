@@ -38,7 +38,7 @@ Edits in the browser last until you refresh. Use the app to save changes. The [a
 
 An agent on your Mac can [submit a proposal](docs/agents.md#propose-changes-for-approval). Open the editor and press **⇧⌘P** to review it. Apply the changes together, discard them or come back later. Your widget keeps showing the saved list until you approve.
 
-Use **Checklist → Change History** to see recent edits from the editor, the widget and approved proposals. You can restore the whole list to just before a change. Checklist keeps up to 30 changes for each list selection on this Mac.
+Use **Checklist → Change History** to see recent edits from the editor, the widget and approved proposals. You can restore the whole list to just before a change. Checklist keeps up to 30 changes per list selection on this Mac. Three slots are reserved for recent approvals and restores when available.
 
 ## A day with the widget
 

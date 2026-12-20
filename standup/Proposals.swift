@@ -127,16 +127,28 @@ struct Proposal {
 
 // Stable IDs let two tasks with identical titles be reviewed independently.
 func differences(_ before: Data, _ after: Data) throws -> [String] {
-    func lines(_ state: [String: Any]) -> [(String, String)] {
+    func lines(_ state: [String: Any]) -> [(String, [String])] {
         let groups = state["groups"] as! [[[Any]]]
         return groups.enumerated().flatMap { index, group in
             group.map { row in
                 let status = row[1] as! Bool ? "Done" : "Open"
                 let section = ["Earlier", "Today", "Upcoming"][index]
                 let fields = [section, status, "“" + (row[0] as! String) + "”", row[2] as! String, row[3] as! String]
-                return (row[4] as! String, fields.filter { !$0.isEmpty }.joined(separator: " · "))
+                return (row[4] as! String, fields)
             }
         }
+    }
+    func display(_ fields: [String]) -> String {
+        let clean = fields.map { field in
+            String(field.unicodeScalars.map { scalar -> Character in
+                if scalar.properties.isBidiControl || CharacterSet.controlCharacters.contains(scalar) ||
+                    CharacterSet.newlines.contains(scalar) { return "�" }
+                return Character(scalar)
+            })
+        }
+        return clean.prefix(3).joined(separator: " · ") +
+            (clean[3].isEmpty ? "" : " · Date " + clean[3]) +
+            (clean[4].isEmpty ? "" : " · Time " + clean[4])
     }
     let old = try checked(before), new = try checked(after)
     let previous = lines(old), next = lines(new)
@@ -145,13 +157,13 @@ func differences(_ before: Data, _ after: Data) throws -> [String] {
     if let a = old["date"] as? String, let b = new["date"] as? String, a != b {
         changes.append("Start day    " + a + " → " + b)
     }
-    for (id, line) in previous where to[id] == nil { changes.append("Remove    " + line) }
+    for (id, line) in previous where to[id] == nil { changes.append("Remove    " + display(line)) }
     for (id, line) in next {
         if let was = from[id] {
-            if was != line { changes.append("Before    " + was + "\nAfter       " + line) }
-        } else { changes.append("Add    " + line) }
+            if was != line { changes.append("Before    " + display(was) + "\nAfter       " + display(line)) }
+        } else { changes.append("Add    " + display(line)) }
     }
-    if previous.map({ $0.0 }) != next.map({ $0.0 }), from.keys == to.keys {
+    if previous.map({ $0.0 }).filter({ to[$0] != nil }) != next.map({ $0.0 }).filter({ from[$0] != nil }) {
         changes.append("Task order or section changed.")
     }
     return changes
@@ -175,7 +187,7 @@ extension ChecklistStore {
 
     func discard(_ bytes: Data, selection: Selection) throws {
         try locked {
-            guard try active() == selection, try Data(contentsOf: inbox(selection)) == bytes
+            guard try configured() == selection, try Data(contentsOf: inbox(selection)) == bytes
             else { throw StorageError.changed }
             try FileManager.default.removeItem(at: inbox(selection))
         }
