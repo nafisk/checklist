@@ -3,7 +3,7 @@ import WebKit
 
 @MainActor
 final class BrowserTest: NSObject, WKNavigationDelegate {
-    let web = WKWebView()
+    let web = WKWebView(frame: NSRect(x: 0, y: 0, width: 810, height: 720))
     func run() {
         web.navigationDelegate = self
         let folder = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("web")
@@ -18,6 +18,8 @@ final class BrowserTest: NSObject, WKNavigationDelegate {
             savedDate:date,date,groups:[[],[item],[]]});
         render();
         if (document.querySelector('#groups b')) throw Error('Injected markup');
+        list.rows[1][0].title = 'Review project notes';
+        render();
         document.querySelector('#groups input').click();
         document.querySelector('#title').value='Groceries';
         document.querySelector('form').requestSubmit();
@@ -27,8 +29,18 @@ final class BrowserTest: NSObject, WKNavigationDelegate {
         """
         webView.callAsyncJavaScript(script, arguments: [:], in: nil, in: .page) { result in
             guard (try? result.get() as? Bool) == true else { print(result); exit(1) }
-            print("PASS: offline WebKit, literal text, toggle, capture and proposal")
-            exit(0)
+            let passed = "PASS: offline WebKit, literal text, toggle, capture and proposal"
+            guard CommandLine.arguments.count == 2 else { print(passed); exit(0) }
+            let output = URL(fileURLWithPath: CommandLine.arguments[1])
+            webView.takeSnapshot(with: nil) { image, error in
+                guard let tiff = image?.tiffRepresentation,
+                      let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:])
+                else { print(error?.localizedDescription ?? "No WebKit image"); exit(1) }
+                do { try png.write(to: output, options: .atomic) }
+                catch { print(error); exit(1) }
+                print(passed)
+                exit(0)
+            }
         }
     }
 }

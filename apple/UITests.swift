@@ -2,24 +2,38 @@ import XCTest
 
 final class ChecklistUITests: XCTestCase {
     @MainActor func testCaptureToggleRelaunch() {
+        continueAfterFailure = false
         let app = XCUIApplication()
         app.launch()
         let input = app.textFields["capture"]
         XCTAssertTrue(input.waitForExistence(timeout: 15))
-        let name = "Test " + UUID().uuidString.prefix(5)
+        let name = "Review project notes"
+        let row = app.buttons[name]
+        XCTAssertTrue(app.staticTexts["On this device · New York time"].exists, "Use a local list")
+        XCTAssertTrue(app.staticTexts["No tasks"].exists, "Use a fresh disposable simulator")
+
+        func verify(_ value: String, _ checkpoint: String) {
+            let status = NSPredicate(format: "value == %@", value)
+            let match = expectation(for: status, evaluatedWith: row)
+            wait(for: [match], timeout: 10)
+            let capture = XCTAttachment(screenshot: app.screenshot())
+            capture.name = checkpoint
+            capture.lifetime = .keepAlways
+            add(capture)
+        }
+
         input.tap()
-        input.typeText(String(name))
+        input.typeText(name)
         app.buttons["Add task"].tap()
-        let row = app.buttons[String(name)]
         XCTAssertTrue(row.waitForExistence(timeout: 6))
+        verify("Open", "01-added")
         row.tap()
-        let saved = NSPredicate(format: "value == 'Done'")
-        let done = expectation(for: saved, evaluatedWith: row)
-        wait(for: [done], timeout: 6)
+        verify("Done", "02-completed")
         app.terminate()
         app.launch()
         XCTAssertTrue(row.waitForExistence(timeout: 10))
-        XCTAssertEqual(row.value as? String, "Done")
+        verify("Done", "03-after-relaunch")
         row.tap()
+        verify("Open", "04-reopened")
     }
 }

@@ -36,7 +36,7 @@ swiftc -swift-version 6 -warnings-as-errors -parse-as-library widget/Snapshot.sw
 swiftc -swift-version 6 -warnings-as-errors -parse-as-library widget/Snapshot.swift ChecklistStore.swift ../apple/SharedList.swift History.swift Proposals.swift Repository.swift Brief.swift StorageUI.swift StorageUITests.swift -o "$out/ui-tests"
 "$out/ui-tests"
 swiftc -swift-version 6 -warnings-as-errors -parse-as-library widget/Snapshot.swift ChecklistStore.swift ../apple/SharedList.swift History.swift Proposals.swift Repository.swift Brief.swift ReviewUI.swift ProposalTests.swift -o "$out/proposal-tests"
-"$out/proposal-tests"
+"$out/proposal-tests" "$out"
 cli="$probe/Contents/MacOS/Standup"
 "$cli" --render-html < ../examples/brief.json > "$out/brief-example.html"
 grep -q 'Review the project timeline' "$out/brief-example.html"
