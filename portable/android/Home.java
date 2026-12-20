@@ -11,6 +11,9 @@ import java.nio.charset.StandardCharsets;
 
 public final class Home extends Activity {
     private EditText input;
+    private Palette palette;
+    private Button theme,zone;
+    private LinearLayout page;
     private LinearLayout rows;
     private TextView heading;
     private Store list;
@@ -38,13 +41,27 @@ public final class Home extends Activity {
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
         if (saved!=null) exporting = saved.getString("exporting");
-        LinearLayout page = new LinearLayout(this);
+        page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
         page.setPadding(36,54,36,24);
         heading = new TextView(this);
         heading.setTextSize(25);
         heading.setTextColor(0xff209aff);
         page.addView(heading);
+        SharedPreferences prefs=getSharedPreferences("appearance",0);
+        LinearLayout settings=new LinearLayout(this);
+        theme=action("Theme", v -> new AlertDialog.Builder(this).setTitle("Theme")
+            .setSingleChoiceItems(Appearance.themes,prefs.getInt("theme",0),(dialog,i)->{
+                prefs.edit().putInt("theme",i).apply();
+                dialog.dismiss();render();TodayWidget.refresh(this);
+            }).show());
+        zone=action("Events", v -> {
+            prefs.edit().putBoolean("local",!prefs.getBoolean("local",false)).apply();
+            render();TodayWidget.refresh(this);
+        });
+        settings.addView(theme,new LinearLayout.LayoutParams(0,-2,1));
+        settings.addView(zone,new LinearLayout.LayoutParams(0,-2,1));
+        page.addView(settings);
         input = new EditText(this);
         input.setSingleLine();
         input.setHint("New task");
@@ -82,7 +99,29 @@ public final class Home extends Activity {
 
     @Override protected void onResume() { super.onResume(); render(); }
 
+    private void colorActions(LinearLayout group) {
+        for(int i=0;i<group.getChildCount();i++){
+            View child=group.getChildAt(i);
+            if(child instanceof LinearLayout)colorActions((LinearLayout)child);
+            if(child instanceof Button){
+                Button button=(Button)child;
+                button.setTextColor(palette.accent);
+                button.setAllCaps(false);
+                button.setBackgroundTintList(android.content.res.ColorStateList.valueOf(palette.panel));
+            }
+        }
+    }
+
     private void render() {
+        palette=Appearance.palette(this);
+        page.setBackgroundColor(palette.background);
+        heading.setTextColor(palette.accent);
+        input.setTextColor(palette.ink);input.setHintTextColor(palette.muted);
+        input.setBackgroundTintList(android.content.res.ColorStateList.valueOf(palette.line));
+        SharedPreferences prefs=getSharedPreferences("appearance",0);
+        theme.setText("Theme · "+Appearance.themes[prefs.getInt("theme",0)]);
+        zone.setText(prefs.getBoolean("local",false)?"Events · Device":"Events · ET");
+        colorActions(page);
         rows.removeAllViews();
         try {
             list = Store.read(this);
@@ -93,14 +132,37 @@ public final class Home extends Activity {
                 final int index = i;
                 JSONObject item = list.rows.getJSONObject(i);
                 CheckBox box = new CheckBox(this);
-                box.setTextSize(18);
+                box.setTextSize(Palette.body);
+                box.setButtonTintList(android.content.res.ColorStateList.valueOf(palette.accent));
+                box.setTextColor(item.getBoolean("done")?palette.accent:palette.ink);
                 box.setEnabled(!list.expired());
-                box.setText(item.getString("title")+"  "+item.getString("time"));
+                box.setText(item.getString("title"));
                 box.setChecked(item.getBoolean("done"));
                 box.setOnClickListener(v -> {
                     try { list.toggle(this,index); render(); } catch(JSONException e) { failed(); }
                 });
-                rows.addView(box);
+                LinearLayout line=new LinearLayout(this);
+                line.setGravity(android.view.Gravity.CENTER_VERTICAL);
+                line.addView(box,new LinearLayout.LayoutParams(0,-2,1));
+                TextView time=new TextView(this);
+                time.setTextSize(Palette.detail);time.setTextColor(palette.muted);
+                android.net.Uri event=Appearance.destination(item);
+                time.setText(Appearance.time(this,item)+(event==null?"":" ↗"));
+                time.setMaxWidth((int)(getResources().getDisplayMetrics().widthPixels*0.44));
+                if(event!=null){
+                    time.setTextColor(palette.accent);
+                    time.setOnClickListener(v->{
+                        try { startActivity(new Intent(Intent.ACTION_VIEW,event)); }
+                        catch(ActivityNotFoundException e){ message("No app available to open Calendar."); }
+                    });
+                }
+                line.addView(time);
+                rows.addView(line);
+            }
+            if(list.rows.length()==0){
+                TextView empty = new TextView(this);
+                empty.setText("No tasks");empty.setTextColor(palette.muted);
+                rows.addView(empty);
             }
         } catch(JSONException e) { list=null; message("Cannot read the list."); }
     }

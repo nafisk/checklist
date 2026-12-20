@@ -28,6 +28,17 @@ with tempfile.TemporaryDirectory() as home:
     file.write_bytes(saved)
     assert not run("proposal-base", ok=False)
     (folder / "location.json").write_text(json.dumps(dict(file=file.as_uri(), id=str(uuid.uuid4()))))
+    event = dict(url="https://calendar.google.com/calendar/event?eid=example",day=today,time="2 PM",cancelled=False)
+    linked = dict(date=today, revision=0, groups=[[], [["Meeting",False,today,"2 PM","key"]], []],
+                  deleted=[], events={"key":event})
+    file.write_text(json.dumps(linked))
+    assert json.loads(run("calendar-base"))["groups"][1][0]["event"] == event
+    for flag in ["export-json","export-html","proposal-base"]:
+        assert b"?eid=example" not in run(flag)
+    linked["events"]["key"]["url"]="https://outside.invalid/calendar/event?eid=example"
+    file.write_text(json.dumps(linked))
+    run("calendar-base",ok=False)
+    file.write_bytes(saved)
     assert run("proposal-status") == b"none"
     seed = run("suggestion-base").decode()
     item = dict(key="secret-key", evidence="private-reference", title="Borrow books", day=today,

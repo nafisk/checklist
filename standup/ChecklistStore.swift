@@ -211,6 +211,7 @@ func checked(_ bytes: Data) throws -> [String: Any] {
           state["date"] is String, let revision = state["revision"] as? NSNumber,
           CFGetTypeID(revision) != CFBooleanGetTypeID(), let count = revision as? Int, count >= 0,
           let deleted = state["deleted"] as? [String] else { throw InvalidState() }
+    if state["events"] != nil { _ = try SharedList.read(bytes) }
     var ids = Set(deleted)
     for row in groups.joined() {
         guard row.count == 5, let title = row[0] as? String, !title.isEmpty,

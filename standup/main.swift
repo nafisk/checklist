@@ -24,6 +24,7 @@ func publishWidget(_ selection: Selection) throws {
 private func writeSnapshot(_ selection: Selection) throws {
     var summary = try Snapshot.filtered(checked(store.read(selection)))
     summary.selectionID = selection.id
+    summary.appearance = Appearance.load(in: store.support)
     // URLs carry only a random, single-use row reference. Keep links stable for
     // unchanged rows across refreshes, but retire them on any change to that row.
     var links=[String:UUID]()
@@ -95,7 +96,7 @@ func reportWidgetStatus() -> Never {
 
 // Staging never opens a window or writes to the task file. Approval is native-only.
 if let command = CommandLine.arguments.dropFirst().first,
-   ["--suggestion-base", "--check-suggestions", "--stage-suggestions", "--proposal-base", "--check-proposal", "--propose", "--proposal-status"].contains(command) {
+   ["--suggestion-base", "--check-suggestions", "--stage-suggestions", "--calendar-base", "--proposal-base", "--check-proposal", "--propose", "--proposal-status"].contains(command) {
     do {
         guard CommandLine.arguments.count == 2 else { throw ProposalError.invalid }
         guard let selection = try store.configured() else { throw ProposalError.unconfigured }
@@ -114,8 +115,8 @@ if let command = CommandLine.arguments.dropFirst().first,
             let preview = command == "--check-suggestions"
             let count = try store.stageSuggestions(request, selection: selection, preview: preview)
             print(preview ? "Available for review:" : "Staged for review:", count, "· No tasks changed.")
-        case "--proposal-base":
-            FileHandle.standardOutput.write(try Proposal.base(before, selection: selection))
+        case "--proposal-base", "--calendar-base":
+            FileHandle.standardOutput.write(try Proposal.base(before, selection: selection, includeEvents: command == "--calendar-base"))
         case "--proposal-status":
             if !fm.fileExists(atPath: inbox.path) { print("none") }
             else if (try? Proposal(Data(contentsOf: inbox), selection: selection, before: before)) != nil { print("pending") }
@@ -176,7 +177,7 @@ if let command = CommandLine.arguments.dropFirst().first,
         if command == "--export-json" {
             FileHandle.standardOutput.write(display)
         } else {
-            print(try Brief.html(with: display))
+            print(try Brief.html(with: display, appearance: Appearance.load(in: store.support)))
         }
         exit(0)
     } catch {
@@ -596,7 +597,7 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
         let state = try checked(snapshot)
         revision = state["revision"] as! Int
         retryWidget()
-        let html = try Brief.html(with: snapshot)
+        let html = try Brief.html(with: snapshot, appearance: Appearance.load(in: store.support))
         loaded = false
         view.loadHTMLString(html, baseURL: nil)
     }
@@ -622,6 +623,16 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
                 return
             }
             let disk=try store.read(selection)
+            if action == "appearance", let raw = request?["json"] {
+                let prefs = try JSONDecoder().decode(Appearance.self, from: Data(raw.utf8))
+                try prefs.save(in: store.support)
+                retryWidget()
+                replyHandler(true,nil);return
+            }
+            if action == "calendar", let id = request?["id"], disk == snapshot,
+               let event = try SharedList.read(disk).events?[id], let url = event.destination {
+                replyHandler(testing || NSWorkspace.shared.open(url), nil);return
+            }
             if testing, action == "stageFixture" {
                 let base = try store.suggestionQueue(selection).token(selection, disk, suggestionTime)
                 let items: [SuggestionRequest.Input] = [

@@ -154,11 +154,19 @@ struct SuggestionQueue: Codable {
         let rows = Array(list.groups.joined())
         let ids = Set(list.deleted + rows.map(\.id))
         let titles = Set(rows.map { Suggestion.normalize($0.title) })
+        let booked = (list.events ?? [:]).values.compactMap { event -> DateInterval? in
+            guard !event.cancelled, let start = event.start, let end = event.end else { return nil }
+            return DateInterval(start: Date(timeIntervalSince1970: Double(start)), end: Date(timeIntervalSince1970: Double(end)))
+        }
         var result = [Entry]()
         for var entry in entries {
             guard !ids.contains(entry.id), !titles.contains(entry.item.normalized),
                   seen[entry.evidence]?.dismissed == false else { continue }
-            entry.item.slots = try entry.item.slots.filter { try entry.item.interval($0).start > now && now.timeIntervalSince(stagedAt) < 7200 }
+            entry.item.slots = try entry.item.slots.filter {
+                let slot = try entry.item.interval($0)
+                return slot.start > now && now.timeIntervalSince(stagedAt) < 7200 &&
+                    !booked.contains { $0.start < slot.end && slot.start < $0.end }
+            }
             result.append(entry)
             if result.count == 3 { break }
         }

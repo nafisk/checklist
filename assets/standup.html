@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="en" data-mode="System" data-local-events="false"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Checklist</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
 <style>
@@ -217,7 +217,7 @@ html.local {
 .slots button{font-size:12px;flex:1;border:var(--hair);white-space:nowrap}
 .times{border-top:var(--hair);margin-top:9px;padding:8px 0 10px;gap:8px}
 .times label{flex:1;min-width:0}
-.times input{display:block;box-sizing:border-box;width:100%;min-width:0;margin-top:4px;font:13px var(--font-sans);padding:4px 5px;border:var(--hair);border-radius:6px;background:var(--background);color:var(--foreground)}
+.times input,.picker .eventURL{display:block;box-sizing:border-box;width:100%;min-width:0;margin-top:4px;font:13px var(--font-sans);padding:4px 5px;border:var(--hair);border-radius:6px;background:var(--background);color:var(--foreground)}
 .times input::-webkit-calendar-picker-indicator{cursor:pointer}
 .picker .note{font-size:11.5px;color:var(--soft);margin:0 0 7px;overflow-wrap:anywhere}
 .picker .note.invalid{color:var(--destructive)}
@@ -257,6 +257,21 @@ dialog label span{flex:1}
 dialog select{font:inherit;color:inherit;background:var(--secondary);border:1px solid var(--border);padding:4px;border-radius:6px;max-width:48%}
 dialog .actionsBar{position:sticky;bottom:-18px;display:flex;justify-content:flex-end;gap:12px;padding:14px 0;background:var(--popover)}
 dialog button.primary{color:var(--background);background:var(--standup-accent);padding:6px 12px;border-radius:8px}
+html[data-theme]{background:var(--background);--popover:var(--background);--ring:var(--standup-accent);--chart-2:var(--standup-accent);--chart-4:var(--standup-accent)}
+#appearance{display:flex;align-items:center;gap:var(--check-spacing);flex-wrap:wrap}
+#appearance select{font:inherit;color:var(--foreground);border:1px solid var(--border);background:var(--secondary);border-radius:6px;padding:3px 6px}
+.when.linked{color:var(--standup-accent);cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+footer{flex-wrap:wrap;gap:var(--check-spacing)}
+.suggested{border-radius:var(--check-radius)}
+@media(min-width:561px){.local .row .name{font-size:var(--check-body)}.local .when{font-size:var(--check-detail)}}
+/* palette */
+:root{--check-spacing:8px;--check-body:16px;--check-detail:13px;--check-radius:10px;}
+html[data-theme="Graphite"]{color-scheme:dark;--background:#1E1E1F;--foreground:#F4F4F5;--muted-foreground:#B3B3BA;--border:#3C3C41;--secondary:#29292D;--standup-accent:#009AFF;}
+@media(prefers-color-scheme:dark){html[data-theme="System"]{color-scheme:dark;--background:#1E1E1F;--foreground:#F4F4F5;--muted-foreground:#B3B3BA;--border:#3C3C41;--secondary:#29292D;--standup-accent:#009AFF;}}
+html[data-theme="Midnight"]{color-scheme:dark;--background:#101D30;--foreground:#EDF5FF;--muted-foreground:#A8BED6;--border:#30455F;--secondary:#1A2D46;--standup-accent:#55B5FF;}
+html[data-theme="Daylight"]{color-scheme:light;--background:#FCFDFF;--foreground:#192332;--muted-foreground:#556375;--border:#D7DFE9;--secondary:#EDF2F8;--standup-accent:#0069B4;}
+@media(prefers-color-scheme:light){html[data-theme="System"]{color-scheme:light;--background:#FCFDFF;--foreground:#192332;--muted-foreground:#556375;--border:#D7DFE9;--secondary:#EDF2F8;--standup-accent:#0069B4;}}
+/* end palette */
 </style></head>
 <body>
 <header><h1></h1><div id="progress" aria-live="polite"></div></header>
@@ -266,10 +281,46 @@ dialog button.primary{color:var(--background);background:var(--standup-accent);p
 <div hidden id="daybar"><span></span> <button></button></div>
 <dialog id="review"></dialog>
 <main></main>
-<footer><span>Drag to move · ET</span><button id="undo" hidden>Undo delete</button><button hidden id="undoDay">Undo day</button><button hidden id="retry">Retry save</button><span id="status" role="status"></span></footer>
+<footer><span>Drag to move · ET</span><span id="appearance" hidden>
+<select id="theme" aria-label="Theme"><option>System</option><option>Graphite</option><option>Midnight</option><option>Daylight</option></select>
+<select id="zone" aria-label="Calendar times"><option value="et">Events · ET</option><option value="local">Events · Device time</option></select></span><button id="undo" hidden>Undo delete</button><button hidden id="undoDay">Undo day</button><button hidden id="retry">Retry save</button><span id="status" role="status"></span></footer>
 <div id="marker" hidden></div><div class="sr" role="status"></div>
 <script type="application/json" id="brief">{"date":null,"groups":[[],[],[]]}</script>
 <script>
+/* clock */
+// Shared by the browser and the self-contained Mac HTML. Keep original strings for edits.
+function clockLabel(raw){
+ const parts=raw.trim().toUpperCase().split(/\s*[-–—]\s*/);
+ if(parts.length>2)return raw;
+ const parsed=parts.map(s=>s.match(/^(\d{1,2})(?::([0-5]\d))?\s*(AM|PM)?$/));
+ if(parsed.some(p=>!p))return raw;
+ const values=parsed.map((p,i)=>{
+  const h=+p[1],m=+(p[2]||0),suffix=p[3]||(!i&&parsed[1]?.[3]);
+  if(suffix){
+   if(h<1||h>12)return null;
+   return (h%12+(suffix==='PM'?12:0))*60+m;
+  }
+  return p[2]&&h<24?h*60+m:null;
+ });
+ if(values.includes(null))return raw;
+ if(!parsed[0][3]&&parsed[1]?.[3]&&values[0]>values[1])values[0]=(values[0]+720)%1440;
+ return values.map(v=>(Math.floor(v/60)%12||12)+(v%60?':'+String(v%60).padStart(2,'0'):'')+(v<720?' AM':' PM')).join('–');
+}
+function calendarURL(raw){
+ return typeof raw==='string'&&raw.length<=2048&&/^https:\/\/(?:calendar|www)\.google\.com\/calendar\/(?:u\/\d+\/)?(?:event\?eid=[A-Za-z0-9_=%+.-]+|r\/eventedit\/[A-Za-z0-9_=%+.-]+)(?:[?&][A-Za-z0-9_=%+&.-]+)?$/.test(raw)?raw:null;
+}
+function eventLabel(raw,event,local){
+ if(event?.cancelled)return 'Canceled';
+ if(local&&event?.start&&raw===event.time){
+  const fmt=new Intl.DateTimeFormat('en-US',{hour:'numeric',minute:'2-digit',hour12:true});
+  const label=t=>fmt.format(new Date(t*1000)).replace(':00','').replace(/\s+/g,' ');
+  const zone=new Intl.DateTimeFormat('en-US',{timeZoneName:'short'}).formatToParts(new Date(event.start*1000)).find(x=>x.type==='timeZoneName').value;
+  const day=new Intl.DateTimeFormat('sv-SE').format(new Date(event.start*1000));
+  return (day===event.day?'':day.slice(5)+' ')+label(event.start)+(event.end?'–'+label(event.end):'')+' '+zone;
+ }
+ return clockLabel(raw);
+}
+/* end clock */
 const data=JSON.parse(document.querySelector('#brief').textContent);
 const main=document.querySelector('main'), marker=document.querySelector('#marker');
 const make=(tag,parent,cls='',value='')=>{
@@ -315,13 +366,32 @@ document.getElementById('proposal').onclick=()=>bridge?.postMessage({action:'rev
 const statusLine=document.getElementById('status');
 if(bridge||!getComputedStyle(document.documentElement).getPropertyValue('--font-sans').trim())document.documentElement.classList.add('local');
 statusLine.textContent=bridge?'Saved on this Mac':'Preview only · Edit in Checklist to save';
+const root=document.documentElement,theme=document.querySelector('#theme'),zone=document.querySelector('#zone');
+let events=data.events||{},preferences={theme:root.dataset.mode,localEvents:root.dataset.localEvents==='true'};
+function paint(){
+ root.dataset.theme=theme.value=preferences.theme;
+ zone.value=preferences.localEvents?'local':'et';
+ for(const button of main.querySelectorAll('.when'))button.refreshTime?.();
+}
+paint();
+document.querySelector('#appearance').hidden=!bridge;
+theme.onchange=zone.onchange=async()=>{
+ const value={theme:theme.value,localEvents:zone.value==='local'};
+ theme.disabled=zone.disabled=true;
+ try{
+  await bridge.postMessage({action:'appearance',json:JSON.stringify(value)});
+  preferences=value;
+ }catch{warn('Appearance could not be saved.')}
+ finally{paint();theme.disabled=zone.disabled=false}
+};
 let revision=data.revision||0, pending=Promise.resolve(), serial=0;
 const deleted=new Set(data.deleted||[]);
 const undo=document.getElementById('undo'), removals=[];
 function state(){
- return {date,revision,deleted:[...deleted],groups:lists.map(l=>Array.from(l.children,r=>[
+ const active=Object.fromEntries(Object.entries(events).filter(([id])=>!deleted.has(id)));
+ return {date,revision,deleted:[...deleted],...(Object.keys(active).length?{events:active}:{}),groups:lists.map(l=>Array.from(l.children,r=>[
   r.querySelector('.name').textContent,r.querySelector('[type=checkbox]').checked,
-  r.querySelector('.day').dataset.value,r.querySelector('.when').textContent,r.dataset.id
+  r.querySelector('.day').dataset.value,r.querySelector('.when').dataset.raw,r.dataset.id
  ]))};
 }
 // The editor owns its draft. The native bridge owns the on-disk revision.
@@ -368,6 +438,7 @@ async function prepareQuit(){
 }
 function resumeEditor(){closing=false;document.body.inert=false}
 function showList(next){
+ events=next.events||{};
  forgetDay();
  setDay(next.date);
  revision=next.revision;baseline=next;
@@ -441,10 +512,11 @@ function resolveChanges(disk){
  const describe=x=>x ? [x.row[0],x.row[1]?'done':'open',x.row[2],x.row[3],['Past','Today','Upcoming'][x.i]+' #'+(x.j+1)].filter(Boolean).join(' · ') : 'Removed';
  for(const id of new Set([...old.keys(),...local.keys()])){
   const before=old.get(id), after=local.get(id), current=remote.get(id);
-  if(JSON.stringify(before)===JSON.stringify(after)||JSON.stringify(after)===JSON.stringify(current))continue;
+  const sameLink=JSON.stringify(mine.events?.[id])===JSON.stringify(baseline.events?.[id]);
+  if(sameLink&&(JSON.stringify(before)===JSON.stringify(after)||JSON.stringify(after)===JSON.stringify(current)))continue;
   const line=make('label',review), box=make('input',line);box.type='checkbox';
-  make('span',line,'','Use mine — '+describe(after)+' · Saved — '+describe(current));
-  chosen.push({id,after,box});
+  make('span',line,'','Use mine — '+describe(after)+(sameLink?'':' · Calendar link edited')+' · Saved — '+describe(current));
+  chosen.push({id,after,box,sameLink});
  }
  finishReview('Confirm selection',async()=>{
   const result=structuredClone(disk), tombstones=new Set(result.deleted);
@@ -456,7 +528,15 @@ function resolveChanges(disk){
    if(!after){tombstones.add(id);continue}
    tombstones.delete(id);result.groups[after.i].splice(after.j,0,after.row);
   }
+  for(const {id,after,sameLink} of edits){
+   if(after&&(!sameLink||!remote.has(id))){
+    result.events??={};
+    if(mine.events?.[id])result.events[id]=mine.events[id];
+    else delete result.events[id];
+   }
+  }
   result.deleted=[...tombstones];
+  if(result.events)for(const id of tombstones)delete result.events[id];
   if(edits.length)result.revision++;
   const ok=await bridge.postMessage(edits.length?{action:'resolve',json:JSON.stringify(result)}:{action:'adopt'});
   if(!ok)throw Error('List changed again. Review the latest version.');
@@ -610,7 +690,7 @@ function prettyTime(t){
  return (+h%12||12)+(m==='00'?'':':'+m)+(+h<12?' AM':' PM');
 }
 let activePicker=null,preferredMode='Calendar';
-function schedulePicker(host,weekday,previous,group,apply,close,mode=preferredMode){
+function schedulePicker(host,weekday,previous,group,apply,close,mode=preferredMode,existingURL){
  const picker=make('div',host,'picker');
  picker.setAttribute('role','dialog');picker.setAttribute('aria-label','Set task date and time');
  let selected=initialDay(weekday,group);
@@ -640,20 +720,27 @@ function schedulePicker(host,weekday,previous,group,apply,close,mode=preferredMo
   field.type='time';field.value=value;field.oninput=refresh;return field;
  }
  const from=timeInput('Start · ET',parsed),until=timeInput('End · optional',end);
+ const link=make('input',picker,'eventURL');
+ link.type='url';link.maxLength=2048;link.autocomplete='off';link.spellcheck=false;
+ link.placeholder='Google Calendar event link (optional)';
+ link.setAttribute('aria-label',link.placeholder);
+ link.hidden=existingURL===undefined;
+ link.value=existingURL||'';link.oninput=refresh;
  const note=make('div',picker,'note');note.setAttribute('role','status');
  const foot=make('div',picker,'foot');
- button(foot,'Clear',()=>apply('',''),'clear');
+ button(foot,'Clear',()=>apply('','',''),'clear');
  button(foot,'Cancel',()=>close(true));
  const save=button(foot,'Set',()=>{
   if(!refresh())return;
   const changedTime=from.value!==parsed||until.value!==end;
   let time=previous;
   if(changedTime)time=prettyTime(from.value)+(until.value?' – '+prettyTime(until.value):'');
-  apply(selected,time);
+  apply(selected,time,link.value.trim());
  },'apply');
  let reposition=()=>{};
  function refresh(){
   const error=from.validity.badInput||until.validity.badInput?'Finish entering the time.':
+    link.value.trim()&&!calendarURL(link.value.trim())?'Use a Google Calendar event URL.':
     !selected?'Choose a day.':until.value&&!from.value?'Choose a start time.':
     until.value&&until.value<=from.value?'End must be after start.':'';
   note.classList.toggle('invalid',!!error);
@@ -714,20 +801,25 @@ function openPicker(anchor,row,commit){
  if(row.classList.contains('scheduling')){activePicker?.(true);return}
  activePicker?.();
  const prev=row.querySelector('.day').dataset.value;
- const oldTime=row.querySelector('.when').textContent;
+ const oldTime=row.querySelector('.when').dataset.raw;
  const group=lists.indexOf(row.parentElement);
- const {picker,onSize}=schedulePicker(document.body,prev,oldTime,group,(value,time)=>{
+ const id=row.dataset.id,oldLink=events[id]?.url||'';
+ const {picker,onSize}=schedulePicker(document.body,prev,oldTime,group,(value,time,url)=>{
   close(true);
   const newDay=value!==initialDay(prev,group);
   const day=value&&(!newDay&&prev?prev:value);
-  if(day===prev&&time===oldTime)return;
+  if(day===prev&&time===oldTime&&url===oldLink)return;
+  if(bridge&&url!==oldLink){
+   if(url)events[id]={url,day:value,time,cancelled:false};
+   else delete events[id];
+  }
   commit(day,time);
   if(value&&newDay){
    const destination=lists[value<date?0:value===date?1:2];
    if(row.parentElement!==destination)destination.append(row);
   }
   changed();row.scrollIntoView({block:'nearest'});anchor.focus({preventScroll:true});
- },close);
+ },close,preferredMode,bridge?oldLink:undefined);
  row.classList.add('scheduling');
  function position(){
   picker.style.maxHeight=Math.max(100,innerHeight-16)+'px';
@@ -754,6 +846,7 @@ function openPicker(anchor,row,commit){
 function addRow(list,[name,done,day='',time='',id]){
   const row=make('div',list,'row');
   row.dataset.id=id||Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-');
+  id=row.dataset.id;
   const grip=make('button',row,'grip');
   grip.title='Drag to move, or use the up and down arrow keys';
   grip.setAttribute('aria-label','Move '+name+' with arrow keys');
@@ -768,8 +861,29 @@ function addRow(list,[name,done,day='',time='',id]){
   function update(title,weekday,timing){
    label.textContent=title;box.setAttribute('aria-label',title);
    dow.dataset.value=weekday;dow.textContent=displayDay(weekday);dow.hidden=!weekday;
-   when.textContent=timing;when.hidden=!timing;
+   when.dataset.raw=timing;
    dow.title=when.title=calendar.title='Set date and time for '+title+(weekday?' · '+weekday:'');
+   const event=bridge&&Object.hasOwn(events,id)?events[id]:null;
+   const linked=calendarURL(event?.url);
+   when.classList.remove('linked');when.removeAttribute('aria-label');when.onclick=calendar.onclick;
+   when.refreshTime=()=>{
+    let value=eventLabel(timing,event,preferences.localEvents);
+    if(linked&&!event.cancelled&&(event.day!==initialDay(weekday,lists.indexOf(list))||event.time!==timing)){
+     value=(clockLabel(timing)||'Task')+' · Check event';
+    }
+    when.textContent=linked?(value||'Calendar')+' ↗':value;
+    when.hidden=!when.textContent;
+   };
+   when.refreshTime();
+   if(linked){
+    when.classList.add('linked');
+    when.title='Open Google Calendar · '+event.day+' · '+clockLabel(event.time)+' ET';
+    when.setAttribute('aria-label',when.title);
+    when.onclick=async()=>{
+     try{if(!await bridge.postMessage({action:'calendar',id}))throw Error()}
+     catch{warn('Could not open this event. Refresh the saved list.')}
+    };
+   }
    calendar.setAttribute('aria-label',calendar.title);
    grip.setAttribute('aria-label','Move '+title+' with arrow keys');
    edit.title='Edit '+title;remove.title='Delete '+title;
@@ -791,7 +905,7 @@ function addRow(list,[name,done,day='',time='',id]){
     const next=save&&input.value.trim()||label.textContent;
     const different=next!==label.textContent;
     input.onblur=null;input.remove();label.hidden=false;row.classList.remove('editing');
-    update(next,dow.dataset.value,when.textContent);
+    update(next,dow.dataset.value,when.dataset.raw);
     if(different){changed();announce('Task edited')}
    }
    input.onblur=()=>end(true);

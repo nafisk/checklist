@@ -29,6 +29,12 @@ final class ChecklistUITests: XCTestCase {
         verify("Open", "01-added")
         row.tap()
         verify("Done", "02-completed")
+        app.buttons["List options"].tap()
+        let options = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Theme'")).firstMatch
+        if options.waitForExistence(timeout: 2) { options.tap() }
+        let midnight = app.buttons["Midnight"]
+        XCTAssertTrue(midnight.waitForExistence(timeout: 4))
+        midnight.tap()
         app.terminate()
         app.launch()
         XCTAssertTrue(row.waitForExistence(timeout: 10))

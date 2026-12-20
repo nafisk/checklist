@@ -9,6 +9,8 @@
 /* Begin PBXBuildFile section */
 		14493571D56561C506855346 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 63B81A07F3FC212A10ABA65F /* Foundation.framework */; };
 		2E337A602F2E9D14071E3B5B /* MobileStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 675A2A7DF51E04875CB433BD /* MobileStore.swift */; };
+		71010A602F2E9D14071E3B5B /* Appearance.swift in Sources */ = {isa = PBXBuildFile; fileRef = 71012A7DF51E04875CB433BD /* Appearance.swift */; };
+		71000A602F2E9D14071E3B5B /* Palette.swift in Sources */ = {isa = PBXBuildFile; fileRef = 71002A7DF51E04875CB433BD /* Palette.swift */; };
 		2F735BB4A6E3AF06F2BD48A2 /* UITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0FBC085575E972AE555F76E1 /* UITests.swift */; };
 		349694ABA31050C6CC5B2FC0 /* App.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13ABF8CCC89582D8F2760819 /* App.swift */; };
 		379ED5CC01A136A86F475DFF /* SharedList.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81C43A231ACC1DF9C9FFBB3F /* SharedList.swift */; };
@@ -19,6 +21,8 @@
 		B5F70EDA2EE33D6DA087A88C /* Intents.swift in Sources */ = {isa = PBXBuildFile; fileRef = BCFFACFA3CB85433972D4B34 /* Intents.swift */; };
 		C0149599DC42217D9C5BC58A /* Intents.swift in Sources */ = {isa = PBXBuildFile; fileRef = BCFFACFA3CB85433972D4B34 /* Intents.swift */; };
 		CA1784CE2BD6BF0513034AAF /* MobileStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 675A2A7DF51E04875CB433BD /* MobileStore.swift */; };
+		710114CE2BD6BF0513034AAF /* Appearance.swift in Sources */ = {isa = PBXBuildFile; fileRef = 71012A7DF51E04875CB433BD /* Appearance.swift */; };
+		710014CE2BD6BF0513034AAF /* Palette.swift in Sources */ = {isa = PBXBuildFile; fileRef = 71002A7DF51E04875CB433BD /* Palette.swift */; };
 		E28FA01D8ED1A53247FAF81E /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 4058F84F396B827104F5D4BD /* Assets.xcassets */; };
 		F46D297248A31BE8979E1422 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 63B81A07F3FC212A10ABA65F /* Foundation.framework */; };
 /* End PBXBuildFile section */
@@ -60,6 +64,8 @@
 		4058F84F396B827104F5D4BD /* Assets.xcassets */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		63B81A07F3FC212A10ABA65F /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS14.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
 		675A2A7DF51E04875CB433BD /* MobileStore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MobileStore.swift; sourceTree = "<group>"; };
+		71012A7DF51E04875CB433BD /* Appearance.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Appearance.swift; sourceTree = "<group>"; };
+		71002A7DF51E04875CB433BD /* Palette.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Palette.swift; sourceTree = "<group>"; };
 		73C2AA7221D291068DD6F21E /* ChecklistUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ChecklistUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		795DD5F57613FF38F4F69598 /* Checklist.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Checklist.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		80F38D5E9C80927E45D56B01 /* Widget.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Widget.swift; sourceTree = "<group>"; };
@@ -129,6 +135,8 @@
 				AC466A03AF429C130C50DABB /* Frameworks */,
 				81C43A231ACC1DF9C9FFBB3F /* SharedList.swift */,
 				675A2A7DF51E04875CB433BD /* MobileStore.swift */,
+				71012A7DF51E04875CB433BD /* Appearance.swift */,
+				71002A7DF51E04875CB433BD /* Palette.swift */,
 				BCFFACFA3CB85433972D4B34 /* Intents.swift */,
 				13ABF8CCC89582D8F2760819 /* App.swift */,
 				80F38D5E9C80927E45D56B01 /* Widget.swift */,
@@ -255,6 +263,8 @@
 			files = (
 				379ED5CC01A136A86F475DFF /* SharedList.swift in Sources */,
 				2E337A602F2E9D14071E3B5B /* MobileStore.swift in Sources */,
+				71010A602F2E9D14071E3B5B /* Appearance.swift in Sources */,
+				71000A602F2E9D14071E3B5B /* Palette.swift in Sources */,
 				B5F70EDA2EE33D6DA087A88C /* Intents.swift in Sources */,
 				349694ABA31050C6CC5B2FC0 /* App.swift in Sources */,
 			);
@@ -274,6 +284,8 @@
 			files = (
 				6BD430D525B8738B88348A13 /* SharedList.swift in Sources */,
 				CA1784CE2BD6BF0513034AAF /* MobileStore.swift in Sources */,
+				710114CE2BD6BF0513034AAF /* Appearance.swift in Sources */,
+				710014CE2BD6BF0513034AAF /* Palette.swift in Sources */,
 				C0149599DC42217D9C5BC58A /* Intents.swift in Sources */,
 				47011AC8257864E3E4C4BC1D /* Widget.swift in Sources */,
 			);

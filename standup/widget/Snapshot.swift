@@ -10,6 +10,7 @@ struct Snapshot: Codable {
         let done: Bool
         let day: String
         let time: String
+        var event: CalendarEvent?
         var token: String?
         var actionID: UUID?
         var completionURL: URL? {
@@ -19,6 +20,7 @@ struct Snapshot: Codable {
             self.title=title;self.done=done;self.day=day;self.time=time
         }
     }
+    var appearance: Appearance?
     var selectionID: UUID?
     let date: String
     var groups: [[Item]]
@@ -46,12 +48,16 @@ struct Snapshot: Codable {
 
     static func filtered(_ state:[String:Any]) throws -> Snapshot {
         guard let date=state["date"] as? String,let groups=state["groups"] as? [[[Any]]],groups.count==3 else {throw CocoaError(.fileReadCorruptFile)}
+        let events = try state["events"].map {
+            try JSONDecoder().decode([String:CalendarEvent].self, from: JSONSerialization.data(withJSONObject: $0))
+        }
         return Snapshot(date:date,groups:try groups.map { rows in
             try rows.map { values in
                 guard values.count==5,let title=values[0] as? String,let done=values[1] as? Bool,
                       let day=values[2] as? String,let time=values[3] as? String else {throw CocoaError(.fileReadCorruptFile)}
                 guard let id=values[4] as? String else {throw CocoaError(.fileReadCorruptFile)}
                 var item=Item(title,done,day,time)
+                item.event = events?[id]
                 let identity=try JSONEncoder().encode([date,id,title,day,time,done ? "1":"0"])
                 item.token=Data(SHA256.hash(data:identity)).base64EncodedString()
                 return item

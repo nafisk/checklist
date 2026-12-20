@@ -5,6 +5,7 @@ struct Entry: TimelineEntry {
     let date: Date
     var state: MobileState?
     var cached = false
+    var appearance = Appearance()
 }
 
 struct Provider: TimelineProvider {
@@ -15,8 +16,10 @@ struct Provider: TimelineProvider {
     }
     func getSnapshot(in context: Context, completion: @escaping (Entry) -> Void) {
         if context.isPreview { completion(placeholder(in: context)); return }
-        let snapshot = try? MobileStore.shared().lastKnown()
-        completion(Entry(date: Date(), state: snapshot, cached: snapshot?.bookmark != nil))
+        let store = try? MobileStore.shared()
+        let snapshot = try? store?.lastKnown()
+        completion(Entry(date: Date(), state: snapshot, cached: snapshot?.bookmark != nil,
+                         appearance: store.map { Appearance.load(in: $0.folder) } ?? Appearance()))
     }
     func getTimeline(in context: Context, completion: @escaping (Timeline<Entry>) -> Void) {
         getSnapshot(in: context) { entry in
@@ -27,21 +30,25 @@ struct Provider: TimelineProvider {
 
 struct ChecklistCard: View {
     @Environment(\.widgetFamily) private var family
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.dynamicTypeSize) private var textSize
     let entry: Entry
+    private var palette: Palette { entry.appearance.theme.palette(scheme) }
     var body: some View {
         VStack(alignment: .leading, spacing: 9) {
             if let state = entry.state, let list = try? state.list {
                 let rows = list.groups[1]
-                let limit = family == .systemSmall ? 2 : family == .systemMedium ? 3 : 8
+                let limit = max(1,(family == .systemSmall ? 2 : family == .systemMedium ? 3 : 8) / (textSize >= .xxLarge ? 2 : 1))
                 HStack {
                     Text(entry.cached ? "Cached" : (list.date == SharedList.today() ? "Today" : list.date)).bold()
                     Spacer()
-                    Text("\(rows.filter(\.done).count)/\(rows.count)").foregroundStyle(.blue)
+                    Text("\(rows.filter(\.done).count)/\(rows.count)").foregroundStyle(palette.accent)
                 }
+                Rectangle().fill(palette.line).frame(height: 1)
                 ForEach(rows.prefix(limit)) { row in
                     HStack(spacing: 7) {
                         let icon = Image(systemName: row.done ? "checkmark.square.fill" : "square")
-                            .foregroundStyle(row.done ? Color.blue : Color.secondary)
+                            .foregroundStyle(row.done ? palette.accent : palette.muted)
                         Group {
                             if entry.cached {
                                 Button(intent: SharedCompletion(row.id, token: state.token)) { icon }
@@ -49,16 +56,25 @@ struct ChecklistCard: View {
                                 Button(intent: CompleteItem(row.id, token: state.token)) { icon }
                             }
                         }.buttonStyle(.plain).accessibilityLabel(row.done ? "Reopen " + row.title : "Complete " + row.title)
-                        Text(row.title).lineLimit(1).foregroundStyle(row.done ? Color.blue : Color.primary)
+                        Text(row.title).lineLimit(1).foregroundStyle(row.done ? palette.accent : palette.ink)
                         Spacer(minLength: 0)
-                        if family != .systemSmall { Text(row.time).foregroundStyle(.secondary).font(.caption) }
+                        let event = list.events?[row.id]
+                        let time = event?.label(for: row.time, local: entry.appearance.localEvents) ?? TaskClock.label(row.time)
+                        if family != .systemSmall, let url = event?.destination {
+                            Link((time.isEmpty ? "Calendar" : time) + " ↗", destination: url)
+                                .foregroundStyle(palette.accent).font(.caption).lineLimit(1)
+                        } else if !time.isEmpty {
+                            Text(time).foregroundStyle(palette.muted).font(.caption2).lineLimit(1).minimumScaleFactor(0.8)
+                        }
                     }.font(.subheadline)
                 }
                 if rows.isEmpty { Text("No tasks").foregroundStyle(.secondary) }
-                if rows.count > limit { Text("+\(rows.count - limit) more").font(.caption).foregroundStyle(.blue) }
+                if rows.count > limit { Text("+\(rows.count - limit) more").font(.caption).foregroundStyle(palette.accent) }
             } else { Text("Open Checklist to refresh").font(.callout) }
             Spacer(minLength: 0)
-        }.containerBackground(.background, for: .widget)
+        }.foregroundStyle(palette.ink)
+        .environment(\.colorScheme, palette.scheme)
+        .containerBackground(palette.background, for: .widget)
     }
 }
 

@@ -14,11 +14,17 @@ final class BrowserTest: NSObject, WKNavigationDelegate {
         let script = """
         const date = Checklist.today();
         const item = {id:'x',title:'Review project notes',done:false,day:date,time:''};
-        const literal = {...item, id:'y', title:'Check the <b>Example</b> tag'};
+        item.event={url:'https://calendar.google.com/calendar/event?eid=example',time:'14:00',day:date};
+        item.time='14:00';
+        const literal = {...item, id:'y', event:{url:'https://example.com'}, title:'Check the <b>Example</b> tag'};
         list = Checklist.load({version:1,baseRevision:1,baseDigest:'abc',selectionID:'demo',
             savedDate:date,date,groups:[[],[item,literal],[]]});
         render();
         const groups = document.querySelector('#groups');
+        const picker=document.querySelector('#theme');
+        picker.value='Midnight';picker.onchange();
+        if(document.documentElement.dataset.theme!=='Midnight'||groups.querySelectorAll('a').length!==1||
+           !groups.querySelector('a').textContent.includes('2 PM'))throw Error('Bad theme or calendar link');
         if (groups.querySelector('b') || !groups.textContent.includes(literal.title)) throw Error('Expected literal text');
         document.querySelector('#groups input').click();
         document.querySelector('#title').value='Groceries';

@@ -43,9 +43,15 @@ public class WidgetTest extends Instrumentation {
         Bundle result = new Bundle();
         try {
             Context c = getTargetContext();
+            c.getSharedPreferences("appearance",0).edit().putInt("theme",2).commit();
+            if(Appearance.palette(c)!=Palette.Midnight || !Appearance.clock("11:30–12 PM").equals("11:30 AM–12 PM") ||
+               !Appearance.clock("14:00").equals("2 PM"))throw new AssertionError("Theme or time");
             String date = Store.today();
             JSONObject task = new JSONObject().put("title","Review project notes").put("done",false)
                 .put("time","").put("id","example").put("day",date);
+            task.put("event",new JSONObject().put("url","https://calendar.google.com/calendar/event?eid=example"));
+            task.put("time","14:00");
+            if(Appearance.destination(task)==null)throw new AssertionError("Missing link");
             JSONObject base = new JSONObject().put("date",date).put("savedDate",date)
                 .put("baseDigest","sample").put("baseRevision",4).put("version",1).put("selectionID","example")
                 .put("groups",new JSONArray().put(new JSONArray()).put(new JSONArray().put(task)).put(new JSONArray()));

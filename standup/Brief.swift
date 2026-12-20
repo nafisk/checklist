@@ -34,9 +34,11 @@ enum Brief {
         return try JSONSerialization.data(withJSONObject: ["date": date, "groups": groups], options: [.sortedKeys])
     }
 
-    static func html(with json: Data, bundle: Bundle = .main) throws -> String {
+    static func html(with json: Data, appearance: Appearance = Appearance(), bundle: Bundle = .main) throws -> String {
         guard let url = bundle.url(forResource: "standup", withExtension: "html") else { throw InvalidState() }
         let template = try String(contentsOf: url, encoding: .utf8)
+            .replacingOccurrences(of: #"data-mode="System""#, with: "data-mode=\""+appearance.theme.rawValue+"\"", options: .literal, range: nil)
+            .replacingOccurrences(of: #"data-local-events="false""#, with: "data-local-events=\""+String(appearance.localEvents)+"\"")
         let placeholder = #"{"date":null,"groups":[[],[],[]]}"#
         guard template.contains(placeholder) else { throw InvalidState() }
         // A title containing </script> must remain text inside the JSON block.

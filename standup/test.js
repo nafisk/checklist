@@ -1,4 +1,10 @@
 const check=(val,reason)=>{if(!val)throw Error(reason)};
+check(clockLabel('11:30–12 PM')==='11:30 AM–12 PM' && clockLabel('18:00')==='6 PM' && clockLabel('2 hours')==='2 hours','time display');
+if(!revisionOnLoad){
+ theme.value='Midnight';await theme.onchange();
+ check(root.dataset.theme==='Midnight'&&revision===0,'appearance without task save');
+ theme.value='System';await theme.onchange();
+}
 const titleAccent=getComputedStyle(document.querySelector('h1 span')).color;
 check(['rgb(0, 154, 255)','rgb(0, 105, 180)'].includes(titleAccent),'Finder Blue date');
 check(getComputedStyle(document.querySelector('#progress')).color===titleAccent,'matching progress accent');
@@ -9,7 +15,10 @@ check(rules.length===3 && rules.every(rule=>rule.backgroundColor===rules[0].back
 if (revisionOnLoad) {
  check(data.deleted.includes('old') && data.groups[0].length===0,'delete persisted');
  const task=data.groups[2][0];
- check(task[0]==='Changed <example>' && task[1]===true && task[2]==='2026-12-20' && task[3]==='6 PM','edit persisted');
+ check(data.events?.[task[4]]?.url.endsWith('eid=example') && lists[2].querySelector('.when').classList.contains('linked'),'calendar link survived save');
+await lists[2].querySelector('.when').onclick();
+check(revision===revisionOnLoad&&notice.hidden,'event click does not edit');
+check(task[0]==='Changed <example>' && task[1]===true && task[2]==='2026-12-20' && task[3]==='6 PM','edit persisted');
  check(lists[2].querySelector('.name').textContent===task[0],'loaded as text');
  const item=lists[2].firstElementChild;
  item.querySelector('.edit').click();
@@ -135,6 +144,10 @@ document.querySelector('.picker .prev').click();
 document.querySelector('[data-date="2026-12-20"]').click();
 document.querySelector('.modes button').click();
 document.querySelector('[data-time="18:00"]').click();
+const eventURL=document.querySelector('.picker .eventURL');
+eventURL.value='https://calendar.google.com.evil.example/calendar/event?eid=fake';eventURL.oninput();
+check(document.querySelector('.apply').disabled,'reject foreign calendar link');
+eventURL.value='https://calendar.google.com/calendar/event?eid=example';eventURL.oninput();
 document.querySelector('.apply').click();
 await pending;
 check(revision===13 && !statusLine.classList.contains('error'),'save acknowledgment '+revision+' '+statusLine.textContent);

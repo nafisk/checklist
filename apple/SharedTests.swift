@@ -2,6 +2,10 @@ import Foundation
 
 @main enum SharedTests {
     static func main() throws {
+        for (source, expected) in [("13:00","1 PM"),("11:30–12 PM","11:30 AM–12 PM"),
+                                   ("9:00 AM - 10:15 AM","9 AM–10:15 AM"),("2 hours","2 hours"),("","")] {
+            precondition(TaskClock.label(source)==expected)
+        }
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: dir) }
@@ -10,6 +14,16 @@ import Foundation
         let local = try store.read()
         let added = try store.edit(token: local.token) { try $0.add("Buy apples") }
         let id = try added.list.groups[1][0].id
+        let event = CalendarEvent(url:"https://calendar.google.com/calendar/event?eid=example",day:SharedList.today(),time:"9 AM")
+        var linked = try added.list
+        linked.events = [id:event]
+        try linked.toggle(id)
+        let restored = try SharedList.read(JSONEncoder().encode(linked))
+        precondition(restored.events?[id]==event && restored.groups[1][0].done)
+        for bad in ["file:///private/test","https://calendar.google.com@invalid.example/calendar/event?eid=example",
+                    "https://calendar.google.com/calendar/event?eid=foo#bar", "https://calendar.google.com/calendar/settings"] {
+            precondition(CalendarEvent(url:bad,day:SharedList.today(),time:"").destination==nil)
+        }
         let complete = try store.edit(token: added.token) { try $0.toggle(id) }
         let readback = try store.read().list
         precondition(readback.groups[1][0].done && readback.revision == 2)
