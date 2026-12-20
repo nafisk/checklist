@@ -159,8 +159,9 @@ if let command = CommandLine.arguments.dropFirst().first,
             let input = try Brief.displayData(fromInput: FileHandle.standardInput.readDataToEndOfFile())
             let selection = try store.active()
             let saved = try store.read(selection)
-            guard try Brief.displayData(from: saved) == input,
-                  var view = try JSONSerialization.jsonObject(with: input) as? [String: Any] else { throw StorageError.changed }
+            guard try Brief.displayData(from: saved) == input else { throw StorageError.changed }
+            let projected = try Brief.calendarDisplay(saved, appearance: Appearance.load(in: store.support))
+            guard var view = try JSONSerialization.jsonObject(with: projected) as? [String: Any] else { throw InvalidState() }
             if let queue = try? store.suggestionQueue(selection), !queue.generation.hasPrefix("recover-"),
                let projection = try? queue.projection(selection, saved) {
                 view["suggestions"] = projection["items"]
@@ -172,7 +173,10 @@ if let command = CommandLine.arguments.dropFirst().first,
             let input = FileHandle.standardInput.readDataToEndOfFile()
             display = try Brief.displayData(fromInput: input)
         } else {
-            display = try Brief.displayData(from: store.read(store.active()))
+            let saved = try store.read(store.active())
+            display = command == "--export-html"
+                ? try Brief.calendarDisplay(saved, appearance: Appearance.load(in: store.support))
+                : try Brief.displayData(from: saved)
         }
         if command == "--export-json" {
             FileHandle.standardOutput.write(display)

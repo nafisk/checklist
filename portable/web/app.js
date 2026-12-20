@@ -39,7 +39,7 @@ function render() {
       input.onchange=()=>{row.done=input.checked;dirty=true;render();};
       const time = document.createElement('time');
       const url=calendarURL(row.event?.url);
-      const value=eventLabel(row.time,url?row.event:null,$('zone').value==='local');
+      const value=eventLabel(row.time,url?row.event:null,$('zone').value==='local',row.day);
       time.textContent = [i===1?'':row.day,value].filter(Boolean).join(' ');
       label.append(input, row.title, time);
       const line=document.createElement('div');

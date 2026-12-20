@@ -49,7 +49,7 @@ public class WidgetTest extends Instrumentation {
             String date = Store.today();
             JSONObject task = new JSONObject().put("title","Review project notes").put("done",false)
                 .put("time","").put("id","example").put("day",date);
-            task.put("event",new JSONObject().put("url","https://calendar.google.com/calendar/event?eid=example"));
+            task.put("event",new JSONObject().put("url","https://calendar.google.com/calendar/event?eid=example").put("day",date).put("time","14:00"));
             task.put("time","14:00");
             if(Appearance.destination(task)==null)throw new AssertionError("Missing link");
             JSONObject base = new JSONObject().put("date",date).put("savedDate",date)

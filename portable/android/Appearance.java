@@ -61,8 +61,11 @@ final class Appearance {
         if(destination(item)==null)return clock(raw);
         JSONObject event=item.optJSONObject("event");
         if(event.optBoolean("cancelled"))return "Canceled";
+        String day=item.optString("day");
+        if((day.length()==10 && !event.optString("day").equals(day)) ||
+           !clock(raw).equals(clock(event.optString("time"))))return "Check event";
         long start=event.optLong("start",-1),end=event.optLong("end",-1);
-        if(raw.equals(event.optString("time")) && start>=0 && start<=4102444800L &&
+        if(start>=0 && start<=4102444800L &&
                 c.getSharedPreferences("appearance",0).getBoolean("local",false)) {
             ZonedDateTime first=Instant.ofEpochSecond(start).atZone(ZoneId.systemDefault());
             String prefix=first.toLocalDate().toString().equals(event.optString("day"))?"":first.toLocalDate().toString().substring(5)+" ";

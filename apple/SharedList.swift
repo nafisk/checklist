@@ -179,9 +179,14 @@ struct CalendarEvent: Codable, Equatable, Sendable {
         return end.map { $0 > start && $0 <= start + 86400 } ?? true
     }
 
-    func label(for raw: String, local: Bool) -> String {
+    func differs(from raw: String, day taskDay: String) -> Bool {
+        (taskDay.count == 10 && taskDay != day) || TaskClock.label(raw) != TaskClock.label(time)
+    }
+
+    func label(for raw: String, day taskDay: String, local: Bool) -> String {
         if cancelled { return "Canceled" }
-        guard local, raw == time, let start else { return TaskClock.label(raw) }
+        if differs(from: raw, day: taskDay) { return "Check event" }
+        guard local, let start else { return TaskClock.label(raw) }
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")
         f.timeZone = .autoupdatingCurrent

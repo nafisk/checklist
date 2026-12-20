@@ -54,7 +54,7 @@ struct ChecklistView: View {
     }
 
     private func task(_ row: TaskRow, group: Int, state: MobileState, event: CalendarEvent?) -> some View {
-        let clock = event?.label(for: row.time, local: appearance.localEvents) ?? TaskClock.label(row.time)
+        let clock = event?.label(for: row.time, day: row.day, local: appearance.localEvents) ?? TaskClock.label(row.time)
         let subtitle = [group == 1 ? "" : row.day, clock].filter { !$0.isEmpty }.joined(separator: " ")
         return HStack(spacing: Palette.spacing) {
             Button {

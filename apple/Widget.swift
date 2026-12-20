@@ -59,7 +59,7 @@ struct ChecklistCard: View {
                         Text(row.title).lineLimit(1).foregroundStyle(row.done ? palette.accent : palette.ink)
                         Spacer(minLength: 0)
                         let event = list.events?[row.id]
-                        let time = event?.label(for: row.time, local: entry.appearance.localEvents) ?? TaskClock.label(row.time)
+                        let time = event?.label(for: row.time, day: row.day, local: entry.appearance.localEvents) ?? TaskClock.label(row.time)
                         if family != .systemSmall, let url = event?.destination {
                             Link((time.isEmpty ? "Calendar" : time) + " ↗", destination: url)
                                 .foregroundStyle(palette.accent).font(.caption).lineLimit(1)
