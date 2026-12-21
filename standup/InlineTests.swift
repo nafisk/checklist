@@ -4,7 +4,7 @@ import WebKit
 // Exercise the agent's HTML without a native save bridge or access to a live list.
 @MainActor
 final class InlineTests: NSObject, WKNavigationDelegate {
-    let web = WKWebView(frame: NSRect(x: 0, y: 0, width: 720, height: 710))
+    let web = WKWebView(frame: NSRect(x: 0, y: 0, width: 720, height: 785))
     let folder = URL(fileURLWithPath: CommandLine.arguments[1])
 
     func run() throws {
@@ -12,7 +12,7 @@ final class InlineTests: NSObject, WKNavigationDelegate {
         let fixture = #"""
         {"date":"2026-12-21","previewDate":"2026-12-21","groups":[
           [["Send the weekly notes",true,"Sun","5 PM"]],
-          [["Review the project timeline",false,"Mon","12:30 PM"],["Book a bike tune-up",false,"",""]],
+          [["Review the project timeline",false,"Mon","12:30 PM",[{"title":"Check milestones","done":true},{"title":"Share dates","done":false}]],["Book a bike tune-up",false,"",""]],
           [["Pick up groceries",false,"Wed","6 PM"],["Team check-in",false,"Tue","10 AM"],
            ["Return the library books",false,"2026-12-22",""],["Call the bike shop",false,"Fri","2 PM"],
            ["Plan the next workshop",false,"2026-12-29","11 AM"]]],
@@ -28,10 +28,9 @@ final class InlineTests: NSObject, WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         let script = """
-        const picker=document.getElementById('layout');
-        picker.value='double';await picker.onchange();
+        await checklistHost.setLayout('double');
         if(getComputedStyle(document.querySelector('main')).columnCount!=='2')throw Error('Two columns');
-        picker.value='single';await picker.onchange();
+        await checklistHost.setLayout('single');
         if(getComputedStyle(document.querySelector('main')).columnCount==='2')throw Error('Single column');
         const sections=[...document.querySelectorAll('section:not([hidden])')];
         const labels=sections.map(s=>s.querySelector('h2').firstChild.textContent);
@@ -43,6 +42,8 @@ final class InlineTests: NSObject, WKNavigationDelegate {
           const add=section.querySelector('.add'), date=section.querySelector('small');
           if(add.getBoundingClientRect().left<date.getBoundingClientRect().right)throw Error('Capture position');
         }
+        const steps=sections[0].querySelectorAll('.checkpoint');
+        if(steps.length!==2||!steps[0].querySelector('input').checked)throw Error('Missing checkpoints');
         const section=sections[1], form=section.querySelector('form');
         section.querySelector('.add').click();
         form.querySelector('input').value='Temporary';

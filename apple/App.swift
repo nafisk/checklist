@@ -127,6 +127,10 @@ struct ChecklistView: View {
                                 if list.groups[group].isEmpty { Text("No tasks").foregroundStyle(.secondary) }
                                 ForEach(list.groups[group]) { row in
                                     task(row, group: group, state: state, list: list)
+                                    ForEach(row.checkpoints) { step in
+                                        task(step.displayRow, group: group, state: state, list: list)
+                                            .padding(.leading, 26)
+                                    }
                                 }
                             }.listRowBackground(palette.panel)
                         }

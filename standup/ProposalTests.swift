@@ -89,6 +89,15 @@ import AppKit
         edit["done"] = true
         edit["day"] = "2099-12-31"
         edit["time"] = "3 PM"
+        var withSteps = try SharedList.read(after)
+        let step = Checkpoint(id: "step-one", title: "Retain this step", done: true)
+        withSteps.groups[1][1].checkpoints = [step]
+        let source = try withSteps.encoded()
+        let moved = try Proposal(payload(source, [edit]), selection: list, before: source)
+        let movedList = try SharedList.read(moved.result)
+        precondition(movedList.groups[2][0].checkpoints == [step])
+        withSteps.groups[1][0].checkpoints = [step]
+        rejects { _ = try SharedList.read(withSteps.encoded()) }
         let changes = try payload(after, [edit])
         let preview = try Proposal(changes, selection: list, before: after)
         let candidate = try checked(preview.result)["groups"] as! [[[Any]]]

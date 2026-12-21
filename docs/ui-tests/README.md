@@ -54,15 +54,21 @@ Review images before sharing. Publish only the named captures from synthetic run
 
 ## Suggested tasks on Mac
 
-The WebKit test selects two ideas, clears the second time, and captures this frame before approval. It verifies that progress stays unchanged until approval, saves both open tasks on their own dates, dismisses a third idea and reverses the batch.
+The WebKit test selects two ideas, clears the second time, and captures this frame before approval. It verifies that the list stays unchanged until approval, saves both open tasks on their own dates, dismisses a third idea and reverses the batch.
 
 ![Suggested tasks in the Mac editor](suggestions.png)
 
 ## Column choices
 
-Click the rectangle beside the progress badge to switch layouts. This one-column example uses the same list as the Graphite widget below. The test also checks that a second click on the old widget cannot overwrite a newer selection.
+Use **View → Layout** in the Mac app. The test changes the layout from the app menu, checks the widget snapshot and verifies that the task file stays byte-for-byte identical.
 
 ![Extra Large widget in one column](single.png)
+
+## Checkpoints
+
+The widget shows two steps below a task. The tests check sibling taps, repeated taps, independent completion, editing, undo and export without IDs.
+
+![Two indented checkboxes under a scheduled task](checkpoints.png)
 
 ## Daily sections
 
@@ -70,7 +76,7 @@ The inline preview uses a fictional Monday. Tuesday appears twice because the tw
 
 ![Inline checklist with bulleted suggestions and separate dates](inline.png)
 
-The Extra Large desktop widget has 24 tasks for today in this example. The first page fits 22. Click **1/2 ›** to see the remaining two. The layout tests follow every page and check that each task appears exactly once.
+The Extra Large desktop widget has 24 tasks for today in this example. The first page fits 22. Click **+2 more ›** to see the remaining two. The layout tests follow every page and check that each task appears exactly once.
 
 ![Extra Large widget with two columns under Today](wide-today.png)
 

@@ -12,14 +12,12 @@ private func writeSnapshot(_ selection: Selection) throws {
     var summary = try Snapshot.filtered(SharedList.read(store.read(selection)))
     summary.selectionID = selection.id
     summary.appearance = Appearance.load(in: store.support)
-    summary.layoutID = UUID()
     // URLs carry only a random, single-use row reference. Keep links stable for
     // unchanged rows across refreshes, but retire them on any change to that row.
     var links=[String:UUID]()
     if let data=try? Data(contentsOf:widgetFile),let old=try? JSONDecoder().decode(Snapshot.self,from:data),
        old.selectionID == selection.id {
         if (old.appearance?.layout ?? .auto) == (summary.appearance?.layout ?? .auto) {
-            summary.layoutID = old.layoutID ?? summary.layoutID
             if old.date == summary.date, old.groups.count == 3, old.groups[1].count == summary.groups[1].count {
                 summary.pageStarts = old.pageStarts
             }
@@ -35,26 +33,6 @@ private func writeSnapshot(_ selection: Selection) throws {
         }
     }
     try saveSnapshot(summary)
-}
-
-// The two possible destinations are bound to this widget selection and layout.
-// Replaying an old click cannot reverse a newer choice.
-func changeWidgetLayout(_ url: URL) throws -> ChecklistLayout {
-    let choice: ChecklistLayout = try store.locked {
-        let snapshot = try JSONDecoder().decode(Snapshot.self, from: Data(contentsOf: widgetFile))
-        let selection = try store.active()
-        var prefs = Appearance.load(in: store.support)
-        guard snapshot.selectionID == selection.id,
-              (prefs.layout ?? .auto) == (snapshot.appearance?.layout ?? .auto),
-              let choice = [ChecklistLayout.single, .double].first(where: { snapshot.layoutURL($0) == url })
-        else { throw InvalidState() }
-        prefs.layout = choice
-        try prefs.save(in: store.support)
-        try writeSnapshot(selection)
-        return choice
-    }
-    if !testing { WidgetCenter.shared.reloadTimelines(ofKind: Snapshot.kind) }
-    return choice
 }
 
 func turnWidgetPage(_ url: URL) throws {
@@ -89,8 +67,13 @@ func setCompletion(from url:URL) throws {
     var list = try SharedList.read(bytes)
     let snapshot = try Snapshot.filtered(list)
     for (section, rows) in snapshot.groups.enumerated() {
-        if let index = rows.firstIndex(where: { $0.token == token && $0.done != completed }) {
-            list.groups[section][index].done = completed
+        if let match = rows.first(where: { $0.token == token && $0.done != completed }),
+           let index = match.taskIndex {
+            if let child = match.checkpointIndex {
+                list.groups[section][index].checkpoints[child].done = completed
+            } else {
+                list.groups[section][index].done = completed
+            }
             list.revision += 1
             try store.save(list.encoded(), replacing: bytes, selection: selection, actor: "Widget")
             try publishWidget(selection)

@@ -43,7 +43,15 @@ Use `--export-json` for each brief. If an authorized workflow needs the file loc
 
 These commands run without opening the editor or saving changes. If a render fails, check the exit code and standard error before opening the output. Exported JSON and HTML contain task text. Store them outside Git and review them before sharing.
 
-The three groups are past, today and upcoming, in that order. Each row is `[title, done, day, time]`. Use a Boolean for completion, a weekday or ISO date for the day, and an empty string for a missing day or time. All times use New York time. Omit private task IDs, revisions and deletion records.
+The three groups are past, today and upcoming, in that order. Each row starts with `[title, done, day, time]`. Use a Boolean for completion, a weekday or ISO date for the day, and an empty string for a missing day or time. All times use New York time. Omit private task IDs, revisions and deletion records.
+
+A task with checkpoints has a fifth display field. Keep the steps attached to their parent when preparing a brief.
+
+```json
+["Review timeline", false, "Mon", "11 AM", [{"title":"Check dates","done":true},{"title":"Share notes","done":false}]]
+```
+
+Checkpoints have their own completion state. Use the Mac editor to add or rename them. The proposal API changes parent tasks and preserves their checkpoints.
 
 For a proposed plan, keep the original export and the proposal separate. For review in the app, use the proposal workflow below. A fresh export reflects the last saved edit. A checked task only records a checkbox state. It doesn’t verify that an email was sent or a meeting took place.
 

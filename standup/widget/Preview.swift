@@ -32,8 +32,8 @@ enum Preview {
         let crowded=layout([[checked,open],[checked]+Array(ten.prefix(5)),[open,open,open,.init("Meeting",false,"Sun","11:30–12 PM")]])
         let blocks = crowded.columns.flatMap { $0 }
         precondition(blocks.map(\.group) == [1, 2, 2] && blocks.map(\.indices) == [Array(0..<6), [3], [0,1]])
-        precondition(crowded.hidden == 3 && crowded.step >= 23)
-        precondition(crowded.progress=="Today · 1 of 6" && crowded.next==[2,3])
+        precondition(crowded.remainingToday == 0 && crowded.step >= 23)
+        precondition(crowded.next==[2,3])
         precondition(crowded.nextDate==ISO8601DateFormatter().date(from:"2026-12-20T16:30:00Z"))
         precondition(layout([[],[],[]]).columns[0].map(\.group) == [1])
         let past=[checked,open]
@@ -57,6 +57,8 @@ enum Preview {
                 for page in 1...result.pageCount {
                     let current = RowLayout(snapshot, height: height-24, now: now, wide: wide)
                     precondition(current.page == page)
+                    precondition(current.remainingToday == max(0, count - page * limit))
+                    if page == result.pageCount { precondition(current.pageLabel == "Back to start") }
                     if wide && count > 11 && page == 1 { precondition(current.spansToday) }
                     all += current.columns.flatMap { $0 }.filter { $0.group == 1 }.flatMap(\.indices)
                     if let link = current.pageURL { precondition(snapshot.turnPage(link)) }
@@ -66,7 +68,7 @@ enum Preview {
                 if visible.contains(where: { $0.group == 0 }) {
                     precondition(visible.filter { $0.group == 2 }.flatMap(\.indices).count == 3)
                 }
-                precondition(result.hidden + visible.flatMap(\.indices).count == min(count,limit)+5)
+                precondition(result.remainingToday == max(0, count - limit))
                 precondition(result.step >= 23)
             }
         }
@@ -95,6 +97,13 @@ enum Preview {
         midnight.appearance = Appearance(theme: .midnight)
         var daylight = Snapshot.sample
         daylight.appearance = Appearance(theme: .daylight)
+        var nested = Snapshot.sample
+        nested.appearance = Appearance(layout: .single)
+        var step = Snapshot.Item("Check the milestones", true)
+        step.checkpointIndex = 0
+        var another = Snapshot.Item("Send the revised dates")
+        another.checkpointIndex = 1
+        nested.groups[1].insert(contentsOf: [step, another], at: 2)
         let sample = Snapshot.sample
         let busy = Snapshot(date: "2026-09-23", groups: [
             sample.groups[0] + sample.groups[0],
@@ -104,7 +113,7 @@ enum Preview {
         let fullToday=sample.groups[1]+(1...20).map { Snapshot.Item("Task "+String($0)) }
         let pastClipped=Snapshot(date:sample.date,groups:[past,Array(fullToday.prefix(8)),future])
         let todayClipped=Snapshot(date:sample.date,groups:[past,fullToday,future])
-        for (name,width,model) in [("single",704,one), ("double",704,two), ("midnight",704,midnight), ("daylight",704,daylight), ("wide",704,sample), ("large",344,sample),
+        for (name,width,model) in [("checkpoints",704,nested), ("single",704,one), ("double",704,two), ("midnight",704,midnight), ("daylight",704,daylight), ("wide",704,sample), ("large",344,sample),
                                    ("wide-busy",704,busy), ("large-busy",344,busy),
                                    ("wide-past",704,pastClipped), ("large-past",344,pastClipped),
                                    ("wide-today",704,todayClipped), ("large-today",344,todayClipped)] {

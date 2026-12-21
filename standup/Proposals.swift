@@ -115,7 +115,10 @@ struct Proposal {
         }
         for (index, group) in list.groups.enumerated() {
             for var row in group {
-                if let replacement = modified[row.id] { insert(replacement) }
+                if var replacement = modified[row.id] {
+                    replacement.checkpoints = row.checkpoints
+                    insert(replacement)
+                }
                 else {
                     if let done = completions[row.id] { row.done = done }
                     groups[index].append(row)
@@ -138,9 +141,12 @@ struct Proposal {
 func differences(_ before: Data, _ after: Data) throws -> [String] {
     func lines(_ list: SharedList) -> [(String, [String])] {
         list.groups.enumerated().flatMap { index, group in
-            group.map { row in
+            group.flatMap { row -> [(String, [String])] in
                 let section = ["Earlier", "Today", "Upcoming"][index]
-                return (row.id, [section, row.done ? "Done" : "Open", "“" + row.title + "”", row.day, row.time])
+                let task = (row.id, [section, row.done ? "Done" : "Open", "“" + row.title + "”", row.day, row.time])
+                return [task] + row.checkpoints.map { step in
+                    (step.id, ["Checkpoint · " + row.title, step.done ? "Done" : "Open", "“" + step.title + "”", "", ""])
+                }
             }
         }
     }

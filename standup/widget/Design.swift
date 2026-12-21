@@ -21,14 +21,14 @@ struct RowLayout {
     let columns: [[Section]]
     var spansToday: Bool { columns.count == 2 && columns[1].first?.group == 1 }
     let step: CGFloat
-    let hidden: Int
+    let remainingToday: Int
+    var pageLabel: String { remainingToday > 0 ? "+\(remainingToday) more" : "Back to start" }
     let page: Int
     let pageCount: Int
     let pageURL: URL?
     let next: [Int]?
     let nextDate: Date?
     let stale: Bool
-    let progress: String
     let base: Date
     let days: [[String]]
 
@@ -84,7 +84,6 @@ struct RowLayout {
         self.base = base
         stale = !Self.eastern.isDate(base, inSameDayAs: now)
         let today = model.groups[1]
-        progress = stale ? "Review day" : "Today · \(today.filter(\.done).count) of \(today.count)"
         let days = model.groups.enumerated().map { group, rows in
             var resolved = [String: String]()
             return rows.map { row -> String in
@@ -107,6 +106,7 @@ struct RowLayout {
         pageCount = max(1, (today.count + pageSize - 1) / pageSize)
         pageURL = model.pageURL(wide: wide, start: page == pageCount ? 0 : start + pageSize)
         let slice = Array(today.indices.dropFirst(start).prefix(pageSize))
+        remainingToday = today.count - start - slice.count
         var sections = [Section(group: 1, day: model.date, indices: slice)]
         let future = Dictionary(grouping: days[2].indices) { days[2][$0] }
         let dated = future.keys.filter { !$0.isEmpty }.sorted()
@@ -136,13 +136,12 @@ struct RowLayout {
         nextDate = upcoming?.time
 
         var result = Self.fit(sections, capacity: capacity, twoColumns: twoColumns, forceSplit: preference == .double)
-        let visible = result.flatMap { $0 }.reduce(0) { $0 + $1.indices.count }
-        hidden = model.total - (today.count - slice.count) - visible
         // Prefer open work and upcoming appointments only when the final day is cut off.
         if let last = result.last?.last, let full = sections.first(where: { $0.group == last.group && $0.day == last.day }) {
             let group = last.group
             let count = result.flatMap { $0 }.filter { $0.group == group && $0.day == last.day }.reduce(0) { $0 + $1.indices.count }
-            if count < full.indices.count {
+            // Keep nested rows attached to their parent when a date is clipped.
+            if count < full.indices.count && !full.indices.contains(where: { model.groups[group][$0].checkpointIndex != nil }) {
                 let ranked = full.indices.sorted { a, b in
                     let rows = model.groups[group]
                     if rows[a].done != rows[b].done { return !rows[a].done }
@@ -179,10 +178,13 @@ struct StandupView: View {
                         Text(label(layout.base, "EEEE") + ", ").fontWeight(.semibold)
                         Text(label(layout.base, wide ? "MMMM d" : "MMM d")).foregroundStyle(accent)
                         Spacer(minLength: 4)
+                        if layout.stale {
+                            Text("Review day").font(.system(size: 12)).foregroundStyle(.secondary)
+                        }
                         if layout.pageCount > 1 {
                             let pager = HStack(spacing: 3) {
-                                Text("\(layout.page)/\(layout.pageCount)")
-                                Image(systemName: "chevron.right")
+                                Text(layout.pageLabel)
+                                Image(systemName: layout.remainingToday > 0 ? "chevron.right" : "arrow.uturn.backward")
                             }.font(.system(size: 13, weight: .medium)).foregroundStyle(accent)
                              .padding(.horizontal, 7).frame(height: 24).contentShape(Rectangle())
                             #if ORGANIZER_WIDGET
@@ -193,28 +195,9 @@ struct StandupView: View {
                             #else
                             pager
                             #endif
-                        } else if layout.hidden > 0 {
-                            Text("+\(layout.hidden) more").font(.system(size: wide ? 13 : 12)).foregroundStyle(.secondary).padding(.trailing, 7)
                         }
-                        if wide {
-                            let single = model.appearance?.layout == .single ||
-                                (model.appearance?.layout != .double && layout.columns.count == 1)
-                            let icon = Image(systemName: single ? "rectangle.split.2x1" : "rectangle")
-                                .font(.system(size: 15)).foregroundStyle(.secondary)
-                                .frame(width: 32, height: 26).contentShape(Rectangle())
-                            #if ORGANIZER_WIDGET
-                            if let url = model.layoutURL(single ? .double : .single) {
-                                Link(destination: url) { icon }.buttonStyle(.plain)
-                                    .accessibilityLabel(single ? "Switch to two columns" : "Switch to one column")
-                            }
-                            #else
-                            icon
-                            #endif
-                        }
-                        Text(layout.progress).font(.system(size: wide ? Palette.detail : 12, weight: .medium))
-                            .foregroundStyle(accent).padding(.horizontal, 7).padding(.vertical, 3)
-                            .background(accent.opacity(0.10), in: Capsule()).overlay(Capsule().stroke(accent.opacity(0.24)))
                     }.font(.system(size: wide ? 23 : 18)).lineLimit(1).minimumScaleFactor(0.72).frame(height: RowLayout.header)
+                    .overlay(alignment: .bottom) { divider }
                     if layout.spansToday {
                         heading(layout.columns[0][0], stale: layout.stale, wide: true).frame(height: layout.step)
                     }
@@ -233,6 +216,10 @@ struct StandupView: View {
         } else { Text("Open Checklist to refresh.").font(.subheadline).foregroundStyle(.secondary).padding() }
     }
 
+    private var divider: some View {
+        Rectangle().fill(palette.line).frame(height: 0.5)
+    }
+
     private func dayColumn(_ sections: [RowLayout.Section], _ layout: RowLayout, _ model: Snapshot, wide: Bool) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(sections.indices, id: \.self) { index in
@@ -240,6 +227,9 @@ struct StandupView: View {
                 let group = section.group
                 if group != 1 || !layout.spansToday {
                     heading(section, stale: layout.stale, wide: wide).frame(height: layout.step)
+                        .overlay(alignment: .top) {
+                            if index > 0 { divider }
+                        }
                 }
                 ForEach(section.indices, id: \.self) { row in
                     let item = model.groups[group][row]
@@ -266,7 +256,7 @@ struct StandupView: View {
             if today { Circle().fill(accent).frame(width: 5, height: 5) }
             Text(title).fontWeight(.semibold).foregroundStyle(today ? Color.primary : .secondary).layoutPriority(1)
             if section.indices.isEmpty { Text("No tasks").foregroundStyle(.secondary) }
-            Rectangle().fill(.secondary.opacity(0.22)).frame(height: 0.5)
+            Spacer(minLength: 3)
             if let date { Text(label(date, "MMM d")).foregroundStyle(.secondary).fixedSize() }
             let plus = Image(systemName: "plus.circle").foregroundStyle(today ? accent : .secondary)
                 .frame(width: 22, height: 22).contentShape(Rectangle())
@@ -276,12 +266,13 @@ struct StandupView: View {
             #else
             plus
             #endif
-        }.font(.system(size: wide ? 14 : 13)).lineLimit(1).minimumScaleFactor(0.85)
+        }.font(.system(size: wide ? 14 : 13)).lineLimit(1).minimumScaleFactor(0.85).offset(y: 1)
     }
     private func task(_ item:Snapshot.Item,note:String,wide:Bool,isNext:Bool)->some View {
-        HStack(spacing:wide ? 7:4){
+        let nested = item.checkpointIndex != nil
+        return HStack(spacing:wide ? 7:4){
             let check=Image(systemName:item.done ? "checkmark.square.fill":"square")
-                .foregroundStyle(item.done ? accent:.secondary).font(.system(size:wide ? Palette.body:15))
+                .foregroundStyle(item.done ? accent:.secondary).font(.system(size:(wide ? Palette.body : 15) - (nested ? 1 : 0)))
                 .frame(width:21,height:22).contentShape(Rectangle())
             #if ORGANIZER_WIDGET
             if let destination=item.completionURL {
@@ -293,7 +284,7 @@ struct StandupView: View {
             check
             #endif
             if !note.isEmpty{Text(note).font(.system(size:wide ? Palette.detail:12,weight:.medium)).foregroundStyle(.secondary).fixedSize()}
-            Text(verbatim:item.title).font(.system(size:wide ? Palette.body:15)).foregroundStyle(item.done ? accent:.primary).lineLimit(1)
+            Text(verbatim:item.title).font(.system(size:(wide ? Palette.body : 15) - (nested ? 1 : 0))).foregroundStyle(item.done ? accent:.primary).lineLimit(1)
             Spacer(minLength:1)
             if !item.time.isEmpty || item.event != nil {
                 let time=item.event?.label(for:item.time,day:item.effectiveDay ?? item.day,local:snapshot?.appearance?.localEvents == true) ?? TaskClock.label(item.time)
@@ -306,6 +297,6 @@ struct StandupView: View {
                     Link(destination:url){chip}.buttonStyle(.plain)
                 } else {chip}
             }
-        }
+        }.padding(.leading, nested ? (wide ? 28 : 22) : 0)
     }
 }

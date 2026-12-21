@@ -12,6 +12,9 @@ struct Snapshot: Codable {
         let time: String
         var event: CalendarEvent?
         var effectiveDay: String?
+        // Positions are used only on a freshly generated snapshot after matching a tap token.
+        var taskIndex: Int?
+        var checkpointIndex: Int?
         var token: String?
         var actionID: UUID?
         var completionURL: URL? {
@@ -38,12 +41,6 @@ struct Snapshot: Codable {
         if pageStarts == nil { pageStarts = [:] }
         pageStarts?[wide ? "wide" : "large"] = start
         return true
-    }
-
-    var layoutID: UUID?
-    func layoutURL(_ choice: ChecklistLayout) -> URL? {
-        guard let layoutID, choice != .auto else { return nil }
-        return URL(string: "nafis-standup://layout/\(choice.rawValue)/\(layoutID.uuidString)")
     }
 
     var appearance: Appearance?
@@ -78,22 +75,40 @@ struct Snapshot: Codable {
         let section: Int
         let task: TaskRow
         let event: CalendarEvent?
+        let checkpoint: Checkpoint?
     }
 
     static func filtered(_ list: SharedList) throws -> Snapshot {
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys
         let groups = try list.groups.enumerated().map { section, rows in
-            try rows.map { row in
+            var items = [Item]()
+            for (index, row) in rows.enumerated() {
+                // A sibling's check must not invalidate a second quick tap.
+                var parent = row
+                parent.checkpoints = []
+                func token(_ step: Checkpoint?) throws -> String {
+                    let key = Identity(date: list.date, section: section, task: parent,
+                                       event: list.events?[row.id], checkpoint: step)
+                    return Data(SHA256.hash(data: try encoder.encode(key))).base64EncodedString()
+                }
                 var item = Item(row.title, row.done, row.day, row.time)
+                item.taskIndex = index
                 item.event = list.events?[row.id]
                 if item.event != nil {
                     item.effectiveDay = SharedList.resolvedDay(row.day, group: section, base: list.date)
                 }
-                let key = Identity(date: list.date, section: section, task: row, event: item.event)
-                item.token = Data(SHA256.hash(data: try encoder.encode(key))).base64EncodedString()
-                return item
+                item.token = try token(nil)
+                items.append(item)
+                for (offset, step) in row.checkpoints.enumerated() {
+                    var child = Item(step.title, step.done, row.day)
+                    child.taskIndex = index
+                    child.checkpointIndex = offset
+                    child.token = try token(step)
+                    items.append(child)
+                }
             }
+            return items
         }
         return Snapshot(date: list.date, groups: groups)
     }

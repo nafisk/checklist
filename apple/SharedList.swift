@@ -14,12 +14,22 @@ enum ListIssue: LocalizedError {
     }
 }
 
+// Checkpoints share the parent's date and position, but have independent checkboxes.
+struct Checkpoint: Codable, Identifiable, Equatable, Sendable {
+    let id: String
+    var title: String
+    var done: Bool
+
+    var displayRow: TaskRow { TaskRow(title: title, day: "", done: done, id: id) }
+}
+
 struct TaskRow: Codable, Identifiable, Equatable, Sendable {
     let id: String
     var title: String
     var done: Bool
     var day: String
     var time: String
+    var checkpoints = [Checkpoint]()
 
     init(title: String, day: String, done: Bool = false, time: String = "", id: String = UUID().uuidString) {
         self.id = id
@@ -36,7 +46,9 @@ struct TaskRow: Codable, Identifiable, Equatable, Sendable {
         day = try row.decode(String.self)
         time = try row.decode(String.self)
         id = try row.decode(String.self)
-        guard row.isAtEnd, !title.isEmpty, !id.isEmpty else { throw ListIssue.invalid }
+        if !row.isAtEnd { checkpoints = try row.decode([Checkpoint].self) }
+        guard checkpoints.allSatisfy({ !$0.id.isEmpty && !$0.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }),
+              row.isAtEnd, !title.isEmpty, !id.isEmpty else { throw ListIssue.invalid }
     }
 
     func encode(to encoder: Encoder) throws {
@@ -46,6 +58,7 @@ struct TaskRow: Codable, Identifiable, Equatable, Sendable {
         try row.encode(day)
         try row.encode(time)
         try row.encode(id)
+        if !checkpoints.isEmpty { try row.encode(checkpoints) }
     }
 }
 
@@ -103,7 +116,7 @@ struct SharedList: Codable, Sendable {
         let sources = fields.removeValue(forKey: "events")
         let core = sources == nil ? data : try JSONSerialization.data(withJSONObject: fields)
         var list = try JSONDecoder().decode(Self.self, from: core)
-        let ids = list.groups.joined().map(\.id) + list.deleted
+        let ids = list.groups.joined().flatMap { [$0.id] + $0.checkpoints.map(\.id) } + list.deleted
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")
         f.dateFormat = "yyyy-MM-dd"
@@ -164,9 +177,15 @@ struct SharedList: Codable, Sendable {
 
     mutating func toggle(_ id: String) throws {
         for i in groups.indices {
-            if let j = groups[i].firstIndex(where: { $0.id == id }) {
-                groups[i][j].done.toggle()
-                return
+            for j in groups[i].indices {
+                if groups[i][j].id == id {
+                    groups[i][j].done.toggle()
+                    return
+                }
+                if let k = groups[i][j].checkpoints.firstIndex(where: { $0.id == id }) {
+                    groups[i][j].checkpoints[k].done.toggle()
+                    return
+                }
             }
         }
         throw ListIssue.changed

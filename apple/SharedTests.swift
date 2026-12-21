@@ -20,8 +20,12 @@ import Foundation
         let event = CalendarEvent(url:"https://calendar.google.com/calendar/event?eid=example",day:SharedList.today(),time:"9 AM")
         var linked = try added.list
         linked.events = [id:event]
+        linked.groups[1][0].checkpoints = [Checkpoint(id: "produce", title: "Pick a variety", done: false)]
+        try linked.toggle("produce")
+        precondition(!linked.groups[1][0].done && linked.groups[1][0].checkpoints[0].done)
         try linked.toggle(id)
         let restored = try SharedList.read(JSONEncoder().encode(linked))
+        precondition(restored.groups[1][0].checkpoints == linked.groups[1][0].checkpoints)
         precondition(restored.events?[id]==event && restored.groups[1][0].done)
         for bad in ["file:///private/test","https://calendar.google.com@invalid.example/calendar/event?eid=example",
                     "https://calendar.google.com/calendar/event?eid=foo#bar", "https://calendar.google.com/calendar/settings"] {

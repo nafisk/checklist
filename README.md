@@ -58,15 +58,19 @@ Use **Checklist → Change History** to see recent edits from the editor, the wi
 
 ## Choose a layout
 
-In the Mac editor, use the menu beside the progress badge to choose **Auto layout**, **One column** or **Two columns**. Click the rectangle next to the progress badge on the Extra Large widget to switch between one and two columns. The app and widget remember the same choice. Use one column for long titles or two to fit more dates.
+In the Mac app, choose **View → Layout → Auto**, **One Column** or **Two Columns**. The Extra Large widget follows that choice. One column gives long titles more room. Two columns fit more dates. Large widgets and narrow editor windows always use one column.
 
-The Large widget and narrow windows use one column. The editor scrolls to show every task. Changing the layout in an HTML preview affects only that preview.
+## Add checkpoints
+
+Hover over a task in the Mac editor and click **Add checkpoint** (the bent line with a plus). Type a step and press **Return**. Click the step’s title to rename it or **×** to remove it. **Undo delete** restores the last removal.
+
+Checkpoints sit one level below a task. They move with it and have independent checkboxes. You can check a step directly on the widget. Checking the parent leaves its steps unchanged. Update other Apple clients before using checkpoints in a shared list. Older versions cannot open rows with checkpoints.
 
 ## A day with the widget
 
 Click a square to complete a task, **+** to add one or a task title to open the editor.
 
-- **Today comes first.** The desktop widget shows today’s tasks, then future dates in order, then yesterday. In **Auto layout**, Extra Large switches to two columns when needed. If today alone fills the widget, click the page number to cycle through today’s tasks. The **+** beside a future date starts a task for that date.
+- **Today comes first.** The desktop widget shows today’s tasks, then future dates in order, then yesterday. In **Auto**, Extra Large switches to two columns when needed. **+N more** appears only when today’s tasks and checkpoints need another page. Click it to advance, then **Back to start** to return. Other dates use the remaining space. Open the editor for the full list. The **+** beside a future date starts a task for that date.
 - **Plans change.** Drag a task to move it. Click the calendar to set a date or time. The widget highlights your next appointment. A change can take a few seconds to appear.
 - **You decide what carries over.** When the day changes in New York, open **Review day** and choose what to carry forward, defer, finish or leave in the past. You can undo the rollover until the next edit, reload or quit.
 
