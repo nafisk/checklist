@@ -64,19 +64,29 @@ In the Mac app, choose **View → Layout → Auto**, **One Column** or **Two Col
 
 In the Mac editor, drag a task onto the middle of another task. Release when the parent lights up. A line between tasks means the drop will reorder them. You can also focus the drag handle and press **→** to nest under the task above.
 
+You can drag a checkpoint again at any time.
+
+| Drop location | Result |
+| --- | --- |
+| Indented blue line | Insert the checkpoint between steps |
+| Highlighted task | Move the checkpoint to that parent |
+| Full-width line near the left edge | Turn the checkpoint back into a task |
+
+Press **Esc** to cancel a drag. With the checkpoint handle focused, use **↑** or **↓** to move it. At the ends of a group it moves to the neighboring task. **←** turns it back into a task.
+
 The new checkpoint takes its parent’s date and keeps its own time and calendar link. Choose **Undo** to restore the original task, or **••• → Make a task** to move the checkpoint out on the parent’s date. A task with checkpoints stays at the top level.
 
 To write a new step, choose **••• → Add checkpoint** and press **Return** after typing. Click its title to rename it. Use **••• → Delete checkpoint** to remove it and **Undo delete** to bring it back.
 
-Checkpoints sit one level below a task and move with it. Check the last open step to complete the task. Reopen any step to reopen the task. Clicking the parent checkbox checks or clears all its steps at once. This works in the app and on the widget. Update other Apple clients before using checkpoints in a shared list. Older versions cannot open rows with checkpoints.
+Checkpoints sit one level below a task and move with it. A dash in the parent checkbox means some steps are complete. Check the last open step to complete the task. Reopen any step to reopen the task. Clicking the parent checkbox checks or clears all its steps at once. This works in the app and on the widget. Update other Apple clients before using checkpoints in a shared list. Older versions cannot open rows with checkpoints.
 
 ## Review suggestions
 
-In the Mac editor, check the suggestions you want and click **Add**. Each **•••** menu lets you see the reason or dismiss one suggestion. The **×** next to **Add** hides the whole section without dismissing anything. Turn **Show suggestions** back on from the gear.
+In the Mac editor, check the suggestions you want and click **Add**. Each **•••** menu lets you see the reason or dismiss one suggestion. The **×** next to **Add** hides the whole section without dismissing anything. Turn **Show suggestions** back on from the gear. When suggestions are visible, click **Suggested** beside Today on the widget to review them in the editor.
 
 ## A day with the widget
 
-Click a square to complete a task, **+** to add one or a task title to open the editor.
+Click a square to complete a task or **+** to add one. Click a task or checkpoint title to open the editor at that row. Drag there to rearrange the list.
 
 - **Today comes first.** The desktop widget shows today’s tasks, then future dates in order, then yesterday. In **Auto**, Extra Large switches to two columns when needed. **+N more** appears only when today’s tasks and checkpoints need another page. Click it to advance, then **Back to start** to return. Other dates use the remaining space. Open the editor for the full list. The **+** beside a future date starts a task for that date.
 - **Plans change.** In the editor, use **••• → Date and time** to reschedule a task. Times include hours and minutes, like **08:00 PM**. Use the gear to add a task without a date. You’ll find it under **No date**. The widget highlights your next appointment. A change can take a few seconds to appear.

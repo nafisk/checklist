@@ -17,6 +17,9 @@ struct Snapshot: Codable {
         var checkpointIndex: Int?
         var token: String?
         var actionID: UUID?
+        var editorURL: URL? {
+            actionID.flatMap { URL(string: "nafis-standup://edit/" + $0.uuidString) }
+        }
         var completionURL: URL? {
             actionID.flatMap {URL(string:"nafis-standup://check/"+$0.uuidString)}
         }
@@ -43,6 +46,8 @@ struct Snapshot: Codable {
         return true
     }
 
+    static let suggestionsURL = URL(string: "nafis-standup://suggestions")!
+    var suggestionCount: Int?
     var appearance: Appearance?
     var selectionID: UUID?
     let date: String

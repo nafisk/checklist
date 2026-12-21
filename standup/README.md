@@ -10,7 +10,7 @@ sh standup/verify.sh "$out"
 open "$out/wide.png"
 ```
 
-The output folder contains a signed local build, a test log and twelve widget previews. The tests use fictional tasks in a temporary directory. They cover first launch, stale saves, rollover, duplicate clicks, editing and overflow in both widget sizes.
+The output folder contains a signed local build, a test log and fourteen widget previews. The tests use fictional tasks in a temporary directory. They cover first launch, stale saves, rollover, duplicate clicks, editing and overflow in both widget sizes.
 
 For changes across clients, use [verify.sh](../verify.sh) at the repository root. These commands also run the generator drift check, browser model tests and local MCP tests. They need Python 3 and Node 18 or later.
 
@@ -69,13 +69,13 @@ The default location is `~/Library/Application Support/Stand-up Checklist/`. Bac
 
 The app detects older lists in `Nafis Organizer/standup.json` under Application Support. If both default and legacy files exist without a saved selection, the user chooses one. Keep the existing bundle identifiers and link scheme so installed widgets keep working.
 
-**widget.json** is a disposable snapshot. The sandboxed extension reads only that file at the original Application Support path, even after a move. When you click a checkbox, the app checks the link against the current task before saving. Repeated clicks on an old snapshot are ignored.
+**widget.json** is a disposable snapshot. The sandboxed extension reads only that file at the original Application Support path, even after a move. When you click a checkbox, the app checks the link against the current task before saving. Repeated clicks on an old snapshot are ignored. Title links use the same random row reference to focus the corresponding editor row. Stale links open the editor without selecting a different row. The widget receives just a count of visible suggestions. The editor keeps their titles, explanations and proposed times private.
 
 ## Saved-list rules
 
 Use `SharedList.read` to validate a saved list. Keep the original bytes until the save succeeds. A re-encoded list with identical tasks can still have a different digest. A writer must match the selection, original bytes and revision.
 
-The saved file keeps three groups in order (Earlier, Today and Upcoming). The Mac editor, desktop widget and inline HTML display Today first, group future rows by calendar date, and put past rows last. The widget keeps its current page for each size in the disposable snapshot. Changing the saved day, list, Today count or layout resets those pages. A drag changes placement. Dropping onto a different future date opens the calendar for confirmation. Setting a date changes the schedule. Checking a row changes only completion. New dates are YYYY-MM-DD in New York time, or empty for an unscheduled row. Resolve legacy weekdays against the saved date and section before carrying a task across days. A missing date in Upcoming stays unscheduled.
+The saved file keeps three groups in order (Earlier, Today and Upcoming). The Mac editor, desktop widget and inline HTML display Today first, group future rows by calendar date, and put past rows last. The widget keeps its current page for each size in the disposable snapshot. Changing the saved day, list, Today count or layout resets those pages. A drag changes placement. Moving a top-level task between dated sections opens the calendar for confirmation. Checkpoints move directly to the receiving parent’s date and can be moved back with Undo. Setting a date changes the schedule. Checking a row changes only completion. New dates are YYYY-MM-DD in New York time, or empty for an unscheduled row. Resolve legacy weekdays against the saved date and section before carrying a task across days. A missing date in Upcoming stays unscheduled.
 
 A saved row has five fields, `[title, done, day, time, id]`. Only tasks with checkpoints append a sixth field, an array of `{id, title, done}` objects with an optional `time` string. Checkpoint IDs are unique across the list. A checkpoint inherits its parent’s day and moves with it. Dropping a task onto a parent preserves its ID, time and calendar link. With at least one checkpoint, the parent is complete exactly when every step is checked. This also applies when reading older lists. Changing parent completion sets every step, while a title or schedule edit preserves partial progress. Removing the last step keeps the current parent state. Widget snapshots flatten the rows so each checkbox has its own tap target. Today’s page count includes these extra rows.
 

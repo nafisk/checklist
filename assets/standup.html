@@ -233,7 +233,7 @@ footer{flex-wrap:wrap;gap:var(--check-spacing)}
  .columns .row .name{font-size:15px}
  .columns .when{font-size:12px}
  .columns main.solo .today{column-span:all}
- .columns main.solo .today .list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:26px}
+ .columns main.solo .today .list{column-count:2;column-gap:26px;column-fill:balance}
  .columns main.solo .today .list:empty{display:block}
  .columns main form{padding-left:0}
  .columns .suggestionBar{flex-wrap:wrap}
@@ -272,9 +272,17 @@ ul.suggestionItems{margin:0;padding:0;list-style:none}
 .row .actions:focus-within{opacity:1;pointer-events:auto}
 /* A checkpoint is part of its row, so moving or undoing the parent keeps its steps. */
 .checkpoints:empty{display:none}
-.checkpoints{margin-left:47px;cursor:default}
+.checkpoints{margin-left:24px;cursor:default}
 .checkpoint{display:flex;gap:8px;align-items:center;min-height:26px;font-size:14px}
 .checkpoint input[type=checkbox]{width:14px;height:14px}
+.checkpoint .grip{opacity:.55}
+.checkpoint:hover .grip,.checkpoint .grip:focus-visible{opacity:1}
+input[type=checkbox]:indeterminate{background:var(--standup-accent);border-color:var(--standup-accent)}
+input[type=checkbox]:indeterminate::after{content:"";width:8px;height:2px;background:var(--background);border-radius:1px}
+.widgetFocus{outline:2px solid var(--standup-accent);outline-offset:1px;border-radius:5px}
+#marker::after{content:attr(data-hint);position:absolute;right:0;bottom:4px;color:var(--background);background:var(--standup-accent);font-size:12px;padding:2px 6px;border-radius:5px}
+.dragging .checkpoint{cursor:grabbing}
+.checkpoint.ghost{padding-inline:4px}
 .checkpoint .stepTitle{flex:1;min-width:0;overflow-wrap:anywhere;text-align:left;padding:3px 0;color:inherit;cursor:text}
 .checkpoint input:checked + .stepTitle{color:var(--standup-accent)}
 .checkpoint>.more{opacity:0;font-size:12px;letter-spacing:1px}
@@ -285,7 +293,7 @@ ul.suggestionItems{margin:0;padding:0;list-style:none}
 #moveNote{font-size:12px;color:var(--muted-foreground)}
 #moveNote button{margin-left:8px;color:var(--standup-accent);font-weight:600}
 
-@media(max-width:500px){.checkpoints{margin-left:36px}}
+@media(max-width:500px){.checkpoints{margin-left:20px}}
 /* palette */
 :root{--check-spacing:8px;--check-body:16px;--check-detail:13px;--check-radius:10px;}
 html[data-theme="Graphite"]{color-scheme:dark;--background:#1E1E1F;--foreground:#F4F4F5;--muted-foreground:#B3B3BA;--border:#3C3C41;--secondary:#29292D;--standup-accent:#009AFF;}
@@ -480,12 +488,14 @@ const undo=document.getElementById('undo'), removals=[];
 // Keep the original future order independent of chronological section placement.
 // A checkbox, a rename or a layout switch must never reorder unrelated rows.
 const futureRows=[];
+function savedStep(step){
+ return {id:step.dataset.id,title:step.querySelector('.stepTitle').textContent,
+         done:step.querySelector('input[type=checkbox]').checked,...(step.dataset.time?{time:step.dataset.time}:{})};
+}
 function savedRow(row){
  const fields=[row.querySelector('.name').textContent,row.querySelector('[type=checkbox]').checked,
   row.querySelector('.day').dataset.value,row.querySelector('.when').dataset.raw,row.dataset.id];
- const steps=Array.from(row.querySelectorAll('.checkpoint[data-id]'),step=>({
-  ...(step.dataset.time?{time:step.dataset.time}:{}),id:step.dataset.id,title:step.querySelector('.stepTitle').textContent,done:step.querySelector('input[type=checkbox]').checked
- }));
+ const steps=Array.from(row.querySelectorAll('.checkpoint[data-id]'),savedStep);
  if(steps.length)fields.push(steps);
  return fields;
 }
@@ -556,7 +566,7 @@ function showList(next){
  saved();updateDay();applyLayout();refreshSuggestions();
 }
 async function checkExternal(manual=false){
- if(!bridge||checking||closing||review.open)return;
+ if(!bridge||checking||closing||review.open||drag)return;
  checking=true;
  try{
   if(manual)commitTitle();
@@ -933,7 +943,7 @@ function openPicker(anchor,row,commit,targetDay){
  const oldTime=row.querySelector('.when').dataset.raw;
  const group=groupOf(row.parentElement);
  const id=row.dataset.id,oldLink=events[id]?.url||'';
- const {picker,onSize}=schedulePicker(document.body,targetDay||prev,oldTime,group,(value,time,url)=>{
+ const {picker,onSize}=schedulePicker(document.body,targetDay??prev,oldTime,group,(value,time,url)=>{
   close(true);
   const newDay=value!==initialDay(prev,group);
   const day=url?value:value&&(!newDay&&prev?prev:value);
@@ -977,9 +987,13 @@ const newID=()=>Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-')
 function syncChecks(row,fromParent=false){
  const parent=row.querySelector('.taskLine input[type=checkbox]');
  const steps=[...row.querySelectorAll('.checkpoint[data-id] input[type=checkbox]')];
- if(!steps.length)return;
  if(fromParent)steps.forEach(box=>box.checked=parent.checked);
- else parent.checked=steps.every(box=>box.checked);
+ const done=steps.filter(box=>box.checked).length;
+ if(steps.length)parent.checked=done===steps.length;
+ parent.indeterminate=done>0&&!parent.checked;
+ const name=row.querySelector('.name').textContent;
+ parent.setAttribute('aria-label',steps.length?name+', '+done+' of '+steps.length+' checkpoints complete. Toggle all.':name);
+ for(const box of steps)box.setAttribute('aria-label',name+', checkpoint: '+box.closest('.checkpoint').querySelector('.stepTitle').textContent);
 }
 async function openEvent(id,link){
  try{
@@ -989,8 +1003,15 @@ async function openEvent(id,link){
   if(!await bridge.postMessage({action:'calendar',id}))throw Error();
  }catch{warn('Could not open this event. Refresh the saved list.')}
 }
+function moveHandle(line){
+  const grip=make('button',line,'grip');
+  grip.innerHTML='<svg width="12" height="16" viewBox="0 0 12 16" fill="currentColor" aria-hidden="true"><circle cx="3.5" cy="3" r="1.2"/><circle cx="8.5" cy="3" r="1.2"/><circle cx="3.5" cy="8" r="1.2"/><circle cx="8.5" cy="8" r="1.2"/><circle cx="3.5" cy="13" r="1.2"/><circle cx="8.5" cy="13" r="1.2"/></svg>';
+  grip.title='Drag onto a task to nest or between tasks to move. Use ↑ ↓ to reorder, → to nest, ← to move out.';
+  return grip;
+}
 function checkpoint(parent,value){
  const step=make('div',parent,'checkpoint');
+ const grip=moveHandle(step);
  const check=make('input',step);check.type='checkbox';
  const title=make('button',step,'stepTitle');
  const owner=parent.closest('.row');
@@ -1004,6 +1025,7 @@ function checkpoint(parent,value){
   title.textContent=text;
   check.setAttribute('aria-label','Checkpoint: '+text);
   title.title='Edit checkpoint';
+  grip.setAttribute('aria-label','Move checkpoint '+text+' with arrows. Left makes it a task.');
   trigger.setAttribute('aria-label','Actions for checkpoint '+text);
   remove.title='Delete checkpoint: '+text;
   remove.setAttribute('aria-label',remove.title);
@@ -1012,12 +1034,12 @@ function checkpoint(parent,value){
   const field=make('input',step,'task');
   field.type='text';field.placeholder='New checkpoint';field.value=title.textContent;
   field.setAttribute('aria-label','Checkpoint title');field.maxLength=Math.max(300,field.value.length);
-  title.hidden=trigger.hidden=true;check.disabled=true;
+  grip.hidden=title.hidden=trigger.hidden=true;check.disabled=true;
   function finish(save){
    const text=save?field.value.trim():'';
    field.onblur=null;field.remove();
    if(!step.dataset.id&&!text){step.remove();return}
-   title.hidden=trigger.hidden=false;check.disabled=false;
+   grip.hidden=title.hidden=trigger.hidden=false;check.disabled=false;
    if(text&&text!==title.textContent){
     step.dataset.id ||= newID();
     update(text);syncChecks(parent.closest('.row'));changed();
@@ -1063,17 +1085,13 @@ function addRow(list,[name,done,day='',time='',id,steps=[]]){
   if(groupOf(list)===2)futureRows.push(row);
   row.dataset.id=id||newID();
   id=row.dataset.id;
-  const grip=make('button',line,'grip');
-  grip.title='Drag onto a task to nest, or between tasks to move. Right arrow nests under the task above.';
-  grip.setAttribute('aria-label','Move '+name+' with arrow keys');
-  grip.innerHTML='<svg width="12" height="16" viewBox="0 0 12 16" fill="currentColor" aria-hidden="true"><circle cx="3.5" cy="3" r="1.2"/><circle cx="8.5" cy="3" r="1.2"/><circle cx="3.5" cy="8" r="1.2"/><circle cx="8.5" cy="8" r="1.2"/><circle cx="3.5" cy="13" r="1.2"/><circle cx="8.5" cy="13" r="1.2"/></svg>';
+  const grip=moveHandle(line);
   const box=make('input',line);box.type='checkbox';box.checked=!!done;
   const dow=make('button',line,'day'), label=make('span',line,'name'), when=make('button',line,'when');
   const {trigger,panel:actions}=moreMenu(make('div',line,'actions'),'Actions for '+name);
   dow.dataset.value=day||'';
   const children=make('div',row,'checkpoints');
   for(const step of steps)checkpoint(children,step);
-  if(steps.length)syncChecks(row);
   const addStep=action(actions,'addStep','M5 4v10h6m5-4v8m-4-4h8');
   addStep.onclick=()=>checkpoint(children);
   const calendar=action(actions,'calendar','M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2M7 3v4m10-4v4M3 10h18M8 15h2m4 0h2');
@@ -1084,7 +1102,7 @@ function addRow(list,[name,done,day='',time='',id,steps=[]]){
   addStep.append('Add checkpoint');calendar.append('Date and time');edit.append('Rename');remove.append('Delete');
   function update(title,weekday,timing){
    trigger.title='Actions for '+title;trigger.setAttribute('aria-label',trigger.title);
-   label.textContent=title;box.setAttribute('aria-label',title);
+   label.textContent=title;syncChecks(row);
    dow.dataset.value=weekday;dow.textContent=displayDay(weekday);dow.hidden=!weekday||initialDay(weekday,groupOf(row.parentElement))===row.parentElement.dataset.day;
    when.dataset.raw=timing;
    dow.title=when.title=calendar.title='Set date and time for '+title+(weekday?' · '+weekday:'');
@@ -1112,6 +1130,7 @@ function addRow(list,[name,done,day='',time='',id,steps=[]]){
    edit.title='Edit '+title;remove.title='Delete '+title;
    edit.setAttribute('aria-label',edit.title);remove.setAttribute('aria-label',remove.title);
   }
+  row.setDay=value=>update(label.textContent,value,when.dataset.raw);
   update(name,day||'',time||'');
   edit.onpointerdown=e=>{if(row.classList.contains('editing'))e.preventDefault()};
   edit.onclick=()=>{
@@ -1154,8 +1173,7 @@ undo.onclick=()=>{
   const owner=[...main.querySelectorAll('.row')].find(task=>task.dataset.id===id);
   if(!owner){moveFeedback('Move the parent back to tasks before restoring its checkpoint.');return}
   parent=owner.querySelector('.checkpoints');
-  row=checkpoint(parent,{id:row.dataset.id,title:row.querySelector('.stepTitle').textContent,
-                         done:row.querySelector('input').checked,time:row.dataset.time});
+  row=checkpoint(parent,savedStep(row));
  }
  removals.pop();
  if(row.classList.contains('row'))deleted.delete(row.dataset.id);
@@ -1237,26 +1255,30 @@ function placeRow(row,list,before){
  list.insertBefore(row,before);
 }
 function move(row,list,before){
- if(row===before||(!before&&row===list.lastElementChild))return;
- // Moving into a different dated future section would change the schedule.
+ if(row===before||(row.parentElement===list&&before===row.nextElementSibling))return;
+ // Moving across dates changes the schedule in either direction.
  // Let the user confirm the date in the existing picker first.
- if(groupOf(list)===2&&row.parentElement!==list){
-  const current=initialDay(row.querySelector('.day').dataset.value,2);
-  if(current!==list.dataset.day){
+ if(row.parentElement!==list){
+  const current=initialDay(row.querySelector('.day').dataset.value,groupOf(row.parentElement));
+  if(current!==list.dataset.day&&list.dataset.day){
    row.scheduleFor(list.dataset.day);
    return;
   }
  }
+ const original=row.parentElement,next=row.nextElementSibling,oldDay=row.querySelector('.day').dataset.value;
+ if(list===lists[2]&&original!==list&&oldDay&&events[row.dataset.id]){
+  moveFeedback('Remove the calendar link before moving this task to No date.');return;
+ }
  placeRow(row,list,before);
- for(const item of row.querySelectorAll('.when,.stepTime'))item.refreshTime?.();
+ row.setDay(list===lists[2]?'':oldDay);
  changed();
- document.querySelector('.sr').textContent=row.querySelector('.name').textContent+' moved to '+list.parentElement.querySelector('h2').firstChild.textContent;
+ moveFeedback('Task moved.',()=>{placeRow(row,original,next);row.setDay(oldDay);changed();focusHandle(row)});
 }
 function moveFeedback(text,reverse){
  moveNote.textContent=text;moveNote.hidden=false;
  if(reverse)make('button',moveNote,'','Undo').onclick=reverse;
 }
-function nestTask(row,target){
+function nestTask(row,target,before=null){
  if(row===target||!row.isConnected||!target.isConnected)return;
  if(row.querySelector('.checkpoint')){
   moveFeedback('A task with checkpoints must stay at the top level.');return;
@@ -1266,87 +1288,148 @@ function nestTask(row,target){
  const parent=target.querySelector('.taskLine input[type=checkbox]');
  const wasDone=parent.checked;
  const child=checkpoint(target.querySelector('.checkpoints'),{id,title,done,time});
- row.remove();syncChecks(target);changed();
+ child.parentElement.insertBefore(child,before);
+ row.remove();syncChecks(target);changed();focusHandle(child);
  moveFeedback('Moved to checkpoints.',()=>{
   child.remove();parent.checked=wasDone;syncChecks(target);
-  list.insertBefore(row,next);changed();
+  list.insertBefore(row,next);changed();focusHandle(row);
  });
 }
-function promoteCheckpoint(step,owner){
- const list=owner.parentElement;
- const id=step.dataset.id,title=step.querySelector('.stepTitle').textContent;
- const box=owner.querySelector('.taskLine input[type=checkbox]');
- const next=step.nextElementSibling,wasDone=box.checked;
- const row=addRow(list,[title,step.querySelector('input').checked,owner.querySelector('.day').dataset.value,step.dataset.time||'',id]);
+function focusHandle(item){
+ item.querySelector('.grip').focus({preventScroll:true});
+ item.scrollIntoView({block:'nearest'});
+}
+function moveCheckpoint(step,target,before){
+ const owner=step.closest('.row'),next=step.nextElementSibling;
+ if(owner===target&&(before===step||before===next))return;
+ const destination=target.querySelector('.checkpoints');
+ const box=target.querySelector('.taskLine input');
+ const wasDone=box.checked;
+ // A transferred checkpoint's edit, delete and time handlers belong to its new parent.
+ const moved=owner===target?step:checkpoint(destination,savedStep(step));
+ if(moved!==step)step.remove();
+ destination.insertBefore(moved,before);
+ syncChecks(owner);syncChecks(target);changed();focusHandle(moved);
+ moveFeedback(owner===target?'Checkpoint reordered.':'Moved to '+target.querySelector('.name').textContent+'.',()=>{
+  moved.remove();owner.querySelector('.checkpoints').insertBefore(step,next);
+  box.checked=wasDone;syncChecks(target);syncChecks(owner);changed();focusHandle(step);
+ });
+}
+function promoteCheckpoint(step,owner,list=owner.parentElement,before=owner.nextElementSibling){
+ const {id,title,done,time}=savedStep(step);
+ const next=step.nextElementSibling;
+ const day=list===owner.parentElement?owner.querySelector('.day').dataset.value:list.dataset.day;
+ const row=addRow(list,[title,done,day,time||'',id]);
  step.remove();syncChecks(owner);
- if(row!==owner.nextElementSibling)placeRow(row,list,owner.nextElementSibling);
- changed();
+ if(row!==before&&row.nextElementSibling!==before)placeRow(row,list,before);
+ changed();focusHandle(row);
  moveFeedback('Moved to tasks.',()=>{
   row.remove();owner.querySelector('.checkpoints').insertBefore(step,next);
-  box.checked=wasDone;syncChecks(owner);changed();
+  syncChecks(owner);changed();focusHandle(step);
  });
 }
 let drag=null;
 main.addEventListener('pointerdown',e=>{
- const row=e.target.closest('.row');
+ const row=e.target.closest('.row'),step=e.target.closest('.checkpoint');
  if(e.pointerType==='touch'){
   main.querySelectorAll('.tapped').forEach(item=>item.classList.remove('tapped'));
   if(row)row.classList.add('tapped');
  }
  if(row?.classList.contains('editing')&&e.target.closest('.grip'))row.querySelector('.task').onblur();
- if(!row||drag||row.classList.contains('editing')||e.button!==0||e.target.closest('input,.actions,.day,.when,form,.checkpoints')||(e.pointerType==='touch'&&!e.target.closest('.grip')))return;
- const r=row.getBoundingClientRect();
- drag={row,id:e.pointerId,x:e.clientX,y:e.clientY,r};
- if(e.isTrusted)main.setPointerCapture(e.pointerId);
+ if(!row||drag||row.classList.contains('editing')||e.button!==0||e.target.closest('input,.actions,.day,.when,form,.more,.stepTime'))return;
+ if(e.pointerType==='touch'&&!e.target.closest('.grip'))return;
+ if(step&&!step.dataset.id)return;
+ const source=step||row;
+ const capture=e.target.closest('.stepTitle')||main;
+ drag={source,step,row,capture,id:e.pointerId,x:e.clientX,y:e.clientY,r:source.getBoundingClientRect()};
+ if(e.isTrusted)capture.setPointerCapture(e.pointerId);
 });
+function showInsertion(rect,top,hint){
+ marker.dataset.hint=hint;
+ Object.assign(marker.style,{left:rect.left+'px',width:rect.width+'px',top:top-1+'px'});
+ marker.hidden=false;
+}
+function dropAt(d,x,y){
+ const element=document.elementFromPoint(x,y);
+ const list=element?.closest('main .list');
+ if(!list||element.closest('.more,.actions,.when,.stepTime,form'))return null;
+ const row=element.closest('.row');
+ const day=list.dataset.day;
+ const label=day?shortDate(asDay(day)):'No date';
+ if(!row){
+  if(list.children.length)return null;
+  showInsertion(list.getBoundingClientRect(),list.getBoundingClientRect().top,label);
+  return {list,before:null};
+ }
+ const rect=row.getBoundingClientRect(),line=row.querySelector('.taskLine').getBoundingClientRect();
+ const child=element.closest('.checkpoint');
+ // An indented line means a checkpoint. The left gutter always targets top-level tasks.
+ if(child&&x>=child.getBoundingClientRect().left&&row!==d.source){
+  const r=child.getBoundingClientRect(),above=y<r.top+r.height/2;
+  showInsertion(r,above?r.top:r.bottom,'Checkpoint · '+label);
+  return {parent:row,before:above?child:child.nextElementSibling};
+ }
+ if(row!==d.source&&(!d.step||x>=rect.left+20)&&Math.abs(y-line.top-line.height/2)<=line.height*.32){
+  row.classList.add('dropTarget');
+  return {parent:row,before:null};
+ }
+ if(row===d.source)return null;
+ const above=y<line.top+line.height/2;
+ showInsertion(rect,above?rect.top:rect.bottom,(d.step?'Make a task · ':'Move · ')+label);
+ return {list,before:above?row:row.nextElementSibling};
+}
+function scrollDrag(d,x,y){
+ if(d.frame)cancelAnimationFrame(d.frame);
+ const edge=32;
+ if(x<0||x>=innerWidth||y<0||y>=innerHeight||(y>=edge&&y<=innerHeight-edge))return;
+ const delta=y<edge?y-edge:y-(innerHeight-edge);
+ d.frame=requestAnimationFrame(()=>{
+  if(d!==drag)return;
+  const previous=scrollY;
+  window.scrollBy(0,Math.sign(delta)*Math.ceil(Math.abs(delta)/3));
+  if(scrollY!==previous)aim({pointerId:d.id,clientX:x,clientY:y});
+ });
+}
 function aim(e){
  const d=drag;
  if(!d||d.id!==e.pointerId)return;
  if(!d.ghost){
   if(Math.hypot(e.clientX-d.x,e.clientY-d.y)<4)return;
-  // Keep empty groups available as drop targets without permanent empty sections.
-  if(bridge&&getComputedStyle(main).columnCount!=='2')for(const list of lists)list.parentElement.hidden=false;
-  d.ghost=d.row.cloneNode(true);d.ghost.classList.add('ghost');d.ghost.setAttribute('aria-hidden','true');
-  d.ghost.style.width=d.r.width+'px';d.ghost.style.left=d.r.left+'px';
-  document.body.append(d.ghost);d.row.classList.add('moving');document.body.classList.add('dragging');
+  if(d.step){
+   // A mouse drag from the title should not also start editing on release.
+   const preventEdit=event=>{event.preventDefault();event.stopPropagation()};
+   d.step.addEventListener('click',preventEdit,true);
+   d.clearClick=()=>setTimeout(()=>d.step.removeEventListener('click',preventEdit,true),0);
+  }
+  d.ghost=d.source.cloneNode(true);d.ghost.classList.add('ghost');d.ghost.setAttribute('aria-hidden','true');
+  d.ghost.style.width=d.r.width+'px';
+  document.body.append(d.ghost);d.source.classList.add('moving');document.body.classList.add('dragging');
  }
- const y=e.clientY;
+ const x=e.clientX,y=e.clientY;
+ d.ghost.style.left=Math.max(0,Math.min(innerWidth-d.r.width,x-d.x+d.r.left))+'px';
  d.ghost.style.top=Math.max(0,Math.min(innerHeight-d.r.height,y-d.y+d.r.top))+'px';
- // Center drops nest. The upper and lower edges still insert between tasks.
- d.target?.classList.remove('dropTarget');
- const hit=document.elementFromPoint(e.clientX,y)?.closest('.list > .row');
- const line=hit?.querySelector('.taskLine').getBoundingClientRect();
- d.target=hit&&hit!==d.row&&Math.abs(y-line.top-line.height/2)<=line.height*.32 ? hit:null;
- d.ghost.classList.toggle('nesting',!!d.target);
- if(d.target){
-  d.target.classList.add('dropTarget');marker.hidden=true;return;
- }
- const targets=visibleLists();
- const distance=list=>{
-  const r=list.parentElement.getBoundingClientRect();
-  return Math.hypot(Math.max(r.left-e.clientX,0,e.clientX-r.right),Math.max(r.top-y,0,y-r.bottom));
- };
- d.list=targets.reduce((best,l)=>distance(l)<distance(best)?l:best);
- d.before=Array.from(d.list.children).find(el=>{
-  const r=el.getBoundingClientRect();
-  return y<r.top||(y<r.top+r.height/2&&e.clientX<=r.right);
- })||null;
- const b=d.list.getBoundingClientRect();
- const target=(d.before||d.list.lastElementChild)?.getBoundingClientRect()||b;
- Object.assign(marker.style,{left:target.left+'px',width:target.width+'px',top:(d.before?target.top:target.bottom)-1+'px'});marker.hidden=false;
+ d.drop?.parent?.classList.remove('dropTarget');marker.hidden=true;
+ d.drop=dropAt(d,x,y);
+ if(e.type!=='pointerup')scrollDrag(d,x,y);
+ d.ghost.classList.toggle('nesting',!!d.drop?.parent);
 }
 function finish(commit){
  const d=drag;if(!d)return;drag=null;
  if(d.ghost){
-  d.ghost.remove();marker.hidden=true;d.row.classList.remove('moving');document.body.classList.remove('dragging');
-  d.target?.classList.remove('dropTarget');
-  if(commit){
-   if(d.target)nestTask(d.row,d.target);
-   else move(d.row,d.list,d.before);
+  if(d.frame)cancelAnimationFrame(d.frame);
+  d.clearClick?.();d.ghost.remove();marker.hidden=true;d.source.classList.remove('moving');document.body.classList.remove('dragging');
+  d.drop?.parent?.classList.remove('dropTarget');
+  if(commit&&d.drop&&d.source.isConnected){
+   const {parent,list,before}=d.drop;
+   if(parent){
+    if(d.step)moveCheckpoint(d.step,parent,before);
+    else nestTask(d.row,parent,before);
+   }else if(d.step)promoteCheckpoint(d.step,d.row,list,before);
+   else move(d.row,list,before);
   }
   refreshSections();applyLayout();
  }
- if(main.hasPointerCapture(d.id))main.releasePointerCapture(d.id);
+ if(d.capture.hasPointerCapture(d.id))d.capture.releasePointerCapture(d.id);
 }
 main.addEventListener('pointermove',aim);
 main.addEventListener('pointerup',e=>{if(e.pointerId===drag?.id){if(drag.ghost)aim(e);finish(true)}});
@@ -1354,21 +1437,32 @@ for(const evt of ['pointercancel','lostpointercapture'])main.addEventListener(ev
 document.addEventListener('keydown',e=>{
  if(e.key==='Escape'){finish(false);activePicker?.(true)}
  const handle=e.target.closest('.grip');
- if(!handle||drag)return;
- if(e.key==='ArrowRight'){
-  const task=handle.closest('.row'),above=task.previousElementSibling;
-  if(above){e.preventDefault();nestTask(task,above);above.querySelector('.grip').focus()}
+ if(!handle||drag||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;
+ e.preventDefault();
+ const row=handle.closest('.row'),step=handle.closest('.checkpoint');
+ const down=e.key==='ArrowDown';
+ if(step){
+  if(e.key==='ArrowLeft'){promoteCheckpoint(step,row);return}
+  if(e.key==='ArrowRight')return;
+  const near=down?step.nextElementSibling:step.previousElementSibling;
+  if(near)moveCheckpoint(step,row,down?near.nextElementSibling:near);
+  else{
+   const neighbor=down?row.nextElementSibling:row.previousElementSibling;
+   if(neighbor)moveCheckpoint(step,neighbor,down?neighbor.querySelector('.checkpoint'):null);
+  }
   return;
  }
- if(!['ArrowUp','ArrowDown'].includes(e.key))return;
- e.preventDefault();
- const targets=visibleLists();
- const row=handle.closest('.row'),list=row.parentElement,i=targets.indexOf(list),down=e.key==='ArrowDown';
+ if(e.key==='ArrowRight'){
+  if(row.previousElementSibling)nestTask(row,row.previousElementSibling);
+  return;
+ }
+ if(e.key==='ArrowLeft')return;
+ const targets=visibleLists(),list=row.parentElement,i=targets.indexOf(list);
  const near=down?row.nextElementSibling:row.previousElementSibling;
  let target=near?list:targets[i+(down?1:-1)];
  if(!near&&list===lists[1]&&down&&(!target||target===lists[0]))target=lists[2];
  if(target)move(row,target,near?(down?near.nextElementSibling:near):(down?target.firstElementChild:null));
- handle.focus();
+ if(!activePicker)handle.focus();
 });
 function quickCapture(index,day=''){
  if(review.open||closing||!lists[index])return;
@@ -1526,11 +1620,23 @@ async function refreshSuggestions(){
   }
  }
 }
+async function reveal(id){
+ if(review.open||closing||drafts()||main.querySelector('.task'))return;
+ if(id===null)await refreshSuggestions();
+ const item=id===null?suggested:[...main.querySelectorAll('.list [data-id]')].find(el=>el.dataset.id===id);
+ if(!item||item.hidden)return;
+ item.scrollIntoView({block:'center'});
+ item.querySelector(id===null?'input':'.grip')?.focus({preventScroll:true});
+ main.querySelector('.widgetFocus')?.classList.remove('widgetFocus');
+ item.classList.add('widgetFocus');
+ setTimeout(()=>item.classList.remove('widgetFocus'),2200);
+}
 if(!bridge&&data.reviewUnavailable)feedback.textContent='Saved tasks only. Suggestions are unavailable.';
 if(!bridge&&data.suggestions)renderSuggestions({items:data.suggestions});
 // The native host calls this small API, independent of the page markup.
 window.checklistHost = {
  setLayout:saveAppearance,
+ reveal,
  quickCapture,
  prepareQuit,
  preparePanel:()=>!checking&&prepareQuit(),

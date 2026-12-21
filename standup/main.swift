@@ -63,6 +63,7 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
     private var widgetLaunch=false
     private var finishedLaunching=false
     private var captureTarget: CaptureTarget?
+    private var revealTarget: URL?
     private let desktopItem = NSMenuItem()
     private let layoutMenu = NSMenu(title: "Layout")
 
@@ -135,6 +136,7 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
     }
 
     @objc func quickCapture() {
+        revealTarget = nil
         captureTarget = CaptureTarget(group: 1)
         showEditor()
     }
@@ -169,7 +171,14 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
             }
             return
         }
+        if url == Snapshot.suggestionsURL || (url.scheme == "nafis-standup" && url.host == "edit" && UUID(uuidString: url.lastPathComponent) != nil) {
+            revealTarget = url
+            captureTarget = nil
+            showEditor()
+            return
+        }
         guard let target = CaptureTarget(url: url) else { return }
+        revealTarget = nil
         captureTarget = target
         showEditor()
     }
@@ -178,8 +187,23 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
         if widgetLaunch && pendingClicks == 0 && !requestedEditor && !testing {app.terminate(nil)}
     }
 
-    private func focusCapture() {
-        guard loaded, let target = captureTarget else { return }
+    private func focusTarget() {
+        guard loaded else { return }
+        if let url = revealTarget, let selection {
+            revealTarget = nil
+            if url == Snapshot.suggestionsURL {
+                view.callAsyncJavaScript("await checklistHost.reveal(null)", arguments: [:], in: nil, in: .page)
+            } else {
+                let document = snapshot
+                Task {
+                    let id = await Task.detached { try? editorRowID(url, selection: selection, document: document) }.value
+                    guard let id, self.selection == selection, self.snapshot == document else { return }
+                    view.callAsyncJavaScript("await checklistHost.reveal(id)", arguments: ["id": id], in: nil, in: .page)
+                }
+            }
+            return
+        }
+        guard let target = captureTarget else { return }
         captureTarget = nil
         window.makeFirstResponder(view)
         view.callAsyncJavaScript("checklistHost.quickCapture(group, day)",
@@ -190,7 +214,7 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
         guard loaded, !storageBusy, quitRequest == nil, !testing else {return}
         updateProposalButton()
         view.callAsyncJavaScript("await checklistHost.checkExternal(); return true",arguments:[:],in:nil,in:.page) { [weak self] _ in
-            self?.focusCapture()
+            self?.focusTarget()
         }
     }
 
@@ -569,7 +593,7 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
                     }.value
                     guard selection == current else { throw StorageError.changed }
                     let state = try checked(bytes)
-                    if bytes != disk { adopt(state, bytes) }
+                    if bytes != disk { adopt(state, bytes) } else { retryWidget() }
                     replyHandler(state, nil)
                 }
             } catch {
@@ -635,7 +659,7 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         loaded=true
         updateProposalButton()
-        focusCapture()
+        focusTarget()
 #if SELF_TEST
         guard testing else { return }
         do {
@@ -693,7 +717,13 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
         let widget = try JSONDecoder().decode(Snapshot.self, from: Data(contentsOf: widgetFile))
         guard let first = widget.groups[1][1].completionURL, let second = widget.groups[1][2].completionURL
         else { throw InvalidState() }
+        guard let link = widget.groups[1][2].editorURL, !link.absoluteString.contains("private-step"),
+              try editorRowID(link, selection: selection, document: updated) == "private-step-two",
+              try editorRowID(second, selection: selection, document: updated) == nil
+        else { throw InvalidState() }
         try setCompletion(from: second)
+        guard try editorRowID(link, selection: selection, document: updated) == nil else { throw InvalidState() }
+        print("PASS: widget editor links distinguish duplicate checkpoint titles and reject stale links")
         let saved = try SharedList.read(store.read(selection))
         guard saved.groups[1][0].checkpoints.map(\.done) == [false, true],
               saved.groups[1][0].done == list.groups[1][0].done else { throw InvalidState() }

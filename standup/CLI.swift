@@ -39,6 +39,7 @@ func runCLI() {
                 let request = try JSONDecoder().decode(SuggestionRequest.self, from: raw)
                 let preview = command == "--check-suggestions"
                 let count = try store.stageSuggestions(request, selection: selection, preview: preview)
+                if !preview { try? publishWidget(selection) }
                 print(preview ? "Available for review:" : "Staged for review:", count, "· No tasks changed.")
             case "--proposal-base", "--calendar-base":
                 FileHandle.standardOutput.write(try Proposal.base(before, selection: selection, includeEvents: command == "--calendar-base"))

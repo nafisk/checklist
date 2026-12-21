@@ -104,6 +104,32 @@ enum Preview {
         var another = Snapshot.Item("Send the revised dates")
         another.checkpointIndex = 1
         nested.groups[1].insert(contentsOf: [step, another], at: 2)
+        nested.suggestionCount = 2
+        for i in nested.groups[1].indices { nested.groups[1][i].actionID = UUID() }
+        let familyLayout = RowLayout(nested, height: 320, now: now, wide: true)
+        precondition(familyLayout.families[1][1]?.partial == true && familyLayout.showSuggestions)
+        var hidden = nested
+        hidden.appearance?.hideSuggestions = true
+        precondition(!RowLayout(hidden, height: 320, now: now).showSuggestions)
+        precondition(!RowLayout(nested, height: 320, now: now.addingTimeInterval(86400)).showSuggestions)
+        var split = Snapshot(date: nested.date, groups: [[],ten + [open,step,another],[]])
+        for i in split.groups[1].indices { split.groups[1][i].actionID = UUID() }
+        let pageOne = RowLayout(split, height: 320, now: now)
+        precondition(pageOne.remainingToday == 3 && pageOne.columns[0][0].indices == Array(0..<10))
+        precondition(split.turnPage(pageOne.pageURL!))
+        let pageTwo = RowLayout(split, height: 320, now: now)
+        precondition(pageTwo.page == 2 && pageTwo.columns[0][0].indices == [10,11,12])
+        let boundary = layout([past,Array(ten.prefix(9)) + [open,step,another],future])
+        precondition(boundary.remainingToday == 3 && boundary.columns[0].count == 1)
+        let columnBreak = layout([[],Array(ten.prefix(6)) + [open,step,another] + Array(ten.prefix(5)),[]],wide:true)
+        precondition(columnBreak.columns[1][0].indices.first == 6)
+        let editorList = #"{"date":"2026-12-19","revision":0,"deleted":[],"groups":[[["Example",false,"","","old"]],[["Plan the day",false,"","10 AM","today",[{"id":"notes","title":"Review notes","done":true},{"id":"dates","title":"Confirm dates","done":false}]],["Book a bike tune-up",false,"","","bike"]],[["Call",false,"Tue","","t1"],["Brunch",false,"Sun","","su"],["Review",true,"2026-12-22","","t2"],["No date",false,"","","any"]]]}"#
+        var paired = try Snapshot.filtered(SharedList.read(Data(editorList.utf8)))
+        paired.appearance = Appearance(layout: .double)
+        paired.suggestionCount = 3
+        for section in paired.groups.indices {
+            for index in paired.groups[section].indices { paired.groups[section][index].actionID = UUID() }
+        }
         let sample = Snapshot.sample
         let busy = Snapshot(date: "2026-09-23", groups: [
             sample.groups[0] + sample.groups[0],
@@ -113,7 +139,7 @@ enum Preview {
         let fullToday=sample.groups[1]+(1...20).map { Snapshot.Item("Task "+String($0)) }
         let pastClipped=Snapshot(date:sample.date,groups:[past,Array(fullToday.prefix(8)),future])
         let todayClipped=Snapshot(date:sample.date,groups:[past,fullToday,future])
-        for (name,width,model) in [("checkpoints",704,nested), ("single",704,one), ("double",704,two), ("midnight",704,midnight), ("daylight",704,daylight), ("wide",704,sample), ("large",344,sample),
+        for (name,width,model) in [("paired",704,paired), ("checkpoints",704,nested), ("single",704,one), ("double",704,two), ("midnight",704,midnight), ("daylight",704,daylight), ("wide",704,sample), ("large",344,sample),
                                    ("wide-busy",704,busy), ("large-busy",344,busy),
                                    ("wide-past",704,pastClipped), ("large-past",344,pastClipped),
                                    ("wide-today",704,todayClipped), ("large-today",344,todayClipped)] {

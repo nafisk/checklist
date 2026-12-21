@@ -54,6 +54,36 @@ final class InlineTests: NSObject, WKNavigationDelegate {
         parent.click();
         last.click();
         if(parent.checked||!first.checked)throw Error('Reopening one checkpoint must preserve the other');
+        if(!parent.indeterminate)throw Error('Missing mixed state');
+        function drag(from,to,position=0.5,inset=70){
+          const handle=from.querySelector('.grip'),origin=handle.getBoundingClientRect(),r=to.getBoundingClientRect();
+          for(const type of ['pointerdown','pointermove','pointerup']){
+            const start=type==='pointerdown';
+            handle.dispatchEvent(new PointerEvent(type,{pointerId:9,pointerType:'mouse',bubbles:true,button:0,
+              clientX:start?origin.left+7:r.left+inset,clientY:start?origin.top+7:r.top+r.height*position}));
+          }
+        }
+        const [firstTask,otherTask]=sections[0].querySelectorAll('.row');
+        const reverse=()=>document.querySelector('#moveNote button').click();
+        drag(steps[1],steps[0],.2);
+        if(firstTask.querySelector('.checkpoint')!==steps[1])throw Error('Reorder checkpoints');
+        reverse();
+        drag(steps[1],otherTask.querySelector('.taskLine'));
+        const moved=otherTask.querySelector('.checkpoint');
+        if(!moved||moved.dataset.id!==steps[1].dataset.id||!parent.checked||parent.indeterminate)throw Error('Transfer step');
+        reverse();
+        if(!parent.indeterminate||!steps[1].isConnected)throw Error('Undo transfer');
+        drag(steps[1],document.querySelector('.suggested'));
+        if(!steps[1].isConnected||!document.querySelector('#moveNote').hidden)throw Error('Invalid drop should cancel');
+        drag(steps[1],otherTask.querySelector('.taskLine'),.95,8);
+        if(steps[1].isConnected||sections[0].querySelector('.row:last-child .name').textContent!=='Share dates')throw Error('Drag out');
+        reverse();
+        const key=key=>steps[0].querySelector('.grip').dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true}));
+        key('ArrowDown');
+        if(firstTask.querySelector('.checkpoint')!==steps[1])throw Error('Reorder by keyboard');
+        reverse();key('ArrowLeft');
+        if(steps[0].isConnected)throw Error('Promote by keyboard');
+        reverse();
         const section=sections[1], form=section.querySelector('form');
         const [destination,source]=section.querySelectorAll('.row');
         const grip=source.querySelector('.grip'), rect=destination.querySelector('.taskLine').getBoundingClientRect();
@@ -93,7 +123,7 @@ final class InlineTests: NSObject, WKNavigationDelegate {
                       let png = bitmap.representation(using: .png, properties: [:]) else { exit(1) }
                 do { try png.write(to: self.folder.appendingPathComponent("inline.png")) }
                 catch { print(error); exit(1) }
-                print("PASS: inline weekday groups, bullet list, single dividers and dated capture")
+                print("PASS: checkpoint drag, reorder, reparent, promote, Undo, invalid drops, keyboard, bullets and dated capture")
                 exit(0)
             }
         }

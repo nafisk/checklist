@@ -109,8 +109,20 @@ check(task[0]==='Changed <example>' && task[1]===true && task[2]==='2026-12-20' 
  const restored=lists[1].firstElementChild;
  check(restored.querySelectorAll('.checkpoint').length===2,'reload checkpoints');
  const master=restored.querySelector('.taskLine input');
- const [first,second]=restored.querySelectorAll('.checkpoint input');
- check(!master.checked && first.checked && !second.checked,'partial task stays open');
+ let [first,second]=restored.querySelectorAll('.checkpoint input');
+ check(!master.checked && master.indeterminate && first.checked && !second.checked,'partial task stays open');
+ const moving=second.closest('.checkpoint'),other=lists[1].children[1]||dayLists.get('2026-12-20').firstElementChild;
+ const originalOwner=restored.dataset.id,otherID=other.dataset.id;
+ moveCheckpoint(moving,other,null);await pending;
+ const moved=other.querySelector('.checkpoint');
+ check(master.checked&&moved.dataset.id===moving.dataset.id&&!failed,'reparent updates source and destination in one save');
+ await checklistHost.reveal(moving.dataset.id);
+ check(moved.classList.contains('widgetFocus')&&moved.querySelector('.grip')===document.activeElement,'focus exact widget child');
+ moved.querySelector('.deleteStep').click();undo.click();await pending;
+ check(!failed&&other.contains(moved)&&otherID!==originalOwner,'transferred checkpoint deletes and restores in its new parent');
+ moveCheckpoint(moved,restored,null);await pending;
+ check(!failed&&master.indeterminate&&savedRow(restored)[5][1].id===moving.dataset.id,'transfer back preserves identity');
+ second=restored.querySelectorAll('.checkpoint input')[1];
  const previousRevision=revision;
  second.click();await pending;
  check(master.checked && revision===previousRevision+1 && baseline.groups[1][0][1],'last checkpoint completes parent in one save');
@@ -169,6 +181,12 @@ move(tuesday.firstElementChild,dayLists.get('2026-12-20'),null);
 check(document.querySelector('.picker [data-date="2026-12-20"][aria-pressed=true]')&&revision===0,'drag across scheduled days asks first');
 activePicker(true);
 check(JSON.stringify(state())===JSON.stringify(mixed),'cancelling date change keeps saved order');
+move(tuesday.lastElementChild,lists[1],null);
+check(document.querySelector('.picker [data-date="2026-12-19"][aria-pressed=true]')&&revision===0,'moving to Today confirms date');
+activePicker(true);
+loadRows([[],Array.from({length:6},(_,i)=>['Row '+i,false,'','','number-'+i]),[]]);updateDay();applyLayout();
+const ordered=[...lists[1].children].map(el=>el.getBoundingClientRect());
+check(ordered[0].left===ordered[2].left&&ordered[3].left>ordered[0].left&&ordered[1].top>ordered[0].top,'two columns read down then across');
 loadRows(original.groups);updateDay();applyLayout();
 await bridge.postMessage({action:'stageFixture'});
 await refreshSuggestions();
@@ -185,6 +203,9 @@ await suggested.querySelector('.hideSuggestions').onclick();
 check(suggested.hidden&&preferences.hideSuggestions&&revision===0,'hide section without modifying tasks');
 gear.click();showSuggestions.checked=true;await showSuggestions.onchange();closeMenu();
 check(!suggested.hidden&&suggested.querySelectorAll('.suggestionLine').length===3,'restore suggestions from gear');
+await checklistHost.reveal(null);
+check(suggested.classList.contains('widgetFocus')&&document.activeElement===candidates[0],'focus suggestions without selecting');
+suggested.classList.remove('widgetFocus');
 check(candidates.length===3 && suggested.querySelector('.accept').disabled,'explicit selection required');
 candidates[0].click();candidates[1].click();
 suggested.querySelectorAll('select')[1].value='';
@@ -196,7 +217,15 @@ check(revision===0 && suggested.querySelector('.accept').textContent==='Add 2','
 await checklistHost.setLayout('single');
 check(suggested.querySelector('.accept').textContent==='Add 2'&&suggested.querySelectorAll('select')[1].value==='','switch preserves selections');
 await checklistHost.setLayout('double');
-loadRows(mixed.groups);updateDay();applyLayout();
+// Match the two-column widget fixture so the screenshots can be compared directly.
+loadRows([mixed.groups[0],[
+ ['Plan the day',false,'','10 AM','today',[
+  {id:'notes',title:'Review notes',done:true},{id:'dates',title:'Confirm dates',done:false}]],
+ ['Book a bike tune-up',false,'','','bike']
+],mixed.groups[2]]);
+updateDay();applyLayout();
+document.activeElement.blur();
+for(const animation of document.getAnimations())animation.finish();
 await bridge.postMessage({action:'captureFixture'});
 loadRows(original.groups);updateDay();applyLayout();
 for(let i=0;i<2;i++){

@@ -58,6 +58,10 @@ The WebKit test checks that each idea has just one checkbox, hides and restores 
 
 ![Suggested tasks in the Mac editor](suggestions.png)
 
+The widget uses the same fictional tasks. **Suggested · 3** counts recommendations available to review. **Add 2** in the editor reflects the two currently selected. The date where the second column starts can differ because the editor expands the review controls.
+
+![Widget with the same tasks and a link to review three suggestions](paired.png)
+
 ## Column choices
 
 Use **View → Layout** in the Mac app. The test changes the layout from the app menu, checks the widget snapshot and verifies that the task file stays byte-for-byte identical.
@@ -66,7 +70,7 @@ Use **View → Layout** in the Mac app. The test changes the layout from the app
 
 ## Checkpoints
 
-The widget shows two steps below a task. In WebKit, the tests drag one task onto another, undo the move and promote a checkpoint back to a task. They also verify that nesting preserves the time and calendar link. The tests check sibling taps, repeated taps, automatic parent completion, reopening, bulk toggling, editing, undo and export without IDs.
+The widget shows a dash for a partially completed task, two indented steps and a link to review suggestions. The tests verify page and column boundaries, and check that clicking a title distinguishes two steps with identical names. In WebKit, the tests drag one task onto another, reorder steps, transfer a step to a different parent, undo the move and promote a checkpoint back to a task. They also verify that nesting preserves the time and calendar link. The tests check sibling taps, repeated taps, automatic parent completion, reopening, bulk toggling, editing, undo and export without IDs.
 
 ![Two indented checkboxes under a scheduled task](checkpoints.png)
 
