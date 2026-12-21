@@ -84,11 +84,13 @@ struct Snapshot: Codable {
         let groups = try list.groups.enumerated().map { section, rows in
             var items = [Item]()
             for (index, row) in rows.enumerated() {
-                // A sibling's check must not invalidate a second quick tap.
+                // Parent taps affect every checkpoint, so validate the whole row.
+                // Child taps must survive a sibling changing the aggregate status.
                 var parent = row
                 parent.checkpoints = []
+                parent.setDone(false)
                 func token(_ step: Checkpoint?) throws -> String {
-                    let key = Identity(date: list.date, section: section, task: parent,
+                    let key = Identity(date: list.date, section: section, task: step == nil ? row : parent,
                                        event: list.events?[row.id], checkpoint: step)
                     return Data(SHA256.hash(data: try encoder.encode(key))).base64EncodedString()
                 }

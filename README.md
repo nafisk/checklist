@@ -64,7 +64,7 @@ In the Mac app, choose **View → Layout → Auto**, **One Column** or **Two Col
 
 Hover over a task in the Mac editor and click **Add checkpoint** (the bent line with a plus). Type a step and press **Return**. Click the step’s title to rename it or **×** to remove it. **Undo delete** restores the last removal.
 
-Checkpoints sit one level below a task. They move with it and have independent checkboxes. You can check a step directly on the widget. Checking the parent leaves its steps unchanged. Update other Apple clients before using checkpoints in a shared list. Older versions cannot open rows with checkpoints.
+Checkpoints sit one level below a task and move with it. Check the last open step to complete the task. Reopen any step to reopen the task. Clicking the parent checkbox checks or clears all its steps at once. This works in the app and on the widget. Update other Apple clients before using checkpoints in a shared list. Older versions cannot open rows with checkpoints.
 
 ## A day with the widget
 

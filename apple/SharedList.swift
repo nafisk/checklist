@@ -14,7 +14,7 @@ enum ListIssue: LocalizedError {
     }
 }
 
-// Checkpoints share the parent's date and position, but have independent checkboxes.
+// Checkpoints share their parent's date and position.
 struct Checkpoint: Codable, Identifiable, Equatable, Sendable {
     let id: String
     var title: String
@@ -26,10 +26,25 @@ struct Checkpoint: Codable, Identifiable, Equatable, Sendable {
 struct TaskRow: Codable, Identifiable, Equatable, Sendable {
     let id: String
     var title: String
-    var done: Bool
+    private(set) var done: Bool
     var day: String
     var time: String
-    var checkpoints = [Checkpoint]()
+    var checkpoints = [Checkpoint]() {
+        didSet { syncParent() }
+    }
+
+    // With no children the task keeps its own checkbox, including after the last removal.
+    private mutating func syncParent() {
+        if !checkpoints.isEmpty { done = checkpoints.allSatisfy(\.done) }
+    }
+
+    mutating func setDone(_ value: Bool) {
+        guard done != value else { return }
+        done = value
+        if !checkpoints.isEmpty {
+            checkpoints = checkpoints.map { Checkpoint(id: $0.id, title: $0.title, done: value) }
+        }
+    }
 
     init(title: String, day: String, done: Bool = false, time: String = "", id: String = UUID().uuidString) {
         self.id = id
@@ -49,6 +64,8 @@ struct TaskRow: Codable, Identifiable, Equatable, Sendable {
         if !row.isAtEnd { checkpoints = try row.decode([Checkpoint].self) }
         guard checkpoints.allSatisfy({ !$0.id.isEmpty && !$0.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }),
               row.isAtEnd, !title.isEmpty, !id.isEmpty else { throw ListIssue.invalid }
+        // Earlier versions saved the parent and children independently.
+        syncParent()
     }
 
     func encode(to encoder: Encoder) throws {
@@ -179,7 +196,7 @@ struct SharedList: Codable, Sendable {
         for i in groups.indices {
             for j in groups[i].indices {
                 if groups[i][j].id == id {
-                    groups[i][j].done.toggle()
+                    groups[i][j].setDone(!groups[i][j].done)
                     return
                 }
                 if let k = groups[i][j].checkpoints.firstIndex(where: { $0.id == id }) {

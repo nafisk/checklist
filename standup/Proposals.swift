@@ -116,11 +116,13 @@ struct Proposal {
         for (index, group) in list.groups.enumerated() {
             for var row in group {
                 if var replacement = modified[row.id] {
+                    let requested = replacement.done
                     replacement.checkpoints = row.checkpoints
+                    replacement.setDone(requested)
                     insert(replacement)
                 }
                 else {
-                    if let done = completions[row.id] { row.done = done }
+                    if let done = completions[row.id] { row.setDone(done) }
                     groups[index].append(row)
                 }
             }

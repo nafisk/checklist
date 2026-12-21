@@ -66,7 +66,7 @@ Use **View → Layout** in the Mac app. The test changes the layout from the app
 
 ## Checkpoints
 
-The widget shows two steps below a task. The tests check sibling taps, repeated taps, independent completion, editing, undo and export without IDs.
+The widget shows two steps below a task. The tests check sibling taps, repeated taps, automatic parent completion, reopening, bulk toggling, editing, undo and export without IDs.
 
 ![Two indented checkboxes under a scheduled task](checkpoints.png)
 

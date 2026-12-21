@@ -574,7 +574,10 @@ function rolled(current,plans,target){
  for(const {row:original,destination,choice,group} of plans){
   const row=[...original];
   let to=destination;
-  if(choice==='done'){row[1]=true;to=0}
+  if(choice==='done'){
+   row[1]=true;to=0;
+   if(row[5])row[5]=row[5].map(step=>({...step,done:true}));
+  }
   if(choice==='carry'){to=1;row[2]=target}
   if(choice==='later'){to=2;row[2]=iso(offset(asDay(target),1))}
   if(to===0&&!row[2])row[2]=group===0?iso(offset(asDay(current.date),-1)):current.date;
@@ -847,6 +850,14 @@ function openPicker(anchor,row,commit,targetDay){
 }
 
 const newID=()=>Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-');
+// Only committed checkpoints participate. An empty draft must not reopen a task.
+function syncChecks(row,fromParent=false){
+ const parent=row.querySelector('.taskLine input[type=checkbox]');
+ const steps=[...row.querySelectorAll('.checkpoint[data-id] input[type=checkbox]')];
+ if(!steps.length)return;
+ if(fromParent)steps.forEach(box=>box.checked=parent.checked);
+ else parent.checked=steps.every(box=>box.checked);
+}
 function checkpoint(parent,value){
  const step=make('div',parent,'checkpoint');
  const check=make('input',step);check.type='checkbox';
@@ -871,7 +882,7 @@ function checkpoint(parent,value){
    title.hidden=remove.hidden=false;check.disabled=false;
    if(text&&text!==title.textContent){
     step.dataset.id ||= newID();
-    update(text);changed();
+    update(text);syncChecks(parent.closest('.row'));changed();
    }
   }
   field.onblur=()=>finish(true);
@@ -885,7 +896,7 @@ function checkpoint(parent,value){
  title.onclick=edit;
  remove.onclick=()=>{
   removals.push({row:step,parent,at:Array.from(parent.children).indexOf(step)});
-  step.remove();undo.hidden=false;changed();announce('Checkpoint removed. Undo available.');
+  step.remove();syncChecks(parent.closest('.row'));undo.hidden=false;changed();announce('Checkpoint removed. Undo available.');
  };
  if(value){
   step.dataset.id=value.id||newID();
@@ -908,6 +919,7 @@ function addRow(list,[name,done,day='',time='',id,steps=[]]){
   const actions=make('div',line,'actions');
   const children=make('div',row,'checkpoints');
   for(const step of steps)checkpoint(children,step);
+  if(steps.length)syncChecks(row);
   const addStep=action(actions,'addStep','M5 4v10h6m5-4v8m-4-4h8');
   addStep.onclick=()=>checkpoint(children);
   const calendar=action(actions,'calendar','M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2M7 3v4m10-4v4M3 10h18M8 15h2m4 0h2');
@@ -990,6 +1002,7 @@ undo.onclick=()=>{
  const {row,parent,at}=last;
  if(row.classList.contains('row'))deleted.delete(row.dataset.id);
  parent.insertBefore(row,parent.children[at]||null);
+ syncChecks(row.closest('.row'));
  undo.hidden=!removals.length;changed();announce(row.classList.contains('row')?'Restored task':'Restored checkpoint');
 };
 const announce=message=>document.querySelector('.sr').textContent=message;
@@ -1049,7 +1062,11 @@ function loadRows(groups){
 }
 loadRows(data.groups);
 paint();
-main.addEventListener('change',e=>{if(e.target.matches('.list input[type=checkbox]'))changed()});
+main.addEventListener('change',e=>{
+ if(!e.target.matches('.list input[type=checkbox]'))return;
+ syncChecks(e.target.closest('.row'),!!e.target.closest('.taskLine'));
+ changed();
+});
 function placeRow(row,list,before){
  if(groupOf(list)===2){
   const old=futureRows.indexOf(row);

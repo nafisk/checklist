@@ -700,8 +700,20 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
         do { try setCompletion(from: second); throw StorageError.changed } catch is InvalidState {}
         try setCompletion(from: first)
         let result = try SharedList.read(store.read(selection))
-        guard result.groups[1][0].checkpoints.allSatisfy(\.done) else { throw InvalidState() }
-        print("PASS: private nested IDs, sibling taps, duplicate rejection and display round trip")
+        guard result.groups[1][0].done, result.groups[1][0].checkpoints.allSatisfy(\.done) else { throw InvalidState() }
+        func tap(_ offset: Int) throws -> TaskRow {
+            let latest = try JSONDecoder().decode(Snapshot.self, from: Data(contentsOf: widgetFile))
+            guard let link = latest.groups[1][offset].completionURL else { throw InvalidState() }
+            try setCompletion(from: link)
+            return try SharedList.read(store.read(selection)).groups[1][0]
+        }
+        let reopened = try tap(1)
+        guard !reopened.done, reopened.checkpoints.map(\.done) == [false, true] else { throw InvalidState() }
+        let finished = try tap(0)
+        guard finished.done, finished.checkpoints.allSatisfy(\.done) else { throw InvalidState() }
+        let reset = try tap(0)
+        guard !reset.done, !reset.checkpoints.contains(where: \.done) else { throw InvalidState() }
+        print("PASS: nested completion in both directions, sibling taps, duplicate rejection and display round trip")
     }
 
     private func testWidget(_ sample:Snapshot) async throws {

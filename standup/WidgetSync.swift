@@ -72,7 +72,7 @@ func setCompletion(from url:URL) throws {
             if let child = match.checkpointIndex {
                 list.groups[section][index].checkpoints[child].done = completed
             } else {
-                list.groups[section][index].done = completed
+                list.groups[section][index].setDone(completed)
             }
             list.revision += 1
             try store.save(list.encoded(), replacing: bytes, selection: selection, actor: "Widget")

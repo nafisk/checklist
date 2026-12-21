@@ -44,6 +44,15 @@ final class InlineTests: NSObject, WKNavigationDelegate {
         }
         const steps=sections[0].querySelectorAll('.checkpoint');
         if(steps.length!==2||!steps[0].querySelector('input').checked)throw Error('Missing checkpoints');
+        const parent=sections[0].querySelector('.taskLine input[type=checkbox]');
+        const [first,last]=[...steps].map(step=>step.querySelector('input'));
+        last.click();
+        if(!parent.checked)throw Error('Final checkpoint must complete parent');
+        parent.click();
+        if(first.checked||last.checked)throw Error('Parent must clear its checkpoints');
+        parent.click();
+        last.click();
+        if(parent.checked||!first.checked)throw Error('Reopening one checkpoint must preserve the other');
         const section=sections[1], form=section.querySelector('form');
         section.querySelector('.add').click();
         form.querySelector('input').value='Temporary';

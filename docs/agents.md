@@ -51,7 +51,7 @@ A task with checkpoints has a fifth display field. Keep the steps attached to th
 ["Review timeline", false, "Mon", "11 AM", [{"title":"Check dates","done":true},{"title":"Share notes","done":false}]]
 ```
 
-Checkpoints have their own completion state. Use the Mac editor to add or rename them. The proposal API changes parent tasks and preserves their checkpoints.
+A task with checkpoints is done when all its steps are checked. Completing or reopening the parent through a proposal also checks or clears all its steps. Keep the existing completion value when editing only the title, date or time to preserve partial progress. Use the Mac editor to add or rename steps.
 
 For a proposed plan, keep the original export and the proposal separate. For review in the app, use the proposal workflow below. A fresh export reflects the last saved edit. A checked task only records a checkbox state. It doesn’t verify that an email was sent or a meeting took place.
 

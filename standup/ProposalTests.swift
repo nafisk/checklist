@@ -31,7 +31,7 @@ import AppKit
         let checkedTask = try Proposal(payload(input,[completion]),selection:list,before:input)
         let completed = try SharedList.read(checkedTask.result)
         var expected = task
-        expected.done = true
+        expected.setDone(true)
         precondition(completed.groups[1] == [expected] && completed.events == sample.events)
         func rejects(_ run: () throws -> Void) {
             do { try run(); fatalError("Invalid proposal accepted") } catch {}
@@ -91,11 +91,17 @@ import AppKit
         edit["time"] = "3 PM"
         var withSteps = try SharedList.read(after)
         let step = Checkpoint(id: "step-one", title: "Retain this step", done: true)
-        withSteps.groups[1][1].checkpoints = [step]
+        let pendingStep = Checkpoint(id: "step-two", title: "Pending", done: false)
+        withSteps.groups[1][1].checkpoints = [step, pendingStep]
         let source = try withSteps.encoded()
         let moved = try Proposal(payload(source, [edit]), selection: list, before: source)
         let movedList = try SharedList.read(moved.result)
-        precondition(movedList.groups[2][0].checkpoints == [step])
+        precondition(movedList.groups[2][0].checkpoints.map(\.done) == [true, true])
+        var rename = edit
+        rename["done"] = false
+        let renamed = try Proposal(payload(source, [rename]), selection: list, before: source)
+        let partial = try SharedList.read(renamed.result)
+        precondition(partial.groups[2][0].checkpoints == [step, pendingStep])
         withSteps.groups[1][0].checkpoints = [step]
         rejects { _ = try SharedList.read(withSteps.encoded()) }
         let changes = try payload(after, [edit])
