@@ -55,9 +55,9 @@ struct ChecklistView: View {
         Task { await update(clear: true) { try $0.edit(token: token) { try $0.add(title) } } }
     }
 
-    private func task(_ row: TaskRow, group: Int, state: MobileState, list: SharedList) -> some View {
+    private func task(_ row: TaskRow, group: Int, state: MobileState, list: SharedList, parentDay: String? = nil) -> some View {
         let event = list.events?[row.id]
-        let day = SharedList.resolvedDay(row.day, group: group, base: list.date)
+        let day = SharedList.resolvedDay(parentDay ?? row.day, group: group, base: list.date)
         let clock = event?.label(for: row.time, day: day, local: appearance.localEvents) ?? TaskClock.label(row.time)
         let subtitle = [group == 1 ? "" : row.day, clock].filter { !$0.isEmpty }.joined(separator: " ")
         return HStack(spacing: Palette.spacing) {
@@ -128,7 +128,7 @@ struct ChecklistView: View {
                                 ForEach(list.groups[group]) { row in
                                     task(row, group: group, state: state, list: list)
                                     ForEach(row.checkpoints) { step in
-                                        task(step.displayRow, group: group, state: state, list: list)
+                                        task(step.displayRow, group: group, state: state, list: list, parentDay: row.day)
                                             .padding(.leading, 26)
                                     }
                                 }

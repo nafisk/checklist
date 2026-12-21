@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-mode="System" data-layout="auto" data-local-events="false"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="en" data-mode="System" data-hide-suggestions="false" data-layout="auto" data-local-events="false"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Checklist</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
 <style>
@@ -111,9 +111,8 @@ html.local {
 [hidden]{display:none!important}
 .actions{display:flex;gap:1px;opacity:0;pointer-events:none;transition:opacity .1s}
 .row:hover .actions,.row:has(:focus-visible) .actions,.row.tapped .actions{opacity:1;pointer-events:auto}
-.actions button{display:grid;place-items:center;flex:none;width:25px;height:25px;border-radius:5px;color:var(--muted-foreground)}
-.actions button:hover,.actions button:focus-visible{background:var(--secondary);color:var(--foreground)}
-.actions .remove:hover,.actions .remove:focus-visible{color:var(--destructive)}
+.actions>.more{display:grid;place-items:center;flex:none;width:25px;height:25px;border-radius:5px;color:var(--muted-foreground)}
+
 .actions svg{pointer-events:none}
 .row:not(.ghost){padding-block:2px}
 .row .task{
@@ -153,7 +152,7 @@ html.local {
 .choices{flex-direction:column;align-items:stretch;margin:8px 0;gap:3px}
 .choices button{display:flex;align-items:center;padding:7px 9px;text-align:left}
 .choices button[aria-pressed=true],.slots button[aria-pressed=true]{background:color-mix(in srgb,var(--standup-accent) 12%,transparent);color:var(--standup-accent);font-weight:600}
-.slots{gap:4px;margin:9px 0}
+.slots{gap:4px;margin:9px 0;flex-wrap:wrap}
 .slots button{font-size:12px;flex:1;border:var(--hair);white-space:nowrap}
 .times{border-top:var(--hair);margin-top:9px;padding:8px 0 10px;gap:8px}
 .times label{flex:1;min-width:0}
@@ -166,7 +165,7 @@ html.local {
 .foot .clear{margin-right:auto;color:var(--soft)}
 .foot .apply{padding-inline:13px}
 .foot .apply:hover{background:color-mix(in srgb,var(--standup-accent) 90%,var(--foreground))}
-@media(max-width:490px){.row .actions button{width:23px}.row .actions{gap:0}
+@media(max-width:490px){.row .actions>.more{width:23px}.row .actions{gap:0}
 .taskLine:has(.day:not([hidden])){display:grid;grid-template-columns:18px 16px minmax(0,1fr) auto;gap:0 6px;align-items:center;padding-block:4px}
 .taskLine:has(.day:not([hidden])) :is(.grip,input[type=checkbox],.actions){grid-row:1/3}
 .taskLine:has(.day:not([hidden])) .actions{grid-column:4}
@@ -180,7 +179,7 @@ footer{flex-wrap:wrap;opacity:1}
 @media(max-width:500px){
  .local body{padding:12px}
  .actions{gap:0}
- .actions button{width:26px;height:30px}
+ .actions>.more{width:26px;height:30px}
  .taskLine{gap:5px}
  .row .day{min-width:23px}
  .row .when{padding-inline:3px}
@@ -198,7 +197,28 @@ dialog select{font:inherit;color:inherit;background:var(--secondary);border:1px 
 dialog .actionsBar{position:sticky;bottom:-18px;display:flex;justify-content:flex-end;gap:12px;padding:14px 0;background:var(--popover)}
 dialog button.primary{color:var(--background);background:var(--standup-accent);padding:6px 12px;border-radius:8px}
 html[data-theme]{background:var(--background);--popover:var(--background);--ring:var(--standup-accent);--chart-2:var(--standup-accent);--chart-4:var(--standup-accent)}
-#appearance{display:flex;align-items:center;gap:var(--check-spacing);flex-wrap:wrap}
+html.editor body{min-height:100vh;display:flex;flex-direction:column}
+html.editor footer{margin-top:auto;border:0;padding-top:10px}
+#settings,.more,.hideSuggestions{display:grid;place-items:center;width:25px;height:25px;border-radius:6px;color:var(--muted-foreground);flex:none}
+#settings{margin-left:auto;width:30px;height:30px}
+#settings:hover,.more:hover,.hideSuggestions:hover,[aria-expanded=true].more,#settings[aria-expanded=true]{background:var(--secondary);color:var(--foreground)}
+.popup{position:fixed;z-index:35;width:max-content;max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);overflow:auto;
+ padding:5px;border-radius:11px;background:var(--popover);border:1px solid var(--border);color:var(--foreground);
+ box-shadow:0 6px 25px #0003;font:13px/1.25 var(--font-sans)}
+.popup button,.popup label{display:flex;align-items:center;gap:10px;padding:7px 10px;width:100%;border-radius:6px;min-height:30px;text-align:left}
+.popup button:hover,.popup button:focus-visible{background:var(--secondary)}
+.popup button:is(.remove,.dismiss){color:var(--destructive)}
+.popup label{justify-content:space-between;gap:22px}
+.popup svg{color:var(--muted-foreground)}
+#appearance{min-width:228px;padding:7px}
+#appearance select{min-width:108px}
+#appearance #later{margin-top:4px;padding-top:10px;border-top:1px solid var(--border);border-radius:0}
+.dropTarget{outline:1px solid var(--standup-accent);background:color-mix(in srgb,var(--standup-accent) 12%,transparent)!important}
+.dragging .ghost{opacity:.62}
+.dragging .ghost.nesting{opacity:.25}
+.checkpoint .stepTime{color:var(--muted-foreground);font-size:12px;white-space:nowrap}
+.checkpoint .stepTime.linked{color:var(--standup-accent)}
+
 #appearance select{font:inherit;color:var(--foreground);border:1px solid var(--border);background:var(--secondary);border-radius:6px;padding:3px 6px}
 .when.linked{color:var(--standup-accent);cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 footer{flex-wrap:wrap;gap:var(--check-spacing)}
@@ -223,22 +243,32 @@ h2 button.add{order:2;border:0;background:transparent;color:var(--muted-foregrou
 .today h2 button.add,h2 button.add:hover{color:var(--standup-accent);background:color-mix(in srgb,var(--standup-accent) 9%,transparent)}
 h2 small{white-space:nowrap;margin-left:auto}
 .suggested{container-type:inline-size}
-@container(max-width:380px){
- .suggestionItems li:has(input){padding:5px 0}
- .suggestionLine:has(input){gap:3px 6px}
- .suggestionLine:has(input) label{flex-basis:100%;align-items:baseline}
- .suggestionLine:has(input) label input{align-self:center}
- .suggestionLine:has(input)>:nth-child(2){margin-left:24px}
- .suggestionLine:has(input)>button:first-of-type{margin-left:auto}
- .suggestionLine:has(input) select{max-width:calc(100% - 90px)}
+.suggestionMeta{display:flex;align-items:center;gap:7px;min-width:0}
+.suggestionMeta:empty{display:none}
+.suggestionMeta small{white-space:nowrap}
+@container(max-width:420px){
+ .suggestionItems li:has(input){padding:3px 0}
+ .suggestionLine:has(input){display:grid;grid-template-columns:minmax(0,1fr) 22px;gap:2px 6px}
+ .suggestionLine:has(input) label{grid-area:1/1}
+ .suggestionLine:has(input)>.more{grid-area:1/2;align-self:start}
+ .suggestionLine:has(input) .suggestionMeta{grid-column:1/-1;margin-left:24px}
  .suggestionItems li:has(input) .suggestionReason{margin-left:24px}
 }
-.suggestionItems{margin:0;padding-left:18px}
-.suggestionItems li::marker{color:var(--standup-accent)}
+ul.suggestionItems{margin:0;padding:0;list-style:none}
+.suggestionItems>li{display:block;position:relative}
+.suggestionItems>li:not(:has(input)){padding-left:16px}
+.suggestionItems>li:not(:has(input))::before{content:"";position:absolute;left:2px;top:10px;width:5px;height:5px;border-radius:50%;background:var(--standup-accent)}
+.suggestionBar strong{margin-right:auto}
+.suggestionBar .hideSuggestions{font-size:18px}
+.suggestionLine label input{align-self:flex-start;margin-top:2px}
+.suggestionLine .more{font-size:15px;letter-spacing:1px}
+.suggestionLine select{min-width:0;max-width:100%}
+.suggestionLine label span{min-width:0}
+.suggestionLine:has(input){padding-block:2px}
 .suggestionItems .suggestionReason{margin-bottom:6px}
 .suggestionItems li:last-child .suggestionReason{margin-bottom:0}
 .suggestionItems .suggestionLine{min-height:25px}
-.row:not(:hover,.tapped,.editing,.scheduling,:focus-within) .actions{width:0;overflow:hidden}
+.row:has(.more[aria-expanded=true]) .actions{opacity:1;pointer-events:auto}
 .row .actions:focus-within{opacity:1;pointer-events:auto}
 /* A checkpoint is part of its row, so moving or undoing the parent keeps its steps. */
 .checkpoints:empty{display:none}
@@ -247,9 +277,14 @@ h2 small{white-space:nowrap;margin-left:auto}
 .checkpoint input[type=checkbox]{width:14px;height:14px}
 .checkpoint .stepTitle{flex:1;min-width:0;overflow-wrap:anywhere;text-align:left;padding:3px 0;color:inherit;cursor:text}
 .checkpoint input:checked + .stepTitle{color:var(--standup-accent)}
-.checkpoint .deleteStep{color:var(--muted-foreground);padding:2px 7px;opacity:0;font-size:17px}
-.checkpoint:is(:hover,:focus-within) .deleteStep,.tapped .deleteStep{opacity:1}
-.checkpoint .deleteStep:hover{color:var(--destructive)}
+.checkpoint>.more{opacity:0;font-size:12px;letter-spacing:1px}
+.checkpoint:is(:hover,:focus-within)>.more,.tapped .more,.checkpoint>.more[aria-expanded=true]{opacity:1}
+.checkpoint .stepTime:disabled{cursor:default}
+.taskLine .more{letter-spacing:1px;font-size:12px}
+.dropTarget>.taskLine .name{color:var(--standup-accent)}
+#moveNote{font-size:12px;color:var(--muted-foreground)}
+#moveNote button{margin-left:8px;color:var(--standup-accent);font-weight:600}
+
 @media(max-width:500px){.checkpoints{margin-left:36px}}
 /* palette */
 :root{--check-spacing:8px;--check-body:16px;--check-detail:13px;--check-radius:10px;}
@@ -267,9 +302,19 @@ html[data-theme="Daylight"]{color-scheme:light;--background:#FCFDFF;--foreground
 <div hidden id="daybar"><span></span> <button></button></div>
 <dialog id="review"></dialog>
 <main></main>
-<footer><span>Drag to move · ET</span><button hidden id="later" title="Add an unscheduled task">+ Unscheduled</button><span id="appearance" hidden>
-<select id="theme" aria-label="Theme"><option>System</option><option>Graphite</option><option>Midnight</option><option>Daylight</option></select>
-<select id="zone" aria-label="Calendar times"><option value="et">Events · ET</option><option value="local">Events · Device time</option></select></span><button id="undo" hidden>Undo delete</button><button hidden id="undoDay">Undo day</button><button hidden id="retry">Retry save</button><span id="status" role="status"></span></footer>
+<footer>
+<span id="moveNote" role="status" hidden></span><button id="undo" hidden>Undo delete</button><button hidden id="undoDay">Undo day</button><button hidden id="retry">Retry save</button>
+<span id="status" role="status"></span>
+<button id="settings" title="Checklist settings" aria-label="Checklist settings" hidden>
+<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true">
+<path d="M10 2h4l.7 2.6 1.9.8L19 4l2.6 3-1.3 2.3.7 1.8 2 .7v3l-2.6.6-.9 1.9 1.1 2-2.9 2.4-2.1-1.3-1.7.6-.6 2H10l-.7-2.5-1.9-.8-2.3 1.1-2.4-2.9L4 15.7l-.7-1.9L1 13v-3l2.7-.7.7-1.8-1-2L6.1 3l2.1 1.4L10 4z"/><circle cx="12" cy="12" r="3.6"/></svg></button>
+</footer>
+<div id="appearance" class="popup" hidden>
+<label>Theme<select id="theme" aria-label="Theme"><option>System</option><option>Graphite</option><option>Midnight</option><option>Daylight</option></select></label>
+<label>Event times<select id="zone" aria-label="Calendar times"><option value="et">Eastern</option><option value="local">Device time</option></select></label>
+<label>Show suggestions<input type="checkbox" id="showSuggestions"></label>
+<button id="later">＋ Add task without a date</button>
+</div>
 <div id="marker" hidden></div><div class="sr" role="status"></div>
 <script type="application/json" id="brief">{"date":null,"groups":[[],[],[]]}</script>
 <script>
@@ -295,7 +340,7 @@ function clockMinutes(raw){
 function clockLabel(raw){
  const values=clockMinutes(raw);
  if(!values)return raw;
- return values.map(v=>(Math.floor(v/60)%12||12)+(v%60?':'+String(v%60).padStart(2,'0'):'')+(v<720?' AM':' PM')).join('–');
+ return values.map(v=>String(Math.floor(v/60)%12||12).padStart(2,'0')+':'+String(v%60).padStart(2,'0')+(v<720?' AM':' PM')).join('–');
 }
 function calendarURL(raw){
  if(typeof raw!=='string'||raw.length>2048||/[#\x00-\x1f\x7f]/.test(raw))return null;
@@ -314,8 +359,8 @@ function eventLabel(raw,event,local,taskDay){
   const eastern=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/New_York'}).format(new Date(event.start*1000));
   if(eastern!==event.day)return clockLabel(raw);
   const hasEnd=Number.isInteger(event.end)&&event.end>event.start&&event.end<=event.start+86400;
-  const fmt=new Intl.DateTimeFormat('en-US',{hour:'numeric',minute:'2-digit',hour12:true});
-  const label=t=>fmt.format(new Date(t*1000)).replace(':00','').replace(/\s+/g,' ');
+  const fmt=new Intl.DateTimeFormat('en-US',{hour:'2-digit',minute:'2-digit',hour12:true});
+  const label=t=>fmt.format(new Date(t*1000)).replace(/\s+/g,' ');
   const zone=new Intl.DateTimeFormat('en-US',{timeZoneName:'short'}).formatToParts(new Date(event.start*1000)).find(x=>x.type==='timeZoneName').value;
   const day=new Intl.DateTimeFormat('sv-SE').format(new Date(event.start*1000));
   return (day===event.day?'':day.slice(5)+' ')+label(event.start)+ (hasEnd?'–'+label(event.end):'')+' '+zone;
@@ -342,37 +387,93 @@ function setDay(value){
 setDay(date);
 const bridge=window.webkit?.messageHandlers?.saveStandup;
 document.getElementById('proposal').onclick=()=>bridge?.postMessage({action:'reviewProposal'});
+let activeMenu=null;
+function closeMenu(focus=false){
+ if(!activeMenu)return;
+ const {trigger,panel,home}=activeMenu;
+ activeMenu=null;
+ panel.hidden=true;home.append(panel);
+ trigger.setAttribute('aria-expanded','false');
+ if(focus)trigger.focus({preventScroll:true});
+}
+function bindMenu(trigger,panel){
+ panel.classList.add('popup');panel.hidden=true;
+ trigger.setAttribute('aria-expanded','false');
+ trigger.onclick=()=>{
+  if(activeMenu?.trigger===trigger){closeMenu(true);return}
+  closeMenu();activePicker?.(false);
+  activeMenu={trigger,panel,home:panel.parentElement};
+  document.body.append(panel);panel.hidden=false;
+  trigger.setAttribute('aria-expanded','true');
+  const a=trigger.getBoundingClientRect(),r=panel.getBoundingClientRect();
+  panel.style.left=Math.max(8,Math.min(a.right-r.width,innerWidth-r.width-8))+'px';
+  panel.style.top=Math.max(8,a.bottom+r.height+12<innerHeight?a.bottom+4:a.top-r.height-4)+'px';
+  panel.querySelector('button:not([hidden]),select')?.focus({preventScroll:true});
+ };
+ panel.addEventListener('click',e=>{if(e.target.closest('button'))closeMenu(true)},true);
+}
+function moreMenu(container,label){
+ const trigger=make('button',container,'more','•••');
+ trigger.title=label;trigger.setAttribute('aria-label',label);
+ const panel=make('div',container);
+ bindMenu(trigger,panel);
+ return {trigger,panel};
+}
+document.addEventListener('pointerdown',e=>{
+ if(activeMenu&&!activeMenu.panel.contains(e.target)&&!activeMenu.trigger.contains(e.target))closeMenu();
+},true);
+document.addEventListener('keydown',e=>{
+ if(!activeMenu)return;
+ if(e.key==='Escape'){e.preventDefault();closeMenu(true);return}
+ if(!['ArrowDown','ArrowUp'].includes(e.key)||e.target.matches('select'))return;
+ const items=[...activeMenu.panel.querySelectorAll('button:not([hidden])')];
+ if(!items.length)return;
+ e.preventDefault();
+ items[(items.indexOf(document.activeElement)+(e.key==='ArrowDown'?1:-1)+items.length)%items.length].focus();
+});
+document.addEventListener('focusin',e=>{
+ if(activeMenu&&!activeMenu.panel.contains(e.target)&&!activeMenu.trigger.contains(e.target))closeMenu();
+});
+window.addEventListener('resize',()=>closeMenu());
+window.addEventListener('scroll',()=>closeMenu());
 const statusLine=document.getElementById('status');
 if(bridge||!getComputedStyle(document.documentElement).getPropertyValue('--font-sans').trim())document.documentElement.classList.add('local');
-statusLine.textContent=bridge?'Saved on this Mac':'Preview only · Edit in Checklist to save';
+statusLine.textContent=bridge?'':'Preview only · Edit in Checklist to save';
 const root=document.documentElement,theme=document.querySelector('#theme'),zone=document.querySelector('#zone');
-let events=data.events||{},preferences={theme:root.dataset.mode,localEvents:root.dataset.localEvents==='true',layout:root.dataset.layout};
+let events=data.events||{},preferences={theme:root.dataset.mode,localEvents:root.dataset.localEvents==='true',layout:root.dataset.layout,hideSuggestions:root.dataset.hideSuggestions==='true'};
 function applyLayout(){
  const shown=visibleLists();
  const units=shown.reduce((size,list)=>size+list.children.length+list.querySelectorAll('.checkpoint').length+1,0);
  root.classList.toggle('columns',preferences.layout==='double'||(preferences.layout==='auto'&&units>12));
  main.classList.toggle('solo',shown.length===1);
 }
+const gear=document.getElementById('settings'),showSuggestions=document.getElementById('showSuggestions');
+root.classList.toggle('editor',!!bridge);
+gear.hidden=!bridge;
+bindMenu(gear,document.getElementById('appearance'));
 function paint(){
+ showSuggestions.checked=!preferences.hideSuggestions;
+ const section=main.querySelector('.suggested');
+ if(section)section.hidden=preferences.hideSuggestions||!section.childElementCount;
  root.dataset.theme=theme.value=preferences.theme;
  zone.value=preferences.localEvents?'local':'et';
- for(const button of main.querySelectorAll('.when'))button.refreshTime?.();
+ for(const button of main.querySelectorAll('.when,.stepTime'))button.refreshTime?.();
 }
-document.querySelector('#appearance').hidden=!bridge;
+
 let preferenceSave=Promise.resolve();
 async function saveAppearance(layout){
  if(theme.disabled||closing)return;
- const value={theme:theme.value,localEvents:zone.value==='local',layout};
+ const value={theme:theme.value,localEvents:zone.value==='local',layout,hideSuggestions:!showSuggestions.checked};
  if(!bridge){preferences=value;applyLayout();return}
- theme.disabled=zone.disabled=true;
+ showSuggestions.disabled=theme.disabled=zone.disabled=true;
  try{
   preferenceSave=bridge.postMessage({action:'appearance',json:JSON.stringify(value)});
   await preferenceSave;
   preferences=value;
  }catch{warn('Appearance could not be saved.')}
- finally{paint();applyLayout();theme.disabled=zone.disabled=false}
+ finally{paint();applyLayout();showSuggestions.disabled=theme.disabled=zone.disabled=false}
 }
-theme.onchange=zone.onchange=()=>saveAppearance(preferences.layout);
+showSuggestions.onchange=theme.onchange=zone.onchange=()=>saveAppearance(preferences.layout);
 let revision=data.revision||0, pending=Promise.resolve(), serial=0;
 const deleted=new Set(data.deleted||[]);
 const undo=document.getElementById('undo'), removals=[];
@@ -383,13 +484,14 @@ function savedRow(row){
  const fields=[row.querySelector('.name').textContent,row.querySelector('[type=checkbox]').checked,
   row.querySelector('.day').dataset.value,row.querySelector('.when').dataset.raw,row.dataset.id];
  const steps=Array.from(row.querySelectorAll('.checkpoint[data-id]'),step=>({
-  id:step.dataset.id,title:step.querySelector('.stepTitle').textContent,done:step.querySelector('input[type=checkbox]').checked
+  ...(step.dataset.time?{time:step.dataset.time}:{}),id:step.dataset.id,title:step.querySelector('.stepTitle').textContent,done:step.querySelector('input[type=checkbox]').checked
  }));
  if(steps.length)fields.push(steps);
  return fields;
 }
 function state(){
- const active=Object.fromEntries(Object.entries(events).filter(([id])=>!deleted.has(id)));
+ const present=new Set(Array.from(main.querySelectorAll('.list [data-id]'),el=>el.dataset.id));
+ const active=Object.fromEntries(Object.entries(events).filter(([id])=>present.has(id)));
  return {date,revision,deleted:[...deleted],...(Object.keys(active).length?{events:active}:{}),groups:[lists[0].children,lists[1].children,
   futureRows.filter(row=>row.isConnected&&groupOf(row.parentElement)===2)].map(rows=>Array.from(rows,savedRow))};
 }
@@ -401,7 +503,10 @@ function warn(message){
  notice.hidden=false;
  notice.querySelector('span').textContent=message;
 }
+const moveNote=document.getElementById('moveNote');
+function clearMove(){moveNote.hidden=true;moveNote.replaceChildren()}
 function changed(){
+ clearMove();
  if(feedback.querySelector("button"))feedback.replaceChildren();
  forgetDay();updateDay();applyLayout();
  if(!bridge)return;
@@ -418,7 +523,7 @@ function changed(){
 }
 function saved(){
  failed=false;retry.hidden=true;notice.hidden=true;
- statusLine.classList.remove('error');statusLine.textContent='Saved on this Mac';
+ statusLine.classList.remove('error');statusLine.textContent='';
 }
 function saveError(error){
  failed=true;retry.hidden=false;statusLine.classList.add('error');
@@ -439,6 +544,8 @@ async function prepareQuit(){
 }
 function resumeEditor(){closing=false;document.body.inert=false}
 function showList(next){
+ if(activeMenu?.trigger!==gear)closeMenu();
+ clearMove();
  events={...next.events};
  forgetDay();
  setDay(next.date);
@@ -519,11 +626,21 @@ function resolveChanges(disk){
  finishReview('Confirm selection',async()=>{
   const result=structuredClone(disk), tombstones=new Set(result.deleted);
   const edits=chosen.filter(c=>c.box.checked);
+  // The source row and destination parent must move together during a conflict.
+  const nestedOwners=value=>new Map(value.groups.flat().flatMap(r=>(r[5]||[]).map(step=>[step.id,r[4]])));
+  const was=nestedOwners(baseline),now=nestedOwners(mine);
+  const selected=new Set(edits.map(edit=>edit.id));
+  for(const id of new Set([...was.keys(),...now.keys()])){
+   if(was.get(id)===now.get(id))continue;
+   const owners=[was.get(id)??id,now.get(id)??id];
+   if(owners.every(key=>chosen.some(c=>c.id===key))&&selected.has(owners[0])!==selected.has(owners[1]))
+    throw Error('Select both the moved task and its parent, or leave both unchecked.');
+  }
   for(const {id} of edits)result.groups=result.groups.map(rows=>rows.filter(r=>r[4]!==id));
   // Insert selected moves in their destination order, even after a reverse drag.
   edits.sort((a,b)=>(a.after?.j??0)-(b.after?.j??0));
   for(const {id,after} of edits){
-   if(!after){tombstones.add(id);continue}
+   if(!after){if(!now.has(id))tombstones.add(id);continue}
    tombstones.delete(id);result.groups[after.i].splice(after.j,0,after.row);
   }
   for(const {id,after,sameLink} of edits){
@@ -531,6 +648,12 @@ function resolveChanges(disk){
     result.events??={};
     if(mine.events?.[id])result.events[id]=mine.events[id];
     else delete result.events[id];
+   }
+  }
+  for(const [id,owner] of nestedOwners(result)){
+   tombstones.delete(id);
+   if(selected.has(owner)&&mine.events?.[id]){
+    result.events??={};result.events[id]=mine.events[id];
    }
   }
   result.deleted=[...tombstones];
@@ -696,7 +819,7 @@ function initialDay(s,group){
  }
  return group===0?iso(offset(start,-1)):group===1?date:'';
 }
-function prettyTime(t){
+function storedTime(t){
  if(!t)return '';
  const [h,m]=t.split(':');
  return (+h%12||12)+(m==='00'?'':':'+m)+(+h<12?' AM':' PM');
@@ -717,7 +840,7 @@ function schedulePicker(host,weekday,previous,group,apply,close,mode=preferredMo
  const datesBox=make('div',picker,'datesBox');
  const slots=make('div',picker,'slots');
  for(const t of ['09:00','12:00','15:00','18:00']){
-  const choice=button(slots,prettyTime(t),()=>{from.value=t;until.value='';refresh()});
+  const choice=button(slots,clockLabel(t),()=>{from.value=t;until.value='';refresh()});
   choice.dataset.time=t;
  }
  const times=make('div',picker,'times');
@@ -740,7 +863,7 @@ function schedulePicker(host,weekday,previous,group,apply,close,mode=preferredMo
   if(!refresh())return;
   const changedTime=from.value!==parsed||until.value!==end;
   let time=previous;
-  if(changedTime)time=prettyTime(from.value)+(until.value?' – '+prettyTime(until.value):'');
+  if(changedTime)time=storedTime(from.value)+(until.value?' – '+storedTime(until.value):'');
   apply(selected,time,calendarURL(link.value.trim())||'');
  },'apply');
  let reposition=()=>{};
@@ -858,15 +981,30 @@ function syncChecks(row,fromParent=false){
  if(fromParent)steps.forEach(box=>box.checked=parent.checked);
  else parent.checked=steps.every(box=>box.checked);
 }
+async function openEvent(id,link){
+ try{
+  await pending;
+  if(failed||saving){warn('Save the list before opening the event.');return}
+  if(events[id]?.url!==link)return;
+  if(!await bridge.postMessage({action:'calendar',id}))throw Error();
+ }catch{warn('Could not open this event. Refresh the saved list.')}
+}
 function checkpoint(parent,value){
  const step=make('div',parent,'checkpoint');
  const check=make('input',step);check.type='checkbox';
  const title=make('button',step,'stepTitle');
- const remove=make('button',step,'deleteStep','×');
+ const owner=parent.closest('.row');
+ const time=make('button',step,'stepTime');
+ time.hidden=true;
+ const {panel,trigger}=moreMenu(step,'Checkpoint actions');
+ const promote=make('button',panel,'promote','Make a task');
+ const remove=make('button',panel,'deleteStep remove','Delete checkpoint');
+ promote.onclick=()=>promoteCheckpoint(step,owner);
  function update(text){
   title.textContent=text;
   check.setAttribute('aria-label','Checkpoint: '+text);
   title.title='Edit checkpoint';
+  trigger.setAttribute('aria-label','Actions for checkpoint '+text);
   remove.title='Delete checkpoint: '+text;
   remove.setAttribute('aria-label',remove.title);
  }
@@ -874,12 +1012,12 @@ function checkpoint(parent,value){
   const field=make('input',step,'task');
   field.type='text';field.placeholder='New checkpoint';field.value=title.textContent;
   field.setAttribute('aria-label','Checkpoint title');field.maxLength=Math.max(300,field.value.length);
-  title.hidden=remove.hidden=true;check.disabled=true;
+  title.hidden=trigger.hidden=true;check.disabled=true;
   function finish(save){
    const text=save?field.value.trim():'';
    field.onblur=null;field.remove();
    if(!step.dataset.id&&!text){step.remove();return}
-   title.hidden=remove.hidden=false;check.disabled=false;
+   title.hidden=trigger.hidden=false;check.disabled=false;
    if(text&&text!==title.textContent){
     step.dataset.id ||= newID();
     update(text);syncChecks(parent.closest('.row'));changed();
@@ -901,7 +1039,22 @@ function checkpoint(parent,value){
  if(value){
   step.dataset.id=value.id||newID();
   check.checked=value.done;update(value.title);
+  if(value.time)step.dataset.time=value.time;
+  const event=bridge&&Object.hasOwn(events,value.id)?events[value.id]:null;
+  const link=calendarURL(event?.url);
+  time.refreshTime=()=>{
+   const day=initialDay(owner.querySelector('.day').dataset.value,groupOf(owner.parentElement));
+   const text=eventLabel(step.dataset.time||'',event,preferences.localEvents,day);
+   time.textContent=link?(text||'Calendar')+' ↗':text;
+   time.hidden=!time.textContent;time.disabled=!link;
+  };
+  time.refreshTime();
+  if(link){
+   time.classList.add('linked');time.title='Open Google Calendar';
+   time.onclick=()=>openEvent(value.id,link);
+  }
  }else edit();
+ return step;
 }
 function addRow(list,[name,done,day='',time='',id,steps=[]]){
   // Public display rows omit IDs and may contain a list of checkpoints in slot five.
@@ -911,23 +1064,26 @@ function addRow(list,[name,done,day='',time='',id,steps=[]]){
   row.dataset.id=id||newID();
   id=row.dataset.id;
   const grip=make('button',line,'grip');
-  grip.title='Drag to move, or use the up and down arrow keys';
+  grip.title='Drag onto a task to nest, or between tasks to move. Right arrow nests under the task above.';
   grip.setAttribute('aria-label','Move '+name+' with arrow keys');
   grip.innerHTML='<svg width="12" height="16" viewBox="0 0 12 16" fill="currentColor" aria-hidden="true"><circle cx="3.5" cy="3" r="1.2"/><circle cx="8.5" cy="3" r="1.2"/><circle cx="3.5" cy="8" r="1.2"/><circle cx="8.5" cy="8" r="1.2"/><circle cx="3.5" cy="13" r="1.2"/><circle cx="8.5" cy="13" r="1.2"/></svg>';
   const box=make('input',line);box.type='checkbox';box.checked=!!done;
   const dow=make('button',line,'day'), label=make('span',line,'name'), when=make('button',line,'when');
-  const actions=make('div',line,'actions');
+  const {trigger,panel:actions}=moreMenu(make('div',line,'actions'),'Actions for '+name);
+  dow.dataset.value=day||'';
   const children=make('div',row,'checkpoints');
   for(const step of steps)checkpoint(children,step);
   if(steps.length)syncChecks(row);
   const addStep=action(actions,'addStep','M5 4v10h6m5-4v8m-4-4h8');
   addStep.onclick=()=>checkpoint(children);
   const calendar=action(actions,'calendar','M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2M7 3v4m10-4v4M3 10h18M8 15h2m4 0h2');
-  row.scheduleFor=target=>openPicker(calendar,row,(day,time)=>update(label.textContent,day,time),target);
+  row.scheduleFor=target=>openPicker(trigger,row,(day,time)=>update(label.textContent,day,time),target);
   calendar.onclick=dow.onclick=when.onclick=()=>row.scheduleFor();
   const edit=action(actions,'edit','M15 5l4 4M4 16L17 3a2.83 2.83 0 014 4L8 20l-5 1z');
   const remove=action(actions,'remove','M3 6h18M9 6V3h6v3M5 6l1 14q0 1 2 1h8q2 0 2-1l1-14M10 10v7m4-7v7');
+  addStep.append('Add checkpoint');calendar.append('Date and time');edit.append('Rename');remove.append('Delete');
   function update(title,weekday,timing){
+   trigger.title='Actions for '+title;trigger.setAttribute('aria-label',trigger.title);
    label.textContent=title;box.setAttribute('aria-label',title);
    dow.dataset.value=weekday;dow.textContent=displayDay(weekday);dow.hidden=!weekday||initialDay(weekday,groupOf(row.parentElement))===row.parentElement.dataset.day;
    when.dataset.raw=timing;
@@ -942,19 +1098,12 @@ function addRow(list,[name,done,day='',time='',id,steps=[]]){
     when.hidden=!when.textContent;
    };
    when.refreshTime();
+   for(const step of children.querySelectorAll('.stepTime'))step.refreshTime?.();
    if(linked){
     when.classList.add('linked');
     when.title='Open Google Calendar · '+event.day+(event.time?' · '+clockLabel(event.time)+' ET':'');
     when.setAttribute('aria-label',when.title);
-    when.onclick=async()=>{
-     try{
-      await pending;
-      if(failed||saving){warn('Save the list before opening the event.');return}
-      if(!row.isConnected||events[id]?.url!==linked)return;
-      if(!await bridge.postMessage({action:'calendar',id}))throw Error();
-     }
-     catch{warn('Could not open this event. Refresh the saved list.')}
-    };
+    when.onclick=()=>openEvent(id,linked);
    }
    calendar.setAttribute('aria-label',calendar.title);
    addStep.title='Add checkpoint to '+title;
@@ -998,8 +1147,17 @@ function addRow(list,[name,done,day='',time='',id,steps=[]]){
   return row;
 }
 undo.onclick=()=>{
- const last=removals.pop();if(!last)return;
- const {row,parent,at}=last;
+ const last=removals.at(-1);if(!last)return;
+ let {row,parent,at}=last;
+ if(!parent.isConnected){
+  const id=parent.closest('.row')?.dataset.id;
+  const owner=[...main.querySelectorAll('.row')].find(task=>task.dataset.id===id);
+  if(!owner){moveFeedback('Move the parent back to tasks before restoring its checkpoint.');return}
+  parent=owner.querySelector('.checkpoints');
+  row=checkpoint(parent,{id:row.dataset.id,title:row.querySelector('.stepTitle').textContent,
+                         done:row.querySelector('input').checked,time:row.dataset.time});
+ }
+ removals.pop();
  if(row.classList.contains('row'))deleted.delete(row.dataset.id);
  parent.insertBefore(row,parent.children[at]||null);
  syncChecks(row.closest('.row'));
@@ -1044,7 +1202,7 @@ function addSection(i,title,stamp,day=''){
  };
  return list;
 }
-lists.push(addSection(0,'Yesterday',fmt(-1)),addSection(1,'Today',fmt(0)),addSection(2,'Unscheduled',''));
+lists.push(addSection(0,'Yesterday',fmt(-1)),addSection(1,'Today',fmt(0)),addSection(2,'No date',''));
 main.append(lists[0].parentElement);
 function loadRows(groups){
  for(const list of dayLists.values())list.parentElement.remove();
@@ -1090,9 +1248,43 @@ function move(row,list,before){
   }
  }
  placeRow(row,list,before);
- row.querySelector('.when').refreshTime();
+ for(const item of row.querySelectorAll('.when,.stepTime'))item.refreshTime?.();
  changed();
  document.querySelector('.sr').textContent=row.querySelector('.name').textContent+' moved to '+list.parentElement.querySelector('h2').firstChild.textContent;
+}
+function moveFeedback(text,reverse){
+ moveNote.textContent=text;moveNote.hidden=false;
+ if(reverse)make('button',moveNote,'','Undo').onclick=reverse;
+}
+function nestTask(row,target){
+ if(row===target||!row.isConnected||!target.isConnected)return;
+ if(row.querySelector('.checkpoint')){
+  moveFeedback('A task with checkpoints must stay at the top level.');return;
+ }
+ const list=row.parentElement,next=row.nextElementSibling;
+ const [title,done,,time,id]=savedRow(row);
+ const parent=target.querySelector('.taskLine input[type=checkbox]');
+ const wasDone=parent.checked;
+ const child=checkpoint(target.querySelector('.checkpoints'),{id,title,done,time});
+ row.remove();syncChecks(target);changed();
+ moveFeedback('Moved to checkpoints.',()=>{
+  child.remove();parent.checked=wasDone;syncChecks(target);
+  list.insertBefore(row,next);changed();
+ });
+}
+function promoteCheckpoint(step,owner){
+ const list=owner.parentElement;
+ const id=step.dataset.id,title=step.querySelector('.stepTitle').textContent;
+ const box=owner.querySelector('.taskLine input[type=checkbox]');
+ const next=step.nextElementSibling,wasDone=box.checked;
+ const row=addRow(list,[title,step.querySelector('input').checked,owner.querySelector('.day').dataset.value,step.dataset.time||'',id]);
+ step.remove();syncChecks(owner);
+ if(row!==owner.nextElementSibling)placeRow(row,list,owner.nextElementSibling);
+ changed();
+ moveFeedback('Moved to tasks.',()=>{
+  row.remove();owner.querySelector('.checkpoints').insertBefore(step,next);
+  box.checked=wasDone;syncChecks(owner);changed();
+ });
 }
 let drag=null;
 main.addEventListener('pointerdown',e=>{
@@ -1113,13 +1305,22 @@ function aim(e){
  if(!d.ghost){
   if(Math.hypot(e.clientX-d.x,e.clientY-d.y)<4)return;
   // Keep empty groups available as drop targets without permanent empty sections.
-  if(bridge)for(const list of lists)list.parentElement.hidden=false;
+  if(bridge&&getComputedStyle(main).columnCount!=='2')for(const list of lists)list.parentElement.hidden=false;
   d.ghost=d.row.cloneNode(true);d.ghost.classList.add('ghost');d.ghost.setAttribute('aria-hidden','true');
   d.ghost.style.width=d.r.width+'px';d.ghost.style.left=d.r.left+'px';
   document.body.append(d.ghost);d.row.classList.add('moving');document.body.classList.add('dragging');
  }
  const y=e.clientY;
  d.ghost.style.top=Math.max(0,Math.min(innerHeight-d.r.height,y-d.y+d.r.top))+'px';
+ // Center drops nest. The upper and lower edges still insert between tasks.
+ d.target?.classList.remove('dropTarget');
+ const hit=document.elementFromPoint(e.clientX,y)?.closest('.list > .row');
+ const line=hit?.querySelector('.taskLine').getBoundingClientRect();
+ d.target=hit&&hit!==d.row&&Math.abs(y-line.top-line.height/2)<=line.height*.32 ? hit:null;
+ d.ghost.classList.toggle('nesting',!!d.target);
+ if(d.target){
+  d.target.classList.add('dropTarget');marker.hidden=true;return;
+ }
  const targets=visibleLists();
  const distance=list=>{
   const r=list.parentElement.getBoundingClientRect();
@@ -1138,7 +1339,11 @@ function finish(commit){
  const d=drag;if(!d)return;drag=null;
  if(d.ghost){
   d.ghost.remove();marker.hidden=true;d.row.classList.remove('moving');document.body.classList.remove('dragging');
-  if(commit)move(d.row,d.list,d.before);
+  d.target?.classList.remove('dropTarget');
+  if(commit){
+   if(d.target)nestTask(d.row,d.target);
+   else move(d.row,d.list,d.before);
+  }
   refreshSections();applyLayout();
  }
  if(main.hasPointerCapture(d.id))main.releasePointerCapture(d.id);
@@ -1149,7 +1354,13 @@ for(const evt of ['pointercancel','lostpointercapture'])main.addEventListener(ev
 document.addEventListener('keydown',e=>{
  if(e.key==='Escape'){finish(false);activePicker?.(true)}
  const handle=e.target.closest('.grip');
- if(!handle||drag||!['ArrowUp','ArrowDown'].includes(e.key))return;
+ if(!handle||drag)return;
+ if(e.key==='ArrowRight'){
+  const task=handle.closest('.row'),above=task.previousElementSibling;
+  if(above){e.preventDefault();nestTask(task,above);above.querySelector('.grip').focus()}
+  return;
+ }
+ if(!['ArrowUp','ArrowDown'].includes(e.key))return;
  e.preventDefault();
  const targets=visibleLists();
  const row=handle.closest('.row'),list=row.parentElement,i=targets.indexOf(list),down=e.key==='ArrowDown';
@@ -1187,12 +1398,18 @@ function renderSuggestions({items,token}){
  const prior=suggestionDrafts;
  suggestionDrafts=new Map();
  reviewToken=token;
- suggested.replaceChildren();suggested.hidden=!items.length;
+ if(activeMenu&&suggested.contains(activeMenu.trigger))closeMenu();
+ suggested.replaceChildren();suggested.hidden=!items.length||preferences.hideSuggestions;
  if(!items.length)return;
  const bar=make('div',suggested,'suggestionBar');
  make('strong',bar,'','Suggested');
  const submit=bridge?make('button',bar,'accept','Add'):null;
- if(!bridge)make('small',bar,'','Open Checklist to select and save');
+ if(bridge){
+  const hide=make('button',bar,'hideSuggestions','×');
+  hide.title='Hide suggestions until restored in settings';
+  hide.setAttribute('aria-label',hide.title);
+  hide.onclick=()=>{showSuggestions.checked=false;return showSuggestions.onchange()};
+ }else make('small',bar,'','Open Checklist to select and save');
  const rows=[];
  const choices=()=>rows.flatMap(({check,select},index)=>check.checked?[{index,slot:select?.value||''}]:[]);
  function count(){
@@ -1257,21 +1474,23 @@ function renderSuggestions({items,token}){
   const check=bridge?make('input',label):null;
   if(check){check.type='checkbox';check.onchange=count}
   make('span',label,'',item.title);
-  if(item.day!==date)make('small',row,'',shortDate(asDay(item.day)));
-  const format=slot=>slot.split('-').map(prettyTime).join('–');
+  const meta=make('div',row,'suggestionMeta');
+  if(item.day!==date)make('small',meta,'',shortDate(asDay(item.day)));
+  const format=slot=>slot.split('-').map(clockLabel).join('–');
   let select=null;
   if(bridge&&item.slots.length){
-   select=make('select',row);select.setAttribute('aria-label','Suggested time ET for '+item.title);
+   select=make('select',meta);select.setAttribute('aria-label','Suggested time ET for '+item.title);
    for(const slot of [...item.slots,''])make('option',select,'',slot?format(slot):'No time').value=slot;
-  }else if(item.slots.length)make('small',row,'',format(item.slots[0]));
+  }else if(item.slots.length)make('small',meta,'',format(item.slots[0]));
   const why=make('div',point,'suggestionReason',item.why);
   if(bridge){
    why.hidden=true;
-   const info=make('button',row,'','ⓘ');
+   const {panel}=moreMenu(row,'Options for '+item.title);
+   const info=make('button',panel,'','Why this suggestion?');
    info.setAttribute('aria-label','Why suggest '+item.title+'?');
    info.setAttribute('aria-expanded','false');
    info.onclick=()=>{why.hidden=!why.hidden;info.setAttribute('aria-expanded',String(!why.hidden))};
-   const dismiss=make('button',row,'','×');
+   const dismiss=make('button',panel,'dismiss','Dismiss suggestion');
    dismiss.setAttribute('aria-label','Dismiss '+item.title);
    dismiss.onclick=()=>decide('dismiss',[{index,slot:''}]);
    const key=JSON.stringify([item.title,item.day,item.why]);

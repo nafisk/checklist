@@ -248,7 +248,7 @@ struct StandupView: View {
 
     private func heading(_ section: RowLayout.Section, stale: Bool, wide: Bool) -> some View {
         let date = ISO8601DateFormatter().date(from: section.day + "T12:00:00Z")
-        let weekday = date.map { label($0, "EEEE") } ?? "Unscheduled"
+        let weekday = date.map { label($0, "EEEE") } ?? "No date"
         let today = section.group == 1
         let title = today ? (stale ? "Saved day" : "Today") + " · " + weekday
             : section.group == 0 ? (date == nil || stale ? "Earlier" : "Yesterday") : weekday

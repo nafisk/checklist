@@ -45,10 +45,10 @@ These commands run without opening the editor or saving changes. If a render fai
 
 The three groups are past, today and upcoming, in that order. Each row starts with `[title, done, day, time]`. Use a Boolean for completion, a weekday or ISO date for the day, and an empty string for a missing day or time. All times use New York time. Omit private task IDs, revisions and deletion records.
 
-A task with checkpoints has a fifth display field. Keep the steps attached to their parent when preparing a brief.
+A task with checkpoints has a fifth display field. Keep the steps attached to their parent when preparing a brief. Each step can include a `time` string and inherits its parent’s date. Preserve that time when it’s present.
 
 ```json
-["Review timeline", false, "Mon", "11 AM", [{"title":"Check dates","done":true},{"title":"Share notes","done":false}]]
+["Review timeline", false, "Mon", "11 AM", [{"title":"Check dates","done":true},{"title":"Share notes","done":false,"time":"11:30 AM"}]]
 ```
 
 A task with checkpoints is done when all its steps are checked. Completing or reopening the parent through a proposal also checks or clears all its steps. Keep the existing completion value when editing only the title, date or time to preserve partial progress. Use the Mac editor to add or rename steps.

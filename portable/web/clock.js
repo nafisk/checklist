@@ -19,7 +19,7 @@ function clockMinutes(raw){
 function clockLabel(raw){
  const values=clockMinutes(raw);
  if(!values)return raw;
- return values.map(v=>(Math.floor(v/60)%12||12)+(v%60?':'+String(v%60).padStart(2,'0'):'')+(v<720?' AM':' PM')).join('–');
+ return values.map(v=>String(Math.floor(v/60)%12||12).padStart(2,'0')+':'+String(v%60).padStart(2,'0')+(v<720?' AM':' PM')).join('–');
 }
 function calendarURL(raw){
  if(typeof raw!=='string'||raw.length>2048||/[#\x00-\x1f\x7f]/.test(raw))return null;
@@ -38,8 +38,8 @@ function eventLabel(raw,event,local,taskDay){
   const eastern=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/New_York'}).format(new Date(event.start*1000));
   if(eastern!==event.day)return clockLabel(raw);
   const hasEnd=Number.isInteger(event.end)&&event.end>event.start&&event.end<=event.start+86400;
-  const fmt=new Intl.DateTimeFormat('en-US',{hour:'numeric',minute:'2-digit',hour12:true});
-  const label=t=>fmt.format(new Date(t*1000)).replace(':00','').replace(/\s+/g,' ');
+  const fmt=new Intl.DateTimeFormat('en-US',{hour:'2-digit',minute:'2-digit',hour12:true});
+  const label=t=>fmt.format(new Date(t*1000)).replace(/\s+/g,' ');
   const zone=new Intl.DateTimeFormat('en-US',{timeZoneName:'short'}).formatToParts(new Date(event.start*1000)).find(x=>x.type==='timeZoneName').value;
   const day=new Intl.DateTimeFormat('sv-SE').format(new Date(event.start*1000));
   return (day===event.day?'':day.slice(5)+' ')+label(event.start)+ (hasEnd?'–'+label(event.end):'')+' '+zone;

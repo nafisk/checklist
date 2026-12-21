@@ -22,6 +22,7 @@ struct Appearance: Codable, Sendable {
     var layout: ChecklistLayout? = nil
     var theme: ChecklistTheme = .system
     var localEvents = false
+    var hideSuggestions: Bool? = nil
 
     static func load(in folder: URL) -> Appearance {
         guard let data = try? Data(contentsOf: folder.appendingPathComponent("appearance.json")),

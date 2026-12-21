@@ -28,7 +28,7 @@ final class BrowserTest: NSObject, WKNavigationDelegate {
         render();
         if(groups.querySelector('a time').textContent!=='Calendar')throw Error('Unnamed link');
         linked.time=linked.event.time='14:00';
-        if(eventLabel(item.time,{...item.event,start:1e30},true,date)!=='2 PM')throw Error('Invalid start');
+        if(eventLabel(item.time,{...item.event,start:1e30},true,date)!=='02:00 PM')throw Error('Invalid start');
         if(eventLabel(item.time,{...item.event,start:1797706800,end:1e30},true,date).includes('–'))throw Error('Invalid end');
         note('Keep this message');
         const picker=document.querySelector('#theme');
@@ -36,7 +36,7 @@ final class BrowserTest: NSObject, WKNavigationDelegate {
         if(document.querySelector('#note').textContent!=='Keep this message')throw Error('Lost note');
         render();
         if(document.documentElement.dataset.theme!=='Midnight'||groups.querySelectorAll('a').length!==1||
-           !groups.querySelector('a').textContent.includes('2 PM'))throw Error('Bad theme or calendar link');
+           !groups.querySelector('a').textContent.includes('02:00 PM'))throw Error('Bad theme or calendar link');
         if (groups.querySelector('b') || !groups.textContent.includes(literal.title)) throw Error('Expected literal text');
         document.querySelector('#groups input').click();
         document.querySelector('#title').value='Groceries';

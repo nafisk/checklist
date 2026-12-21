@@ -26,15 +26,15 @@ Already installed? See [updating the app](standup/README.md#updating-the-app).
 
 ## Appearance
 
-Choose **System**, **Graphite**, **Midnight** or **Daylight**. System follows light and dark mode. The Mac picker is at the bottom of the editor. On iPhone and iPad, open **List options → Theme**. Android and web put the picker above the task list. Preferences stay on each device. Its widget follows the app when the timeline refreshes. macOS and iOS may apply their own tint. The smallest iOS widget keeps room for task titles by hiding times and event links.
+Choose **System**, **Graphite**, **Midnight** or **Daylight**. System follows light and dark mode. On Mac, open the gear in the bottom-right corner of the editor and choose **Theme**. On iPhone and iPad, open **List options → Theme**. Android and web put the picker above the task list. Preferences stay on each device. Its widget follows the app when the timeline refreshes. macOS and iOS may apply their own tint. The smallest iOS widget keeps room for task titles by hiding times and event links.
 
 [Compare the three widget palettes](docs/ui-tests/README.md#widget-themes).
 
 ## Calendar events
 
-In the Mac editor, click the calendar icon beside a task, choose its date and paste its Google Calendar event link. Click **Set**. The time with an arrow opens the original event. Use the calendar icon again to edit the task or remove the link. Only Google Calendar event pages are accepted. Checklist keeps the event identifier and drops extra parameters such as account selectors and RSVP tokens. Treat the identifier as private. An invite, a Meet link or a booking page won't work.
+In the Mac editor, hover over a task and choose **••• → Date and time**. Pick a date and paste its Google Calendar event link. Click **Set**. The time with an arrow opens the original event. Use the same menu to change the date or remove the link. Only Google Calendar event pages are accepted. Checklist keeps the event identifier and drops extra parameters such as account selectors and RSVP tokens. Treat the identifier as private. An invite, a Meet link or a booking page won't work.
 
-Checklist groups days in New York time. Choose **Events · Device time** to convert events with exact timestamps supplied by an assistant. A pasted link alone has no timestamp. Device time, cancellation updates and availability checks use event details supplied by a trusted calendar-aware assistant. Manual task times and time suggestions stay in ET. **Check event** means the saved task and its calendar source differ. A cancellation leaves your task intact. Checklist does not book meetings or poll Google Calendar.
+Checklist groups days in New York time. Open the gear and choose **Event times → Device time** to convert events with exact timestamps supplied by an assistant. A pasted link alone has no timestamp. Device time, cancellation updates and availability checks use event details supplied by a trusted calendar-aware assistant. Manual task times and time suggestions stay in ET. **Check event** means the saved task and its calendar source differ. A cancellation leaves your task intact. Checklist does not book meetings or poll Google Calendar.
 
 Update every device before sharing a calendar-linked list. Older clients may not recognize the extra field. Ordinary exports omit the links. For a private transfer to Android or web use [the calendar-enabled base](portable/README.md#transfer-todays-list).
 
@@ -62,16 +62,24 @@ In the Mac app, choose **View → Layout → Auto**, **One Column** or **Two Col
 
 ## Add checkpoints
 
-Hover over a task in the Mac editor and click **Add checkpoint** (the bent line with a plus). Type a step and press **Return**. Click the step’s title to rename it or **×** to remove it. **Undo delete** restores the last removal.
+In the Mac editor, drag a task onto the middle of another task. Release when the parent lights up. A line between tasks means the drop will reorder them. You can also focus the drag handle and press **→** to nest under the task above.
+
+The new checkpoint takes its parent’s date and keeps its own time and calendar link. Choose **Undo** to restore the original task, or **••• → Make a task** to move the checkpoint out on the parent’s date. A task with checkpoints stays at the top level.
+
+To write a new step, choose **••• → Add checkpoint** and press **Return** after typing. Click its title to rename it. Use **••• → Delete checkpoint** to remove it and **Undo delete** to bring it back.
 
 Checkpoints sit one level below a task and move with it. Check the last open step to complete the task. Reopen any step to reopen the task. Clicking the parent checkbox checks or clears all its steps at once. This works in the app and on the widget. Update other Apple clients before using checkpoints in a shared list. Older versions cannot open rows with checkpoints.
+
+## Review suggestions
+
+In the Mac editor, check the suggestions you want and click **Add**. Each **•••** menu lets you see the reason or dismiss one suggestion. The **×** next to **Add** hides the whole section without dismissing anything. Turn **Show suggestions** back on from the gear.
 
 ## A day with the widget
 
 Click a square to complete a task, **+** to add one or a task title to open the editor.
 
 - **Today comes first.** The desktop widget shows today’s tasks, then future dates in order, then yesterday. In **Auto**, Extra Large switches to two columns when needed. **+N more** appears only when today’s tasks and checkpoints need another page. Click it to advance, then **Back to start** to return. Other dates use the remaining space. Open the editor for the full list. The **+** beside a future date starts a task for that date.
-- **Plans change.** Drag a task to move it. Click the calendar to set a date or time. The widget highlights your next appointment. A change can take a few seconds to appear.
+- **Plans change.** In the editor, use **••• → Date and time** to reschedule a task. Times include hours and minutes, like **08:00 PM**. Use the gear to add a task without a date. You’ll find it under **No date**. The widget highlights your next appointment. A change can take a few seconds to appear.
 - **You decide what carries over.** When the day changes in New York, open **Review day** and choose what to carry forward, defer, finish or leave in the past. You can undo the rollover until the next edit, reload or quit.
 
 ## Where tasks live

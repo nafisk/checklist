@@ -49,7 +49,7 @@ final class Appearance {
     }
 
     private static String label(LocalTime value) {
-        return value.format(DateTimeFormatter.ofPattern(value.getMinute()==0?"h a":"h:mm a",Locale.US));
+        return value.format(DateTimeFormatter.ofPattern("hh:mm a",Locale.US));
     }
 
     static Uri destination(JSONObject item) {

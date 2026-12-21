@@ -76,6 +76,7 @@ struct Snapshot: Codable {
         let task: TaskRow
         let event: CalendarEvent?
         let checkpoint: Checkpoint?
+        let checkpointEvents: [String: CalendarEvent]?
     }
 
     static func filtered(_ list: SharedList) throws -> Snapshot {
@@ -89,9 +90,12 @@ struct Snapshot: Codable {
                 var parent = row
                 parent.checkpoints = []
                 parent.setDone(false)
+                var linked = [String: CalendarEvent]()
+                for step in row.checkpoints { linked[step.id] = list.events?[step.id] }
                 func token(_ step: Checkpoint?) throws -> String {
                     let key = Identity(date: list.date, section: section, task: step == nil ? row : parent,
-                                       event: list.events?[row.id], checkpoint: step)
+                                       event: list.events?[step?.id ?? row.id], checkpoint: step,
+                                       checkpointEvents: step == nil && !linked.isEmpty ? linked : nil)
                     return Data(SHA256.hash(data: try encoder.encode(key))).base64EncodedString()
                 }
                 var item = Item(row.title, row.done, row.day, row.time)
@@ -103,7 +107,11 @@ struct Snapshot: Codable {
                 item.token = try token(nil)
                 items.append(item)
                 for (offset, step) in row.checkpoints.enumerated() {
-                    var child = Item(step.title, step.done, row.day)
+                    var child = Item(step.title, step.done, row.day, step.time ?? "")
+                    child.event = linked[step.id]
+                    if child.event != nil {
+                        child.effectiveDay = SharedList.resolvedDay(row.day, group: section, base: list.date)
+                    }
                     child.taskIndex = index
                     child.checkpointIndex = offset
                     child.token = try token(step)

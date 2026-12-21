@@ -59,8 +59,8 @@ public class WidgetTest extends Instrumentation {
                 }
             }
             c.getSharedPreferences("appearance",0).edit().putInt("theme",2).commit();
-            if(Appearance.palette(c)!=Palette.Midnight || !Appearance.clock("11:30–12 PM").equals("11:30 AM–12 PM") ||
-               !Appearance.clock("14:00").equals("2 PM"))throw new AssertionError("Theme or time");
+            if(Appearance.palette(c)!=Palette.Midnight || !Appearance.clock("11:30–12 PM").equals("11:30 AM–12:00 PM") ||
+               !Appearance.clock("14:00").equals("02:00 PM"))throw new AssertionError("Theme or time");
             String date = Store.today();
             JSONObject task = new JSONObject().put("title","Review project notes").put("done",false)
                 .put("time","").put("id","example").put("day",date);

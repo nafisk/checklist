@@ -119,8 +119,8 @@ struct SuggestionQueue: Codable {
         entries = []
         lastDismissed = nil
         let rows = Array(saved.groups.joined())
-        var keys = Set(saved.deleted + rows.map(\.id))
-        var titles = Set(rows.map { Suggestion.normalize($0.title) })
+        var keys = Set(saved.deleted + saved.activeIDs)
+        var titles = Set(rows.flatMap { [$0.title] + $0.checkpoints.map(\.title) }.map(Suggestion.normalize))
         for input in request.items {
             let item = Suggestion(title: input.title, day: input.day, why: input.why, slots: input.slots)
             let f = Suggestion.clock()
@@ -152,8 +152,8 @@ struct SuggestionQueue: Codable {
     func visible(_ list: SharedList, now: Date) throws -> [Entry] {
         guard date == Proposal.today(now), list.date == date else { return [] }
         let rows = Array(list.groups.joined())
-        let ids = Set(list.deleted + rows.map(\.id))
-        let titles = Set(rows.map { Suggestion.normalize($0.title) })
+        let ids = Set(list.deleted + list.activeIDs)
+        let titles = Set(rows.flatMap { [$0.title] + $0.checkpoints.map(\.title) }.map(Suggestion.normalize))
         let booked = (list.events ?? [:]).values.compactMap { event -> DateInterval? in
             guard !event.cancelled, let start = event.start, let end = event.end else { return nil }
             return DateInterval(start: Date(timeIntervalSince1970: Double(start)), end: Date(timeIntervalSince1970: Double(end)))

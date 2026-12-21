@@ -54,7 +54,7 @@ Review images before sharing. Publish only the named captures from synthetic run
 
 ## Suggested tasks on Mac
 
-The WebKit test selects two ideas, clears the second time, and captures this frame before approval. It verifies that the list stays unchanged until approval, saves both open tasks on their own dates, dismisses a third idea and reverses the batch.
+The WebKit test checks that each idea has just one checkbox, hides and restores the section using the gear, then selects two ideas, clears the second time, and captures this frame before approval. It verifies that the list stays unchanged until approval, saves both open tasks on their own dates, dismisses a third idea and reverses the batch.
 
 ![Suggested tasks in the Mac editor](suggestions.png)
 
@@ -66,7 +66,7 @@ Use **View → Layout** in the Mac app. The test changes the layout from the app
 
 ## Checkpoints
 
-The widget shows two steps below a task. The tests check sibling taps, repeated taps, automatic parent completion, reopening, bulk toggling, editing, undo and export without IDs.
+The widget shows two steps below a task. In WebKit, the tests drag one task onto another, undo the move and promote a checkpoint back to a task. They also verify that nesting preserves the time and calendar link. The tests check sibling taps, repeated taps, automatic parent completion, reopening, bulk toggling, editing, undo and export without IDs.
 
 ![Two indented checkboxes under a scheduled task](checkpoints.png)
 

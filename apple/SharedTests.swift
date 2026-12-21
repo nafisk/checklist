@@ -56,7 +56,7 @@ import Foundation
         let timestamp = Int(ISO8601DateFormatter().date(from:"2026-12-19T19:00:00Z")!.timeIntervalSince1970)
         let timed = CalendarEvent(url:source,day:"2026-12-19",time:"2 PM",start:timestamp,end:timestamp+1800)
         precondition(timed.valid && timed.label(for:"2 PM",day:timed.day,local:true).contains("–"))
-        precondition(timed.label(for:"2 PM",day:"2026-12-20",local:true)=="2 PM · Check event")
+        precondition(timed.label(for:"2 PM",day:"2026-12-20",local:true)=="02:00 PM · Check event")
         let complete = try store.edit(token: added.token) { try $0.toggle(id) }
         let readback = try store.read().list
         precondition(readback.groups[1][0].done && readback.revision == 2)

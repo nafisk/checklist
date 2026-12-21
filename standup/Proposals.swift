@@ -147,7 +147,7 @@ func differences(_ before: Data, _ after: Data) throws -> [String] {
                 let section = ["Earlier", "Today", "Upcoming"][index]
                 let task = (row.id, [section, row.done ? "Done" : "Open", "“" + row.title + "”", row.day, row.time])
                 return [task] + row.checkpoints.map { step in
-                    (step.id, ["Checkpoint · " + row.title, step.done ? "Done" : "Open", "“" + step.title + "”", "", ""])
+                    (step.id, ["Checkpoint · " + row.title, step.done ? "Done" : "Open", "“" + step.title + "”", row.day, step.time ?? ""])
                 }
             }
         }

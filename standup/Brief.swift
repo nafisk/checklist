@@ -21,7 +21,15 @@ enum Brief {
                 }
                 var fields: [Any] = [row.title, row.done, row.day, time]
                 if !row.checkpoints.isEmpty {
-                    fields.append(row.checkpoints.map { ["title": $0.title, "done": $0.done] as [String: Any] })
+                    fields.append(row.checkpoints.map { step -> [String: Any] in
+                        var item: [String: Any] = ["title": step.title, "done": step.done]
+                        let raw = step.time ?? ""
+                        if let appearance, let event = list.events?[step.id] {
+                            let day = SharedList.resolvedDay(row.day, group: section, base: list.date)
+                            item["time"] = event.label(for: raw, day: day, local: appearance.localEvents)
+                        } else if !raw.isEmpty { item["time"] = raw }
+                        return item
+                    })
                 }
                 return fields
             }
@@ -52,7 +60,7 @@ enum Brief {
             if row.count == 5 {
                 guard let steps = row[4] as? [[String: Any]] else { throw InvalidState() }
                 for step in steps {
-                    guard step.count == 2, let text = step["title"] as? String, !text.isEmpty,
+                    guard step.count == 2 || (step.count == 3 && step["time"] is String), let text = step["title"] as? String, !text.isEmpty,
                           let value = step["done"] as? NSNumber, CFGetTypeID(value) == CFBooleanGetTypeID()
                     else { throw InvalidState() }
                 }
@@ -66,6 +74,7 @@ enum Brief {
         let template = try String(contentsOf: url, encoding: .utf8)
             .replacingOccurrences(of: #"data-mode="System""#, with: "data-mode=\""+appearance.theme.rawValue+"\"", options: .literal, range: nil)
             .replacingOccurrences(of: #"data-layout="auto""#, with: "data-layout=\""+(appearance.layout ?? .auto).rawValue+"\"")
+            .replacingOccurrences(of: #"data-hide-suggestions="false""#, with: "data-hide-suggestions=\""+String(appearance.hideSuggestions == true)+"\"")
             .replacingOccurrences(of: #"data-local-events="false""#, with: "data-local-events=\""+String(appearance.localEvents)+"\"")
         let placeholder = #"{"date":null,"groups":[[],[],[]]}"#
         guard template.contains(placeholder) else { throw InvalidState() }

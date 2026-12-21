@@ -1,5 +1,5 @@
 const check=(val,reason)=>{if(!val)throw Error(reason)};
-check(clockLabel('11:30–12 PM')==='11:30 AM–12 PM' && clockLabel('18:00')==='6 PM' && clockLabel('2 hours')==='2 hours','time display');
+check(clockLabel('11:30–12 PM')==='11:30 AM–12:00 PM' && clockLabel('18:00')==='06:00 PM' && clockLabel('2 hours')==='2 hours','time display');
 if(!revisionOnLoad){
  theme.value='Midnight';await theme.onchange();
  check(root.dataset.theme==='Midnight'&&revision===0,'appearance without task save');
@@ -72,6 +72,20 @@ check(task[0]==='Changed <example>' && task[1]===true && task[2]==='2026-12-20' 
  check(await prepareQuit() && date==='2026-12-19','quit waits for undo');resumeEditor();await undoing;
  check(JSON.stringify({...state(),revision:before.revision})===JSON.stringify(before),'undo rollover returns original ids and rows');
  const parent=lists[1].firstElementChild;
+ const linkedTask=dayLists.get('2026-12-20').firstElementChild;
+ const linkedID=linkedTask.dataset.id;
+ nestTask(linkedTask,parent);await pending;
+ const nestedTask=parent.querySelector('.checkpoint');
+ check(!failed&&nestedTask.dataset.id===linkedID&&nestedTask.dataset.time==='6 PM'&&
+  nestedTask.querySelector('.stepTime').textContent==='06:00 PM · Check event ↗'&&
+  baseline.events[linkedID].url===events[linkedID].url,'nest keeps time, id and calendar link');
+ moveNote.querySelector('button').click();await pending;
+ check(!failed&&linkedTask.isConnected&&linkedTask.querySelector('.when').textContent==='06:00 PM ↗','undo restores exact schedule');
+ parent.querySelector('.more').click();
+ check(activeMenu.panel.querySelectorAll('button').length===4,'one task menu');
+ activeMenu.panel.querySelector('.edit').click();
+ check(!activeMenu&&parent.classList.contains('editing'),'menu invokes action');
+ parent.querySelector('.task').dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
  const stepKey=(field,key)=>field.dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true}));
  function addCheckpoint(title){
   parent.querySelector('.addStep').click();
@@ -148,7 +162,7 @@ check(!root.classList.contains('columns')&&getComputedStyle(main).columnCount!==
 await checklistHost.setLayout('double');
 check(getComputedStyle(main).columnCount==='2'&&revision===0,'two columns without changing tasks');
 check(JSON.stringify(state())===JSON.stringify(mixed),'changing layout preserves all groups and dates');
-check(visibleLists().map(l=>l.parentElement.querySelector('h2').firstChild.textContent).join()==='Today · Saturday,Sunday,Tuesday,Unscheduled,Yesterday','daily headings in editor');
+check(visibleLists().map(l=>l.parentElement.querySelector('h2').firstChild.textContent).join()==='Today · Saturday,Sunday,Tuesday,No date,Yesterday','daily headings in editor');
 const tuesday=dayLists.get('2026-12-22');
 check(tuesday.children.length===2,'relative and explicit weekdays share a section');
 move(tuesday.firstElementChild,dayLists.get('2026-12-20'),null);
@@ -159,7 +173,18 @@ loadRows(original.groups);updateDay();applyLayout();
 await bridge.postMessage({action:'stageFixture'});
 await refreshSuggestions();
 const candidates=suggested.querySelectorAll('input');
-check(suggested.querySelectorAll('ul > li').length===3,'one bullet per suggestion');
+check(suggested.querySelectorAll('ul > li').length===3,'one row per suggestion');
+check(getComputedStyle(suggested.querySelector('li')).listStyleType==='none' &&
+ getComputedStyle(suggested.querySelector('li'),'::before').content==='none','checkbox is the sole suggestion marker');
+check(suggested.querySelector('select option').textContent==='11:00 AM–11:30 AM','suggestion time includes minutes');
+check(statusLine.textContent===''&&document.querySelector('#appearance').hidden,'quiet footer');
+gear.click();
+check(!document.querySelector('#appearance').hidden&&!laterButton.hidden,'settings contains add without date');
+closeMenu();
+await suggested.querySelector('.hideSuggestions').onclick();
+check(suggested.hidden&&preferences.hideSuggestions&&revision===0,'hide section without modifying tasks');
+gear.click();showSuggestions.checked=true;await showSuggestions.onchange();closeMenu();
+check(!suggested.hidden&&suggested.querySelectorAll('.suggestionLine').length===3,'restore suggestions from gear');
 check(candidates.length===3 && suggested.querySelector('.accept').disabled,'explicit selection required');
 candidates[0].click();candidates[1].click();
 suggested.querySelectorAll('select')[1].value='';

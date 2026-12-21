@@ -20,7 +20,9 @@ struct Checkpoint: Codable, Identifiable, Equatable, Sendable {
     var title: String
     var done: Bool
 
-    var displayRow: TaskRow { TaskRow(title: title, day: "", done: done, id: id) }
+    var time: String? = nil
+
+    var displayRow: TaskRow { TaskRow(title: title, day: "", done: done, time: time ?? "", id: id) }
 }
 
 struct TaskRow: Codable, Identifiable, Equatable, Sendable {
@@ -42,7 +44,11 @@ struct TaskRow: Codable, Identifiable, Equatable, Sendable {
         guard done != value else { return }
         done = value
         if !checkpoints.isEmpty {
-            checkpoints = checkpoints.map { Checkpoint(id: $0.id, title: $0.title, done: value) }
+            checkpoints = checkpoints.map { step in
+                var updated = step
+                updated.done = value
+                return updated
+            }
         }
     }
 
@@ -125,6 +131,8 @@ struct SharedList: Codable, Sendable {
         return f.string(from: now)
     }
 
+    var activeIDs: [String] { groups.joined().flatMap { [$0.id] + $0.checkpoints.map(\.id) } }
+
     static func read(_ data: Data) throws -> Self {
         guard data.count < SharedList.byteLimit,
               var fields = try JSONSerialization.jsonObject(with: data) as? [String: Any],
@@ -133,7 +141,7 @@ struct SharedList: Codable, Sendable {
         let sources = fields.removeValue(forKey: "events")
         let core = sources == nil ? data : try JSONSerialization.data(withJSONObject: fields)
         var list = try JSONDecoder().decode(Self.self, from: core)
-        let ids = list.groups.joined().flatMap { [$0.id] + $0.checkpoints.map(\.id) } + list.deleted
+        let ids = list.activeIDs + list.deleted
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")
         f.dateFormat = "yyyy-MM-dd"
@@ -142,7 +150,7 @@ struct SharedList: Codable, Sendable {
               list.groups.count == 3, list.revision >= 0, list.revision < Int.max,
               Set(ids).count == ids.count else { throw ListIssue.invalid }
         if let entries = sources as? [String: Any] {
-            let current = Set(list.groups.joined().map(\.id))
+            let current = Set(list.activeIDs)
             var events = [String: CalendarEvent]()
             for (id, source) in entries where current.contains(id) {
                 guard let object = source as? [String: Any],
@@ -321,9 +329,9 @@ struct CalendarEvent: Codable, Equatable, Sendable {
         let same = f.string(from: first) == day
         f.dateFormat = "MM-dd "
         let prefix = same ? "" : f.string(from: first)
-        f.dateFormat = "h:mm a"
+        f.dateFormat = "hh:mm a"
         let clocks = [start, end].compactMap { $0 }.map {
-            f.string(from: Date(timeIntervalSince1970: Double($0))).replacingOccurrences(of: ":00 ", with: " ")
+            f.string(from: Date(timeIntervalSince1970: Double($0)))
         }
         f.dateFormat = "zzz"
         return prefix + clocks.joined(separator: "–") + " " + f.string(from: first)
@@ -364,8 +372,7 @@ enum TaskClock {
         guard let values = minutes(raw) else { return raw }
         return values.map { value in
             let hour = value / 60 % 12
-            let mins = value % 60 == 0 ? "" : String(format: ":%02d", value % 60)
-            return String(hour == 0 ? 12 : hour) + mins + (value < 720 ? " AM" : " PM")
+            return String(format: "%02d:%02d", hour == 0 ? 12 : hour, value % 60) + (value < 720 ? " AM" : " PM")
         }.joined(separator: "–")
     }
 }

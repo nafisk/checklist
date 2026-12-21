@@ -37,6 +37,7 @@ final class InlineTests: NSObject, WKNavigationDelegate {
         if(labels.join()!=='Today · Monday,Tuesday,Wednesday,Friday,Tuesday,Yesterday')throw Error(labels.join());
         if(sections[1].querySelectorAll('.row').length!==2||sections[4].querySelector('small').textContent!=='Dec 29')throw Error('Date groups');
         if(document.querySelectorAll('.suggestionItems li .suggestionReason').length!==2)throw Error('Bullet grouping');
+        if(getComputedStyle(document.querySelector('.suggestionItems li'),'::before').content==='none')throw Error('Missing preview bullet');
         if(parseFloat(getComputedStyle(document.querySelector('header')).borderBottomWidth)!==0)throw Error('Extra rule');
         for(const section of sections){
           const add=section.querySelector('.add'), date=section.querySelector('small');
@@ -54,6 +55,27 @@ final class InlineTests: NSObject, WKNavigationDelegate {
         last.click();
         if(parent.checked||!first.checked)throw Error('Reopening one checkpoint must preserve the other');
         const section=sections[1], form=section.querySelector('form');
+        const [destination,source]=section.querySelectorAll('.row');
+        const grip=source.querySelector('.grip'), rect=destination.querySelector('.taskLine').getBoundingClientRect();
+        function pointer(type,y){
+          grip.dispatchEvent(new PointerEvent(type,{pointerId:7,pointerType:'mouse',bubbles:true,button:0,clientX:rect.left+90,clientY:y}));
+        }
+        const middle=rect.top+rect.height/2;
+        pointer('pointerdown',rect.bottom+12);
+        pointer('pointermove',rect.top+1);
+        if(document.querySelector('#marker').hidden)throw Error('Reorder marker');
+        pointer('pointermove',middle);
+        if(!destination.classList.contains('dropTarget'))throw Error('Highlight task under pointer');
+        pointer('pointerup',middle);
+        if(source.isConnected||!destination.querySelector('.checkpoint'))throw Error('Drop to nest');
+        document.querySelector('#moveNote button').click();
+        if(!source.isConnected||destination.querySelector('.checkpoint'))throw Error('Undo nesting');
+        pointer('pointerdown',rect.bottom+12);
+        pointer('pointermove',middle);pointer('pointerup',middle);
+        destination.querySelector('.checkpoint .more').click();
+        document.querySelector('.popup:not([hidden]) .promote').click();
+        if(destination.querySelector('.checkpoint')||section.querySelectorAll('.row').length!==2)throw Error('Promote');
+        if(destination.querySelector('.when').textContent!=='10:00 AM')throw Error('Clock label');
         section.querySelector('.add').click();
         form.querySelector('input').value='Temporary';
         form.requestSubmit();
