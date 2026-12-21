@@ -29,10 +29,11 @@ final class StandupWindow: NSWindow {
     let desktopMenu = NSMenu()
 
     override func sendEvent(_ event: NSEvent) {
-        // Only the date strip moves the window. The rows keep their own drag handler.
+        // Reserve the right side of the date strip for the layout picker and progress badge.
         if !styleMask.contains(.titled), let contentView,
            event.type == .leftMouseDown || event.type == .rightMouseDown,
-           event.locationInWindow.y > frame.height - 42 {
+           event.locationInWindow.y > frame.height - 42,
+           event.locationInWindow.x < max(64, frame.width - 265) {
             if event.type == .rightMouseDown || event.modifierFlags.contains(.control) {
                 NSMenu.popUpContextMenu(desktopMenu, with:event, for:contentView)
             } else {
@@ -122,7 +123,7 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
 
     func application(_ application:NSApplication, open urls:[URL]) {
         guard urls.count==1,let url=urls.first else {return}
-        if url.scheme == "nafis-standup", url.host == "check" || url.host == "page" {
+        if url.scheme == "nafis-standup", ["check", "page", "layout"].contains(url.host ?? "") {
             widgetLaunch=true
             guard !storageBusy else { NSSound.beep(); return }
             pendingClicks += 1
@@ -130,10 +131,16 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
             clickTail = Task {
                 await previous?.value
                 do {
-                    try await Task.detached {
+                    let layout = try await Task.detached { () -> ChecklistLayout? in
+                        if url.host == "layout" { return try changeWidgetLayout(url) }
                         if url.host == "page" { try turnWidgetPage(url) }
                         else { try setCompletion(from: url) }
+                        return nil
                     }.value
+                    if let layout, loaded {
+                        view.callAsyncJavaScript("checklistHost.setLayout(choice)",
+                                                 arguments: ["choice": layout.rawValue], in: nil, in: .page)
+                    }
                 }
                 catch {
                     NSSound.beep()
@@ -491,7 +498,9 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
         if action == .appearance {
             guard let raw = request["json"] else { throw InvalidState() }
             let prefs = try JSONDecoder().decode(Appearance.self, from: Data(raw.utf8))
-            try prefs.save(in: store.support)
+            try await Task.detached {
+                try store.locked { try prefs.save(in: store.support) }
+            }.value
             applyAppearance(prefs)
             retryWidget()
             replyHandler(true,nil);return
@@ -652,7 +661,18 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
 #if SELF_TEST
     private func testWidget(_ sample:Snapshot) async throws {
         guard testing,let url=sample.groups[1].first?.completionURL else {throw InvalidState()}
-        let before=try checked(store.read(selection))
+        let unchanged = try store.read(selection)
+        guard sample.appearance?.layout == .double, let toggle = sample.layoutURL(.single) else { throw InvalidState() }
+        application(app, open: [toggle])
+        await clickTail?.value
+        let updated = try JSONDecoder().decode(Snapshot.self, from: Data(contentsOf: widgetFile))
+        guard updated.appearance?.layout == .single, updated.layoutID != sample.layoutID,
+              try store.read(selection) == unchanged, Appearance.load(in: store.support).layout == .single,
+              try await view.evaluateJavaScript("document.querySelector('#layout').value") as? String == "single"
+        else { throw InvalidState() }
+        do { _ = try changeWidgetLayout(toggle); throw StorageError.changed } catch is InvalidState {}
+        print("PASS: shared layout, widget toggle, stale action rejection and unchanged task file")
+        let before=try checked(unchanged)
         application(app,open:[url])
         await clickTail?.value
         let after=try store.read(selection)

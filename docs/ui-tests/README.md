@@ -58,6 +58,12 @@ The WebKit test selects two ideas, clears the second time, and captures this fra
 
 ![Suggested tasks in the Mac editor](suggestions.png)
 
+## Column choices
+
+Click the rectangle beside the progress badge to switch layouts. This one-column example uses the same list as the Graphite widget below. The test also checks that a second click on the old widget cannot overwrite a newer selection.
+
+![Extra Large widget in one column](single.png)
+
 ## Daily sections
 
 The inline preview uses a fictional Monday. Tuesday appears twice because the two groups are a week apart. Each suggestion keeps its explanation and suggested time together. The **+** beside a date starts a task for that date.

@@ -10,7 +10,7 @@ sh standup/verify.sh "$out"
 open "$out/wide.png"
 ```
 
-The output folder contains a signed local build, a test log and ten widget previews. The tests use fictional tasks in a temporary directory. They cover first launch, stale saves, rollover, duplicate clicks, editing and overflow in both widget sizes.
+The output folder contains a signed local build, a test log and twelve widget previews. The tests use fictional tasks in a temporary directory. They cover first launch, stale saves, rollover, duplicate clicks, editing and overflow in both widget sizes.
 
 For changes across clients, use [verify.sh](../verify.sh) at the repository root. These commands also run the generator drift check, browser model tests and local MCP tests. They need Python 3 and Node 18 or later.
 
@@ -75,7 +75,7 @@ The app detects older lists in `Nafis Organizer/standup.json` under Application 
 
 Use `SharedList.read` to validate a saved list. Keep the original bytes until the save succeeds. A re-encoded list with identical tasks can still have a different digest. A writer must match the selection, original bytes and revision.
 
-The editor and file keep three groups in order (Earlier, Today and Upcoming). The desktop widget and inline HTML display Today first, group future rows by calendar date, and put past rows last. The widget keeps its current page for each size in the disposable snapshot. Changing the saved day, list or Today count resets those pages. A drag changes placement. Setting a date changes the schedule. Checking a row changes only completion. New dates are YYYY-MM-DD in New York time, or empty for an unscheduled row. Resolve legacy weekdays against the saved date and section before carrying a task across days. A missing date in Upcoming stays unscheduled.
+The saved file keeps three groups in order (Earlier, Today and Upcoming). The Mac editor, desktop widget and inline HTML display Today first, group future rows by calendar date, and put past rows last. The widget keeps its current page for each size in the disposable snapshot. Changing the saved day, list, Today count or layout resets those pages. A drag changes placement. Dropping onto a different future date opens the calendar for confirmation. Setting a date changes the schedule. Checking a row changes only completion. New dates are YYYY-MM-DD in New York time, or empty for an unscheduled row. Resolve legacy weekdays against the saved date and section before carrying a task across days. A missing date in Upcoming stays unscheduled.
 
 Keep private IDs and calendar URLs out of display exports. Unknown top-level keys cause a read error so a future field cannot disappear on save. A broken optional event is skipped without hiding its task.
 
@@ -121,4 +121,4 @@ Application Support holds private task text in `Pending/` and `History/`, separa
 
 Edit [the design tokens](../design/tokens.json) and run `python3 design/generate.py` from the repository root. Commit the generated Swift, Java and CSS. The generator also embeds the browser clock helper in the standalone HTML. The Mac test script runs `python3 design/generate.py --check`.
 
-Appearance is stored separately in `appearance.json`. Optional event records live in `standup.json` under `events`, keyed by stable task ID. A list without that field is still valid. Update all clients before sharing a calendar-linked file. History, local widget snapshots and backups may include private links. When reading a list, Checklist ignores invalid event records and orphaned references. Valid tasks remain available. The next task save drops those invalid references.
+Appearance is stored separately in `appearance.json`. The Mac editor and Extra Large widget share the layout preference. A missing preference selects Auto. A click on the layout icon must match the current widget snapshot. Changing layout leaves task revisions untouched. Optional event records live in `standup.json` under `events`, keyed by stable task ID. A list without that field is still valid. Update all clients before sharing a calendar-linked file. History, local widget snapshots and backups may include private links. When reading a list, Checklist ignores invalid event records and orphaned references. Valid tasks remain available. The next task save drops those invalid references.

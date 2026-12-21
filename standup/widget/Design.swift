@@ -55,10 +55,10 @@ struct RowLayout {
     }
 
     // Maximize visible tasks, then avoid splitting a day, then balance the columns.
-    private static func fit(_ sections: [Section], capacity: Int, wide: Bool) -> [[Section]] {
+    private static func fit(_ sections: [Section], capacity: Int, twoColumns: Bool, forceSplit: Bool) -> [[Section]] {
         var remaining = sections
         let first = take(&remaining, capacity: capacity)
-        guard wide, !remaining.isEmpty else { return [first] }
+        guard twoColumns, !remaining.isEmpty || forceSplit else { return [first] }
         var best = [[Section]]()
         var bestScore = (-1, -1, Int.min)
         for limit in 1...capacity {
@@ -66,6 +66,7 @@ struct RowLayout {
             let left = take(&rest, capacity: limit)
             guard let end = left.last else { continue }
             let right = take(&rest, capacity: capacity)
+            guard !right.isEmpty else { continue }
             let split = end.group == right.first?.group && end.day == right.first?.day
             let count = height(left) + height(right) - left.count - right.count
             let score = (count, split ? 0 : 1, -abs(height(left) - height(right)))
@@ -74,7 +75,7 @@ struct RowLayout {
                 best = [left, right]
             }
         }
-        return best
+        return best.isEmpty ? [first] : best
     }
 
     init(_ model: Snapshot, height: CGFloat, now: Date, wide: Bool = false) {
@@ -97,7 +98,9 @@ struct RowLayout {
         let yesterday = SharedList.today(base.addingTimeInterval(-86400))
         let room = height - Self.header
         let capacity = max(2, Int(room / 23))
-        let pageSize = (capacity - 1) * (wide ? 2 : 1)
+        let preference = model.appearance?.layout ?? .auto
+        let twoColumns = wide && preference != .single
+        let pageSize = (capacity - 1) * (twoColumns ? 2 : 1)
         let offset = model.pageStarts?[wide ? "wide" : "large"] ?? 0
         let start = today.indices.contains(offset) ? offset / pageSize * pageSize : 0
         page = start / pageSize + 1
@@ -132,7 +135,7 @@ struct RowLayout {
         next = upcoming.map { [$0.group, $0.index] }
         nextDate = upcoming?.time
 
-        var result = Self.fit(sections, capacity: capacity, wide: wide)
+        var result = Self.fit(sections, capacity: capacity, twoColumns: twoColumns, forceSplit: preference == .double)
         let visible = result.flatMap { $0 }.reduce(0) { $0 + $1.indices.count }
         hidden = model.total - (today.count - slice.count) - visible
         // Prefer open work and upcoming appointments only when the final day is cut off.
@@ -192,6 +195,21 @@ struct StandupView: View {
                             #endif
                         } else if layout.hidden > 0 {
                             Text("+\(layout.hidden) more").font(.system(size: wide ? 13 : 12)).foregroundStyle(.secondary).padding(.trailing, 7)
+                        }
+                        if wide {
+                            let single = model.appearance?.layout == .single ||
+                                (model.appearance?.layout != .double && layout.columns.count == 1)
+                            let icon = Image(systemName: single ? "rectangle.split.2x1" : "rectangle")
+                                .font(.system(size: 15)).foregroundStyle(.secondary)
+                                .frame(width: 32, height: 26).contentShape(Rectangle())
+                            #if ORGANIZER_WIDGET
+                            if let url = model.layoutURL(single ? .double : .single) {
+                                Link(destination: url) { icon }.buttonStyle(.plain)
+                                    .accessibilityLabel(single ? "Switch to two columns" : "Switch to one column")
+                            }
+                            #else
+                            icon
+                            #endif
                         }
                         Text(layout.progress).font(.system(size: wide ? Palette.detail : 12, weight: .medium))
                             .foregroundStyle(accent).padding(.horizontal, 7).padding(.vertical, 3)

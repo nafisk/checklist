@@ -56,11 +56,17 @@ An agent on your Mac can [submit a proposal](docs/agents.md#propose-changes-for-
 
 Use **Checklist → Change History** to see recent edits from the editor, the widget and approved proposals. You can restore the whole list to just before a change. Checklist keeps up to 30 changes per list selection on this Mac. Three slots are reserved for recent approvals and restores when available.
 
+## Choose a layout
+
+In the Mac editor, use the menu beside the progress badge to choose **Auto layout**, **One column** or **Two columns**. Click the rectangle next to the progress badge on the Extra Large widget to switch between one and two columns. The app and widget remember the same choice. Use one column for long titles or two to fit more dates.
+
+The Large widget and narrow windows use one column. The editor scrolls to show every task. Changing the layout in an HTML preview affects only that preview.
+
 ## A day with the widget
 
 Click a square to complete a task, **+** to add one or a task title to open the editor.
 
-- **Today comes first.** The desktop widget shows today’s tasks, then future dates in order, then yesterday. Extra Large switches to two columns when needed. If today alone fills the widget, click the page number to cycle through today’s tasks. The **+** beside a future date starts a task for that date.
+- **Today comes first.** The desktop widget shows today’s tasks, then future dates in order, then yesterday. In **Auto layout**, Extra Large switches to two columns when needed. If today alone fills the widget, click the page number to cycle through today’s tasks. The **+** beside a future date starts a task for that date.
 - **Plans change.** Drag a task to move it. Click the calendar to set a date or time. The widget highlights your next appointment. A change can take a few seconds to appear.
 - **You decide what carries over.** When the day changes in New York, open **Review day** and choose what to carry forward, defer, finish or leave in the past. You can undo the rollover until the next edit, reload or quit.
 

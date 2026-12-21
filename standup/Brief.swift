@@ -50,6 +50,7 @@ enum Brief {
         guard let url = bundle.url(forResource: "standup", withExtension: "html") else { throw InvalidState() }
         let template = try String(contentsOf: url, encoding: .utf8)
             .replacingOccurrences(of: #"data-mode="System""#, with: "data-mode=\""+appearance.theme.rawValue+"\"", options: .literal, range: nil)
+            .replacingOccurrences(of: #"data-layout="auto""#, with: "data-layout=\""+(appearance.layout ?? .auto).rawValue+"\"")
             .replacingOccurrences(of: #"data-local-events="false""#, with: "data-local-events=\""+String(appearance.localEvents)+"\"")
         let placeholder = #"{"date":null,"groups":[[],[],[]]}"#
         guard template.contains(placeholder) else { throw InvalidState() }

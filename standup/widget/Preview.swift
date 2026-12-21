@@ -78,6 +78,19 @@ enum Preview {
         precondition(layout([[],[.init("Earlier",false,"","8 AM"),.init("Work",false,"","2 hours")],[]]).next==nil)
         precondition(layout([[.init("Previous Saturday",false,"Sat","5 PM")],[],[]]).next==nil)
         precondition(RowLayout(.sample,height:320,now:now.addingTimeInterval(86400)).stale)
+        let legacy = try JSONDecoder().decode(Appearance.self, from: Data(#"{"theme":"Midnight","localEvents":true}"#.utf8))
+        precondition(legacy.layout == nil && legacy.theme == .midnight && legacy.localEvents)
+        var one = Snapshot.sample
+        one.appearance = Appearance(layout: .single)
+        var two = Snapshot(date: one.date,groups:[past,[checked,open],future])
+        two.appearance = Appearance(layout: .double)
+        precondition(RowLayout(one,height:320,now:now,wide:true).columns.count == 1)
+        precondition(RowLayout(two,height:320,now:now,wide:true).columns.count == 2)
+        precondition(RowLayout(two,height:320,now:now,wide:false).columns.count == 1)
+        var paged = Snapshot(date: one.date,groups:[past,ten+ten,future])
+        paged.appearance = Appearance(layout: .single)
+        let forced = RowLayout(paged,height:320,now:now,wide:true)
+        precondition(forced.pageCount == 2 && forced.columns[0][0].indices.count == 11)
         var midnight = Snapshot.sample
         midnight.appearance = Appearance(theme: .midnight)
         var daylight = Snapshot.sample
@@ -91,7 +104,7 @@ enum Preview {
         let fullToday=sample.groups[1]+(1...20).map { Snapshot.Item("Task "+String($0)) }
         let pastClipped=Snapshot(date:sample.date,groups:[past,Array(fullToday.prefix(8)),future])
         let todayClipped=Snapshot(date:sample.date,groups:[past,fullToday,future])
-        for (name,width,model) in [("midnight",704,midnight), ("daylight",704,daylight), ("wide",704,sample), ("large",344,sample),
+        for (name,width,model) in [("single",704,one), ("double",704,two), ("midnight",704,midnight), ("daylight",704,daylight), ("wide",704,sample), ("large",344,sample),
                                    ("wide-busy",704,busy), ("large-busy",344,busy),
                                    ("wide-past",704,pastClipped), ("large-past",344,pastClipped),
                                    ("wide-today",704,todayClipped), ("large-today",344,todayClipped)] {

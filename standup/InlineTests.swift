@@ -28,6 +28,11 @@ final class InlineTests: NSObject, WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         let script = """
+        const picker=document.getElementById('layout');
+        picker.value='double';await picker.onchange();
+        if(getComputedStyle(document.querySelector('main')).columnCount!=='2')throw Error('Two columns');
+        picker.value='single';await picker.onchange();
+        if(getComputedStyle(document.querySelector('main')).columnCount==='2')throw Error('Single column');
         const sections=[...document.querySelectorAll('section:not([hidden])')];
         const labels=sections.map(s=>s.querySelector('h2').firstChild.textContent);
         if(labels.join()!=='Today · Monday,Tuesday,Wednesday,Friday,Tuesday,Yesterday')throw Error(labels.join());

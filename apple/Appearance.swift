@@ -13,7 +13,13 @@ enum ChecklistTheme: String, CaseIterable, Codable, Sendable {
     }
 }
 
+enum ChecklistLayout: String, Codable, Sendable {
+    case auto, single, double
+}
+
 struct Appearance: Codable, Sendable {
+    // Missing in older settings and in snapshots from before the Mac layout picker.
+    var layout: ChecklistLayout? = nil
     var theme: ChecklistTheme = .system
     var localEvents = false
 

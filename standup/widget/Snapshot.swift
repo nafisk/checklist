@@ -40,6 +40,12 @@ struct Snapshot: Codable {
         return true
     }
 
+    var layoutID: UUID?
+    func layoutURL(_ choice: ChecklistLayout) -> URL? {
+        guard let layoutID, choice != .auto else { return nil }
+        return URL(string: "nafis-standup://layout/\(choice.rawValue)/\(layoutID.uuidString)")
+    }
+
     var appearance: Appearance?
     var selectionID: UUID?
     let date: String
