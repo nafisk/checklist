@@ -58,6 +58,16 @@ The WebKit test selects two ideas, clears the second time, and captures this fra
 
 ![Suggested tasks in the Mac editor](suggestions.png)
 
+## Daily sections
+
+The inline preview uses a fictional Monday. Tuesday appears twice because the two groups are a week apart. Each suggestion keeps its explanation and suggested time together. The **+** beside a date starts a task for that date.
+
+![Inline checklist with bulleted suggestions and separate dates](inline.png)
+
+The Extra Large desktop widget has 24 tasks for today in this example. The first page fits 22. Click **1/2 ›** to see the remaining two. The layout tests follow every page and check that each task appears exactly once.
+
+![Extra Large widget with two columns under Today](wide-today.png)
+
 ## Widget themes
 
 These renders use the Mac widget's SwiftUI view with the same fictional list, date and clock. System picks Graphite in dark mode and Daylight in light mode.

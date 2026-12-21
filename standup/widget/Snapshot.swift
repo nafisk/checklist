@@ -21,6 +21,25 @@ struct Snapshot: Codable {
             self.title=title;self.done=done;self.day=day;self.time=time
         }
     }
+    // Only the disposable widget cache remembers a page, separately for each size.
+    var pageStarts: [String: Int]?
+    func pageURL(wide: Bool, start: Int) -> URL? {
+        guard groups.count == 3, groups[1].indices.contains(start),
+              let id = groups[1][start].actionID else { return nil }
+        return URL(string: "nafis-standup://page/" + (wide ? "wide/" : "large/") + id.uuidString)
+    }
+
+    mutating func turnPage(_ url: URL) -> Bool {
+        guard groups.count == 3 else { return false }
+        let wide = url.pathComponents.dropFirst().first == "wide"
+        guard let start = groups[1].indices.first(where: { pageURL(wide: wide, start: $0) == url }) else {
+            return false
+        }
+        if pageStarts == nil { pageStarts = [:] }
+        pageStarts?[wide ? "wide" : "large"] = start
+        return true
+    }
+
     var appearance: Appearance?
     var selectionID: UUID?
     let date: String
@@ -71,5 +90,34 @@ struct Snapshot: Codable {
             }
         }
         return Snapshot(date: list.date, groups: groups)
+    }
+}
+
+// A dated widget link only preselects a day. Saving still requires the editor form.
+struct CaptureTarget {
+    let group: Int
+    let day: String
+
+    init(group: Int, day: String = "") {
+        self.group = group
+        self.day = day
+    }
+
+    var url: URL {
+        let suffix = group == 2 && !day.isEmpty ? "/" + day : ""
+        return URL(string: "nafis-standup://capture/\(group)" + suffix)!
+    }
+
+    init?(url: URL) {
+        let parts = url.pathComponents
+        guard (2...3).contains(parts.count), let group = Int(parts[1]), (0...2).contains(group) else { return nil }
+        let day = parts.count == 3 ? parts[2] : ""
+        if !day.isEmpty {
+            guard group == 2, day.count == 10,
+                  let date = ISO8601DateFormatter().date(from: day + "T12:00:00Z"),
+                  SharedList.today(date) == day else { return nil }
+        }
+        self.init(group: group, day: day)
+        guard self.url.absoluteString == url.absoluteString else { return nil }
     }
 }

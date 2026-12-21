@@ -115,6 +115,14 @@ check(await prepareQuit() && revision===4,'quit waits for batch undo');
 resumeEditor();await undoSaving;
 check(revision===4 && !state().groups[1].length && !state().groups[2].length,'undo approval');
 
+quickCapture(2,'2026-12-22');
+const dated=lists[2].parentElement.querySelector('form');
+check(!dated.hidden && dated.dataset.captureDay==='2026-12-22','weekday plus opens a dated draft');
+dated.querySelector('input').value='Keep draft';
+quickCapture(2,'2026-12-23');
+check(dated.dataset.captureDay==='2026-12-22','another widget click preserves the draft date');
+dated.querySelector('.cancel').click();
+check(!dated.dataset.captureDay,'cancel clears the draft date');
 quickCapture(1);
 const capture=lists[1].parentElement.querySelector('form');
 check(!capture.hidden,'quick capture opens Today');

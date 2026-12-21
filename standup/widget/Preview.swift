@@ -23,28 +23,57 @@ enum Preview {
         precondition(initial == unchanged && linked != initial && canceled != linked && moved != canceled)
         let height: CGFloat = 344
         let now=ISO8601DateFormatter().date(from:"2026-12-19T14:00:00Z")!
-        func layout(_ groups:[[Snapshot.Item]]) -> RowLayout {
-            RowLayout(Snapshot(date:"2026-12-19",groups:groups),height:height-24,now:now)
+        func layout(_ groups:[[Snapshot.Item]], wide: Bool = false) -> RowLayout {
+            RowLayout(Snapshot(date:"2026-12-19",groups:groups),height:height-24,now:now,wide:wide)
         }
         let checked=Snapshot.Item("Done",true)
         let open=Snapshot.Item("Open")
         let ten=Array(repeating:open,count:10)
         let crowded=layout([[checked,open],[checked]+Array(ten.prefix(5)),[open,open,open,.init("Meeting",false,"Sun","11:30–12 PM")]])
-        precondition(crowded.rows == [[0,1],[0,1,2,3,4,5],[3]] && crowded.step>=23)
+        let blocks = crowded.columns.flatMap { $0 }
+        precondition(blocks.map(\.group) == [1, 2, 2] && blocks.map(\.indices) == [Array(0..<6), [3], [0,1]])
+        precondition(crowded.hidden == 3 && crowded.step >= 23)
         precondition(crowded.progress=="Today · 1 of 6" && crowded.next==[2,3])
         precondition(crowded.nextDate==ISO8601DateFormatter().date(from:"2026-12-20T16:30:00Z"))
-        precondition(layout([[],[checked,open],[]]).rows == [[],[0,1],[]])
-        precondition(layout([[],[],[]]).rows == [[],[],[]])
-        // Today includes completed tasks. Even a timed future task gives way to Yesterday.
+        precondition(layout([[],[],[]]).columns[0].map(\.group) == [1])
         let past=[checked,open]
         let future=[Snapshot.Item("Meeting",false,"Sun","1 PM"),open,open]
-        for (todayCount,hidden) in [(4,[0,0,0]),(5,[0,0,1]),(7,[0,0,3]),(8,[1,0,3]),(9,[2,0,3]),(10,[2,1,3])] {
-            let today=[checked]+Array(ten.prefix(todayCount-1))
-            let groups=[past,today,future]
-            let result=layout(groups)
-            precondition(groups.indices.map {groups[$0].count-result.rows[$0].count} == hidden)
-            precondition(result.rows[1] == (todayCount<=9 ? Array(today.indices) : Array(1...9)))
-            if todayCount==8 {precondition(result.rows[0]==[1])}
+        let days = [Snapshot.Item("Friday",false,"2027-01-01"), .init("Call",false,"Mon"),
+                    .init("Lunch",false,"2026-12-21"), .init("Friday",false,"Fri"),open]
+        let agenda = layout([past,[open],days],wide:true).columns.flatMap { $0 }
+        precondition(agenda.map(\.day) == ["2026-12-19","2026-12-21","2026-12-25","2027-01-01","","2026-12-18"])
+        precondition(agenda[1].indices == [1,2])
+        for wide in [false,true] {
+            let limit = wide ? 22 : 11
+            for count in 0...26 {
+                let today = count == 0 ? [] : [checked]+Array(repeating:open,count:count-1)
+                let result = layout([past,today,future],wide:wide)
+                let visible = result.columns.flatMap { $0 }
+                let shown = visible.filter { $0.group == 1 }.flatMap(\.indices)
+                precondition(shown == Array(today.indices.prefix(limit)))
+                var snapshot = Snapshot(date: "2026-12-19", groups: [past,today,future])
+                for row in today.indices { snapshot.groups[1][row].actionID = UUID() }
+                var all = [Int]()
+                for page in 1...result.pageCount {
+                    let current = RowLayout(snapshot, height: height-24, now: now, wide: wide)
+                    precondition(current.page == page)
+                    if wide && count > 11 && page == 1 { precondition(current.spansToday) }
+                    all += current.columns.flatMap { $0 }.filter { $0.group == 1 }.flatMap(\.indices)
+                    if let link = current.pageURL { precondition(snapshot.turnPage(link)) }
+                }
+                precondition(all == Array(today.indices))
+                precondition(snapshot.pageStarts?[wide ? "wide" : "large"] ?? 0 == 0)
+                if visible.contains(where: { $0.group == 0 }) {
+                    precondition(visible.filter { $0.group == 2 }.flatMap(\.indices).count == 3)
+                }
+                precondition(result.hidden + visible.flatMap(\.indices).count == min(count,limit)+5)
+                precondition(result.step >= 23)
+            }
+        }
+        let link = CaptureTarget(group: 2, day: "2026-12-22").url
+        precondition(CaptureTarget(url: link)?.day == "2026-12-22")
+        for invalid in ["2/2026-02-31","1/2026-12-22","3","2?day=tomorrow","2/extra"] {
+            precondition(CaptureTarget(url: URL(string:"nafis-standup://capture/"+invalid)!) == nil)
         }
         precondition(layout([[],[.init("Earlier",false,"","8 AM"),.init("Work",false,"","2 hours")],[]]).next==nil)
         precondition(layout([[.init("Previous Saturday",false,"Sat","5 PM")],[],[]]).next==nil)
@@ -59,9 +88,9 @@ enum Preview {
             sample.groups[1] + [.init("Review the project timeline with the entire team", false, "", "10:30 AM–12 PM")],
             sample.groups[2] + sample.groups[2]
         ])
-        let fullToday=sample.groups[1]+sample.groups[2]
+        let fullToday=sample.groups[1]+(1...20).map { Snapshot.Item("Task "+String($0)) }
         let pastClipped=Snapshot(date:sample.date,groups:[past,Array(fullToday.prefix(8)),future])
-        let todayClipped=Snapshot(date:sample.date,groups:[past,fullToday+[open],future])
+        let todayClipped=Snapshot(date:sample.date,groups:[past,fullToday,future])
         for (name,width,model) in [("midnight",704,midnight), ("daylight",704,daylight), ("wide",704,sample), ("large",344,sample),
                                    ("wide-busy",704,busy), ("large-busy",344,busy),
                                    ("wide-past",704,pastClipped), ("large-past",344,pastClipped),

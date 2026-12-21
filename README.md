@@ -60,7 +60,7 @@ Use **Checklist → Change History** to see recent edits from the editor, the wi
 
 Click a square to complete a task, **+** to add one or a task title to open the editor.
 
-- **Today comes first.** The widget fits nine rows. With eight tasks today, there’s room for one from yesterday. With nine, the other headings show how many tasks are hidden. Click a title for the full list.
+- **Today comes first.** The desktop widget shows today’s tasks, then future dates in order, then yesterday. Extra Large switches to two columns when needed. If today alone fills the widget, click the page number to cycle through today’s tasks. The **+** beside a future date starts a task for that date.
 - **Plans change.** Drag a task to move it. Click the calendar to set a date or time. The widget highlights your next appointment. A change can take a few seconds to appear.
 - **You decide what carries over.** When the day changes in New York, open **Review day** and choose what to carry forward, defer, finish or leave in the past. You can undo the rollover until the next edit, reload or quit.
 

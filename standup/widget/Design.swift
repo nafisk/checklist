@@ -1,166 +1,267 @@
 import SwiftUI
 import WidgetKit
 
-private struct Labels {
-    let weekday:String, date:String, headings:[String], dates:[String]
-    let base:Date
-    static func label(_ date:Date, _ format:String) -> String {
-        let f=DateFormatter()
-        f.locale=Locale(identifier:"en_US_POSIX");f.timeZone=TimeZone(secondsFromGMT:0);f.dateFormat=format
-        return f.string(from:date)
-    }
-    static func parse(_ value:String) -> Date? {
-        ISO8601DateFormatter().date(from:value+"T12:00:00Z")
-    }
-    init(_ model:Snapshot, wide: Bool) {
-        let d=Self.parse(model.date) ?? Date()
-        base=d
-        let sat=Self.label(d,"EEE")=="Sat"
-        var cal=Calendar(identifier:.gregorian);cal.timeZone=TimeZone(secondsFromGMT:0)!
-        let days=sat ? 7 : 7-cal.component(.weekday,from:d)
-        func delta(_ i:Int)->Date {d.addingTimeInterval(Double(i)*86400)}
-        func short(_ i:Int)->String{Self.label(delta(i),"MMM d")}
-        let earlier=model.groups[0].contains{(Self.parse($0.day) ?? d)<delta(-1)}
-        let later=model.groups[2].contains{(Self.parse($0.day) ?? d)>delta(days)}
-        weekday=Self.label(d,"EEEE");date=Self.label(d,wide ? "MMMM d":"MMM d")
-        let sameMonth = cal.isDate(delta(1), equalTo:delta(days), toGranularity:.month)
-        let end = !wide && sameMonth ? Self.label(delta(days),"d") : short(days)
-        let range = days == 1 ? short(1) : short(1) + (wide ? " – " : "–") + end
-        headings=[earlier ? "Earlier":"Yesterday","Today",later ? "Upcoming":(sat ? "Next week":"Rest of the week")]
-        dates=[earlier ? "":short(-1),short(0),later ? "":range]
-    }
-    func day(_ raw:String)->String{
-        guard let d=Self.parse(raw) else {return raw}
-        return Self.label(d,abs(d.timeIntervalSince(base))<=604800 ? "EEE":"MMM d")
-    }
+private func label(_ date: Date, _ format: String) -> String {
+    let formatter = DateFormatter()
+    formatter.locale = Locale(identifier: "en_US_POSIX")
+    formatter.timeZone = TimeZone(secondsFromGMT: 0)
+    formatter.dateFormat = format
+    return formatter.string(from: date)
 }
 
-// Keep the display order fixed. Allocate rows to Today, then past, then upcoming.
 struct RowLayout {
-    static let header: CGFloat = 34
-    static let section: CGFloat = 25
-    let rows: [[Int]]
+    struct Section {
+        let group: Int
+        let day: String
+        var indices: [Int]
+    }
+
+    static let header: CGFloat = 36
+    static var eastern: Calendar { SharedList.eastern }
+    let columns: [[Section]]
+    var spansToday: Bool { columns.count == 2 && columns[1].first?.group == 1 }
     let step: CGFloat
+    let hidden: Int
+    let page: Int
+    let pageCount: Int
+    let pageURL: URL?
     let next: [Int]?
     let nextDate: Date?
     let stale: Bool
     let progress: String
+    let base: Date
+    let days: [[String]]
 
-    static var eastern: Calendar { SharedList.eastern }
-
-    private static func appointment(_ item: Snapshot.Item, group:Int, base:Date) -> Date? {
-        guard !item.done, !item.time.isEmpty else {return nil}
-        guard item.event?.differs(from: item.time, day: item.effectiveDay ?? item.day) != true,
-              item.event?.cancelled != true, let minutes = TaskClock.minutes(item.time)?.first else {return nil}
-        let hour = minutes / 60, minute = minutes % 60
-        let cal=eastern
-        var day=base
-        if let parsed=Labels.parse(item.day) {day=parsed}
-        else if let index=["sun","mon","tue","wed","thu","fri","sat"].firstIndex(of:item.day.prefix(3).lowercased()) {
-            var delta=(index+1-cal.component(.weekday,from:base)+7)%7
-            if group==2 && delta==0 {delta=7}
-            if group==0 {delta-=7}
-            guard let d=cal.date(byAdding:.day,value:delta,to:base) else {return nil}
-            day=d
-        } else if group != 1 || !item.day.isEmpty {return nil}
-        return cal.date(bySettingHour:hour,minute:minute,second:0,of:day)
+    // Each heading costs one row. Never strand a heading at the bottom of a column.
+    private static func take(_ sections: inout [Section], capacity: Int) -> [Section] {
+        var column = [Section]()
+        var room = capacity
+        while var section = sections.first, room >= (section.indices.isEmpty ? 1 : 2) {
+            let count = min(section.indices.count, room - 1)
+            if count == section.indices.count {
+                sections.removeFirst()
+            } else {
+                sections[0].indices.removeFirst(count)
+                section.indices = Array(section.indices.prefix(count))
+            }
+            column.append(section)
+            room -= count + 1
+        }
+        return column
     }
 
-    init(_ model:Snapshot, height:CGFloat, now:Date) {
-        let room=height-Self.header-1-Self.section*3
-        let capacity=max(1,Int(room/23))
-        let base=Labels.parse(model.date) ?? now
-        stale = !Self.eastern.isDate(base,inSameDayAs:now)
-        let today=model.groups[1]
-        progress=stale ? "Review day" : "Today · \(today.filter(\.done).count) of \(today.count)"
-        var remaining=capacity
-        var selected=[[Int]](repeating:[],count:3)
-        var upcoming:(section:Int,index:Int,time:Date)?
-        for section in [1,0,2] {
-            let group=model.groups[section]
-            var candidates:[(index:Int,done:Bool,time:Date?)]=[]
-            for (index,item) in group.enumerated() {
-                let time=Self.appointment(item,group:section,base:base).flatMap{$0 >= now ? $0:nil}
-                if let time, time < (upcoming?.time ?? .distantFuture) {
-                    upcoming=(section,index,time)
-                }
-                candidates.append((index,item.done,time))
+    private static func height(_ column: [Section]) -> Int {
+        column.reduce(0) { $0 + 1 + $1.indices.count }
+    }
+
+    // Maximize visible tasks, then avoid splitting a day, then balance the columns.
+    private static func fit(_ sections: [Section], capacity: Int, wide: Bool) -> [[Section]] {
+        var remaining = sections
+        let first = take(&remaining, capacity: capacity)
+        guard wide, !remaining.isEmpty else { return [first] }
+        var best = [[Section]]()
+        var bestScore = (-1, -1, Int.min)
+        for limit in 1...capacity {
+            var rest = sections
+            let left = take(&rest, capacity: limit)
+            guard let end = left.last else { continue }
+            let right = take(&rest, capacity: capacity)
+            let split = end.group == right.first?.group && end.day == right.first?.day
+            let count = height(left) + height(right) - left.count - right.count
+            let score = (count, split ? 0 : 1, -abs(height(left) - height(right)))
+            if score > bestScore {
+                bestScore = score
+                best = [left, right]
             }
-            // Only prioritize open tasks and appointments within a partially visible section.
-            if remaining>0 && candidates.count>remaining {
-                candidates.sort { a,b in
-                    if a.done != b.done {return !a.done}
-                    return (a.time ?? .distantFuture) < (b.time ?? .distantFuture)
-                }
-            }
-            selected[section]=candidates.prefix(remaining).map(\.index)
-            remaining-=selected[section].count
         }
-        next=upcoming.map{[$0.section,$0.index]}
-        nextDate=upcoming?.time
-        rows=selected
-        step=min(30,room/CGFloat(max(1,capacity-remaining)))
+        return best
+    }
+
+    init(_ model: Snapshot, height: CGFloat, now: Date, wide: Bool = false) {
+        let formatter = ISO8601DateFormatter()
+        let base = formatter.date(from: model.date + "T12:00:00Z") ?? now
+        self.base = base
+        stale = !Self.eastern.isDate(base, inSameDayAs: now)
+        let today = model.groups[1]
+        progress = stale ? "Review day" : "Today · \(today.filter(\.done).count) of \(today.count)"
+        let days = model.groups.enumerated().map { group, rows in
+            var resolved = [String: String]()
+            return rows.map { row -> String in
+                if let day = resolved[row.day] { return day }
+                let day = SharedList.resolvedDay(row.day, group: group, base: model.date)
+                resolved[row.day] = day
+                return day
+            }
+        }
+        self.days = days
+        let yesterday = SharedList.today(base.addingTimeInterval(-86400))
+        let room = height - Self.header
+        let capacity = max(2, Int(room / 23))
+        let pageSize = (capacity - 1) * (wide ? 2 : 1)
+        let offset = model.pageStarts?[wide ? "wide" : "large"] ?? 0
+        let start = today.indices.contains(offset) ? offset / pageSize * pageSize : 0
+        page = start / pageSize + 1
+        pageCount = max(1, (today.count + pageSize - 1) / pageSize)
+        pageURL = model.pageURL(wide: wide, start: page == pageCount ? 0 : start + pageSize)
+        let slice = Array(today.indices.dropFirst(start).prefix(pageSize))
+        var sections = [Section(group: 1, day: model.date, indices: slice)]
+        let future = Dictionary(grouping: days[2].indices) { days[2][$0] }
+        let dated = future.keys.filter { !$0.isEmpty }.sorted()
+        for day in dated + [""] {
+            if let rows = future[day] { sections.append(Section(group: 2, day: day, indices: rows)) }
+        }
+        if !days[0].isEmpty {
+            let day = days[0].allSatisfy { $0 == yesterday } ? yesterday : ""
+            sections.append(Section(group: 0, day: day, indices: Array(days[0].indices)))
+        }
+        var upcoming: (group: Int, index: Int, time: Date)?
+        var appointments = [[Int: Date]](repeating: [:], count: 3)
+        for group in model.groups.indices {
+            for (index, item) in model.groups[group].enumerated() {
+                let day = days[group][index]
+                guard !item.done, item.event?.cancelled != true,
+                      item.event?.differs(from: item.time, day: day) != true,
+                      let minutes = TaskClock.minutes(item.time)?.first,
+                      let date = formatter.date(from: day + "T12:00:00Z"),
+                      let time = Self.eastern.date(bySettingHour: minutes / 60, minute: minutes % 60, second: 0, of: date),
+                      time >= now else { continue }
+                appointments[group][index] = time
+                if time < (upcoming?.time ?? .distantFuture) { upcoming = (group, index, time) }
+            }
+        }
+        next = upcoming.map { [$0.group, $0.index] }
+        nextDate = upcoming?.time
+
+        var result = Self.fit(sections, capacity: capacity, wide: wide)
+        let visible = result.flatMap { $0 }.reduce(0) { $0 + $1.indices.count }
+        hidden = model.total - (today.count - slice.count) - visible
+        // Prefer open work and upcoming appointments only when the final day is cut off.
+        if let last = result.last?.last, let full = sections.first(where: { $0.group == last.group && $0.day == last.day }) {
+            let group = last.group
+            let count = result.flatMap { $0 }.filter { $0.group == group && $0.day == last.day }.reduce(0) { $0 + $1.indices.count }
+            if count < full.indices.count {
+                let ranked = full.indices.sorted { a, b in
+                    let rows = model.groups[group]
+                    if rows[a].done != rows[b].done { return !rows[a].done }
+                    return (appointments[group][a] ?? .distantFuture) < (appointments[group][b] ?? .distantFuture)
+                }
+                var offset = 0
+                for i in result.indices {
+                    guard let j = result[i].indices.last, result[i][j].group == group, result[i][j].day == last.day else { continue }
+                    let n = result[i][j].indices.count
+                    result[i][j].indices = Array(ranked[offset..<(offset + n)])
+                    offset += n
+                }
+            }
+        }
+        columns = result
+        step = min(30, room / CGFloat(result.map(Self.height).max() ?? 1))
     }
 }
 
 struct StandupView: View {
-    let snapshot:Snapshot?
-    var now=Date()
+    let snapshot: Snapshot?
+    var now = Date()
     @Environment(\.colorScheme) var scheme
     private var palette: Palette { (snapshot?.appearance?.theme ?? .system).palette(scheme) }
     private var accent: Color { palette.accent }
+
     var body: some View {
-        if let model=snapshot,model.groups.count==3 {
+        if let model = snapshot, model.groups.count == 3 {
             GeometryReader { bounds in
-                let wide=bounds.size.width>440
-                let labels=Labels(model, wide:wide)
-                let layout = RowLayout(model,height:bounds.size.height,now:now)
-                VStack(alignment:.leading,spacing:0) {
-                    HStack(spacing:0){
-                        Text(labels.weekday+", ").fontWeight(.semibold)
-                        Text(labels.date).foregroundStyle(accent)
-                        Spacer(minLength:4)
-                        Text(layout.progress).font(.system(size:wide ? Palette.detail:12,weight:.medium))
-                            .foregroundStyle(accent).padding(.horizontal,7).padding(.vertical,3)
-                            .background(accent.opacity(0.10),in:Capsule()).overlay(Capsule().stroke(accent.opacity(0.24)))
-                    }.font(.system(size:wide ? 23:18)).lineLimit(1).minimumScaleFactor(0.75).frame(height:RowLayout.header)
-                    Divider().frame(height:1)
-                    ForEach(0..<3,id:\.self){i in
-                        let hidden = model.groups[i].count - layout.rows[i].count
-                        HStack(spacing:wide ? 5:4){
-                            if i==1 {Circle().fill(accent).frame(width:5,height:5)}
-                            Text(layout.stale ? ["Earlier","Saved day","Later"][i] : (!wide && hidden>0 && labels.headings[i]=="Rest of the week" ? "This week":labels.headings[i])).fontWeight(.semibold).foregroundStyle(i == 1 ? Color.primary : .secondary)
-                            let plus=Image(systemName:"plus.circle").foregroundStyle(.secondary)
-                                .frame(width:20,height:22).contentShape(Rectangle())
+                let wide = bounds.size.width > 440
+                let layout = RowLayout(model, height: bounds.size.height, now: now, wide: wide)
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack(spacing: 0) {
+                        Text(label(layout.base, "EEEE") + ", ").fontWeight(.semibold)
+                        Text(label(layout.base, wide ? "MMMM d" : "MMM d")).foregroundStyle(accent)
+                        Spacer(minLength: 4)
+                        if layout.pageCount > 1 {
+                            let pager = HStack(spacing: 3) {
+                                Text("\(layout.page)/\(layout.pageCount)")
+                                Image(systemName: "chevron.right")
+                            }.font(.system(size: 13, weight: .medium)).foregroundStyle(accent)
+                             .padding(.horizontal, 7).frame(height: 24).contentShape(Rectangle())
                             #if ORGANIZER_WIDGET
-                            Link(destination:URL(string:"nafis-standup://capture/\(i)")!) {plus}
-                                .accessibilityLabel("Add task to "+labels.headings[i])
-                            #else
-                            plus
-                            #endif
-                            if hidden > 0 {
-                                Text("+\(hidden) more").foregroundStyle(accent).fontWeight(.medium).fixedSize()
-                            } else if model.groups[i].isEmpty {
-                                Text("No items").foregroundStyle(.secondary)
+                            if let url = layout.pageURL {
+                                Link(destination: url) { pager }
+                                    .accessibilityLabel("Today page \(layout.page) of \(layout.pageCount), show next page")
                             }
-                            Rectangle().fill(.secondary.opacity(0.22)).frame(height:0.5)
-                            Text(labels.dates[i]).foregroundStyle(.secondary).fixedSize()
-                        }.font(.system(size:wide ? 14:12)).lineLimit(1).minimumScaleFactor(0.9).frame(height:RowLayout.section)
-                        ForEach(layout.rows[i],id:\.self){j in
-                            task(model.groups[i][j],labels:labels,wide:wide,isNext:layout.next == [i,j]).frame(height:layout.step)
+                            #else
+                            pager
+                            #endif
+                        } else if layout.hidden > 0 {
+                            Text("+\(layout.hidden) more").font(.system(size: wide ? 13 : 12)).foregroundStyle(.secondary).padding(.trailing, 7)
+                        }
+                        Text(layout.progress).font(.system(size: wide ? Palette.detail : 12, weight: .medium))
+                            .foregroundStyle(accent).padding(.horizontal, 7).padding(.vertical, 3)
+                            .background(accent.opacity(0.10), in: Capsule()).overlay(Capsule().stroke(accent.opacity(0.24)))
+                    }.font(.system(size: wide ? 23 : 18)).lineLimit(1).minimumScaleFactor(0.72).frame(height: RowLayout.header)
+                    if layout.spansToday {
+                        heading(layout.columns[0][0], stale: layout.stale, wide: true).frame(height: layout.step)
+                    }
+                    HStack(alignment: .top, spacing: 22) {
+                        ForEach(layout.columns.indices, id: \.self) { column in
+                            dayColumn(layout.columns[column], layout, model, wide: wide && layout.columns.count == 1)
+                                .frame(width: (bounds.size.width - (layout.columns.count == 2 ? 22 : 0)) / CGFloat(layout.columns.count))
                         }
                     }
                 }.privacySensitive()
             }
-            .padding(.horizontal,18)
-            .padding(.vertical,12)
+            .padding(.horizontal, 18)
+            .padding(.vertical, 12)
             .foregroundStyle(palette.ink)
-            .environment(\.colorScheme,palette.scheme)
+            .environment(\.colorScheme, palette.scheme)
         } else { Text("Open Checklist to refresh.").font(.subheadline).foregroundStyle(.secondary).padding() }
     }
-    private func task(_ item:Snapshot.Item,labels:Labels,wide:Bool,isNext:Bool)->some View {
+
+    private func dayColumn(_ sections: [RowLayout.Section], _ layout: RowLayout, _ model: Snapshot, wide: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(sections.indices, id: \.self) { index in
+                let section = sections[index]
+                let group = section.group
+                if group != 1 || !layout.spansToday {
+                    heading(section, stale: layout.stale, wide: wide).frame(height: layout.step)
+                }
+                ForEach(section.indices, id: \.self) { row in
+                    let item = model.groups[group][row]
+                    let day = layout.days[group][row]
+                    let note = day == section.day ? "" : shortDay(day, base: layout.base)
+                    task(item, note: note, wide: wide, isNext: layout.next == [group, row]).frame(height: layout.step)
+                }
+            }
+        }
+    }
+
+    private func shortDay(_ day: String, base: Date) -> String {
+        guard let date = ISO8601DateFormatter().date(from: day + "T12:00:00Z") else { return "" }
+        return label(date, abs(date.timeIntervalSince(base)) <= 604800 ? "EEE" : "MMM d")
+    }
+
+    private func heading(_ section: RowLayout.Section, stale: Bool, wide: Bool) -> some View {
+        let date = ISO8601DateFormatter().date(from: section.day + "T12:00:00Z")
+        let weekday = date.map { label($0, "EEEE") } ?? "Unscheduled"
+        let today = section.group == 1
+        let title = today ? (stale ? "Saved day" : "Today") + " · " + weekday
+            : section.group == 0 ? (date == nil || stale ? "Earlier" : "Yesterday") : weekday
+        return HStack(spacing: 6) {
+            if today { Circle().fill(accent).frame(width: 5, height: 5) }
+            Text(title).fontWeight(.semibold).foregroundStyle(today ? Color.primary : .secondary).layoutPriority(1)
+            if section.indices.isEmpty { Text("No tasks").foregroundStyle(.secondary) }
+            Rectangle().fill(.secondary.opacity(0.22)).frame(height: 0.5)
+            if let date { Text(label(date, "MMM d")).foregroundStyle(.secondary).fixedSize() }
+            let plus = Image(systemName: "plus.circle").foregroundStyle(today ? accent : .secondary)
+                .frame(width: 22, height: 22).contentShape(Rectangle())
+            #if ORGANIZER_WIDGET
+            Link(destination: CaptureTarget(group: section.group, day: section.day).url) { plus }
+                .accessibilityLabel("Add task to " + title + " " + section.day)
+            #else
+            plus
+            #endif
+        }.font(.system(size: wide ? 14 : 13)).lineLimit(1).minimumScaleFactor(0.85)
+    }
+    private func task(_ item:Snapshot.Item,note:String,wide:Bool,isNext:Bool)->some View {
         HStack(spacing:wide ? 7:4){
-            VStack(spacing:2){ForEach(0..<3,id:\.self){_ in HStack(spacing:2){Circle().frame(width:2,height:2);Circle().frame(width:2,height:2)}}}.foregroundStyle(.secondary.opacity(0.55))
             let check=Image(systemName:item.done ? "checkmark.square.fill":"square")
                 .foregroundStyle(item.done ? accent:.secondary).font(.system(size:wide ? Palette.body:15))
                 .frame(width:21,height:22).contentShape(Rectangle())
@@ -173,14 +274,14 @@ struct StandupView: View {
             #else
             check
             #endif
-            if !item.day.isEmpty{Text(labels.day(item.day)).font(.system(size:wide ? Palette.detail:12,weight:.medium)).foregroundStyle(.secondary).fixedSize()}
+            if !note.isEmpty{Text(note).font(.system(size:wide ? Palette.detail:12,weight:.medium)).foregroundStyle(.secondary).fixedSize()}
             Text(verbatim:item.title).font(.system(size:wide ? Palette.body:15)).foregroundStyle(item.done ? accent:.primary).lineLimit(1)
             Spacer(minLength:1)
             if !item.time.isEmpty || item.event != nil {
                 let time=item.event?.label(for:item.time,day:item.effectiveDay ?? item.day,local:snapshot?.appearance?.localEvents == true) ?? TaskClock.label(item.time)
                 let chip=Text(verbatim:(isNext ? "Next · " : "")+(time.isEmpty ? "Calendar" : time)+(item.event == nil ? "" : " ↗"))
                     .font(.system(size:wide ? Palette.detail:12,weight:isNext ? .semibold:.regular))
-                    .foregroundStyle(isNext ? accent:.secondary).fixedSize()
+                    .foregroundStyle(isNext ? accent:.secondary).lineLimit(1).minimumScaleFactor(0.85).layoutPriority(1)
                     .padding(.horizontal,5).padding(.vertical,1)
                     .background((isNext ? accent:Color.secondary).opacity(isNext ? 0.15:0.09),in:RoundedRectangle(cornerRadius:5))
                 if let url=item.event?.destination {

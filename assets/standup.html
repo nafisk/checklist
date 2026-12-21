@@ -20,8 +20,8 @@ h2{font-size:13px;font-weight:650;gap:10px;margin:0 0 3px;color:var(--tone)}
 h2:after{content:"";height:1px;flex:1;background:var(--border)}
 h2 small{font-size:12px;color:var(--muted-foreground);font-weight:430;order:1}
 section{--tone:var(--soft);padding:4px 0 5px}
-section:nth-child(2){--tone:var(--blue)}
-section:nth-child(3){--tone:var(--iris)}
+section.today{--tone:var(--blue)}
+section.future{--tone:var(--iris)}
 .row{position:relative;min-height:30px;gap:8px;padding:4px 3px 4px 0;border-radius:6px;cursor:grab;user-select:none;-webkit-user-select:none}
 .row:hover,.row:focus-within{background:color-mix(in srgb,var(--foreground) 4%,transparent)}
 .grip{background:none;border:0;padding:0;color:var(--muted-foreground);opacity:.75;cursor:grab;display:grid;place-items:center;width:18px;align-self:stretch;flex-shrink:0;touch-action:none}
@@ -75,12 +75,12 @@ h1 { font-size: clamp(20px, 4.8vw, 25px); font-weight: 610; letter-spacing: -.04
 h1 span { color: var(--standup-accent); font-weight: 430; }
 #progress { font-size: 11.5px; font-weight: 520; padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--standup-accent) 10%, transparent); border: 1px solid color-mix(in srgb, var(--standup-accent) 24%, transparent); }
 section { --tone: var(--muted-foreground); padding: 3px 0 5px; }
-section:nth-child(2) { --tone: var(--foreground); }
-section:nth-child(3) { --tone: color-mix(in srgb, var(--foreground) 72%, var(--muted-foreground)); }
+section.today { --tone: var(--foreground); }
+section.future { --tone: color-mix(in srgb, var(--foreground) 72%, var(--muted-foreground)); }
 h2 { font-size: 12.5px; font-weight: 590; letter-spacing: -.01em; gap: 7px; margin: 0 0 4px; }
 h2:after { background: color-mix(in srgb, var(--border) 78%, transparent); }
 h2 small { font-size: 11.5px; font-weight: 440; }
-section:nth-child(2) h2:before { content: ""; width: 6px; height: 6px; border-radius: 999px; background: var(--standup-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--standup-accent) 16%, transparent); flex: none; }
+section.today h2:before { content: ""; width: 6px; height: 6px; border-radius: 999px; background: var(--standup-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--standup-accent) 16%, transparent); flex: none; }
 h2 button.add { width: 24px; height: 24px; padding: 0; border: 1px solid var(--border); border-radius: 999px; background: var(--secondary); color: var(--foreground); font: 500 18px/1 var(--font-sans); display: grid; place-items: center; cursor: pointer; flex: none; transition: color .14s, border-color .14s, background .14s; }
 .add:hover, .add[aria-expanded="true"] { color: var(--standup-accent); border-color: color-mix(in srgb, var(--standup-accent) 55%, var(--border)); background: color-mix(in srgb, var(--standup-accent) 10%, transparent); }
 .add:focus-visible, main form button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
@@ -205,6 +205,19 @@ html[data-theme]{background:var(--background);--popover:var(--background);--ring
 footer{flex-wrap:wrap;gap:var(--check-spacing)}
 .suggested{border-radius:var(--check-radius)}
 @media(min-width:561px){.local .row .name{font-size:var(--check-body)}.local .when{font-size:var(--check-detail)}}
+/* Keep only the section rules in the inline checklist. */
+.preview header{border:0;padding-bottom:0;margin-bottom:8px}
+.preview h2 button.add{order:2;border:0;background:transparent;color:var(--muted-foreground)}
+.preview .today h2 button.add,.preview h2 button.add:hover{color:var(--standup-accent);background:color-mix(in srgb,var(--standup-accent) 9%,transparent)}
+.preview h2 small{white-space:nowrap}
+.preview .suggested{margin-left:0}
+.suggestionItems{margin:0;padding-left:18px}
+.suggestionItems li::marker{color:var(--standup-accent)}
+.suggestionItems .suggestionReason{margin-bottom:6px}
+.suggestionItems li:last-child .suggestionReason{margin-bottom:0}
+.suggestionItems .suggestionLine{min-height:25px}
+.preview .row .actions:not(:focus-within){width:0;overflow:hidden}
+.preview .row:is(:hover,.tapped) .actions{width:auto;overflow:visible}
 /* palette */
 :root{--check-spacing:8px;--check-body:16px;--check-detail:13px;--check-radius:10px;}
 html[data-theme="Graphite"]{color-scheme:dark;--background:#1E1E1F;--foreground:#F4F4F5;--muted-foreground:#B3B3BA;--border:#3C3C41;--secondary:#29292D;--standup-accent:#009AFF;}
@@ -299,6 +312,7 @@ function setDay(value){
 }
 setDay(date);
 const bridge=window.webkit?.messageHandlers?.saveStandup;
+document.documentElement.classList.toggle('preview',!bridge);
 document.getElementById('proposal').onclick=()=>bridge?.postMessage({action:'reviewProposal'});
 const statusLine=document.getElementById('status');
 if(bridge||!getComputedStyle(document.documentElement).getPropertyValue('--font-sans').trim())document.documentElement.classList.add('local');
@@ -496,10 +510,10 @@ function updateDay(){
  daybar.querySelector('span').textContent='Saved list from '+shortDate(start)+' · ET';
  daybar.querySelector('button').textContent='Start '+asDay(today).toLocaleDateString('en-US',{weekday:'long',timeZone:'UTC'});
  const middle=lists[1].parentElement;
- const heading=stale?'Saved day':'Today';
+ const heading=(stale?'Saved day':'Today')+(bridge?'':' · '+fmt(0,{weekday:'long'}));
  middle.querySelector('h2').firstChild.textContent=heading;
  middle.querySelector('.add').setAttribute('aria-label','Add task to '+heading);
- if(stale){
+ if(stale&&bridge){
   lists[0].parentElement.querySelector('h2').firstChild.textContent='Earlier';
   lists[2].parentElement.querySelector('h2').firstChild.textContent='Later';
  }
@@ -582,9 +596,39 @@ undoDay.onclick=async()=>{
 
 
 const lists=[];
+const dayLists=new Map();
+const groupOf=list=>Number(list.dataset.group);
+const visibleLists=()=>Array.from(main.querySelectorAll('section:not([hidden]) > .list'));
+function futureList(day){
+ if(bridge||!day)return lists[2];
+ if(!dayLists.has(day)){
+  const weekday=asDay(day).toLocaleDateString('en-US',{weekday:'long',timeZone:'UTC'});
+  const list=addSection(2,weekday,shortDate(asDay(day)),day);
+  dayLists.set(day,list);
+  const later=[...dayLists.keys()].sort().find(key=>key>day);
+  (dayLists.get(later)||lists[2]).parentElement.before(list.parentElement);
+ }
+ return dayLists.get(day);
+}
+function previewDays(){
+ const past=lists[0].parentElement;
+ const earlier=date<todayET()||Array.from(lists[0].querySelectorAll('.day')).some(el=>initialDay(el.dataset.value,0)!==iso(offset(start,-1)));
+ past.querySelector('h2').firstChild.textContent=earlier?'Earlier':'Yesterday';
+ past.querySelector('h2 small').textContent=earlier?'':dates[0];
+ for(const list of main.querySelectorAll('.list')){
+  const group=groupOf(list);
+  const day=group===1?date:group===0?(earlier?'':iso(offset(start,-1))):list.dataset.day;
+  list.parentElement.hidden=group!==1&&!list.children.length&&list.parentElement.querySelector('form').hidden;
+  for(const button of list.querySelectorAll('.day')){
+   const raw=button.dataset.value;
+   button.hidden=!raw||(day!==''&&initialDay(raw,group)===day);
+  }
+ }
+}
 function progress(){
  // Explicit checklist dates outside the normal range should not appear under a false heading.
- for(const i of [0,2]){
+ if(!bridge)previewDays();
+ else for(const i of [0,2]){
   const group=lists[i].parentElement;
   const extra=Array.from(lists[i].querySelectorAll('.day')).some(el=>{
    const v=el.dataset.value;
@@ -733,7 +777,7 @@ function openPicker(anchor,row,commit){
  activePicker?.();
  const prev=row.querySelector('.day').dataset.value;
  const oldTime=row.querySelector('.when').dataset.raw;
- const group=lists.indexOf(row.parentElement);
+ const group=groupOf(row.parentElement);
  const id=row.dataset.id,oldLink=events[id]?.url||'';
  const {picker,onSize}=schedulePicker(document.body,prev,oldTime,group,(value,time,url)=>{
   close(true);
@@ -744,8 +788,8 @@ function openPicker(anchor,row,commit){
    if(url)events[id]={url,day:value,time,cancelled:false};
    else delete events[id];
   }
-  if(value&&newDay){
-   const destination=lists[value<date?0:value===date?1:2];
+  if(newDay&&(value||(!bridge&&group===2))){
+   const destination=!value||value>date?futureList(value):lists[value<date?0:1];
    if(row.parentElement!==destination)destination.append(row);
   }
   commit(day,time);
@@ -791,14 +835,14 @@ function addRow(list,[name,done,day='',time='',id]){
   const remove=action(actions,'remove','M3 6h18M9 6V3h6v3M5 6l1 14q0 1 2 1h8q2 0 2-1l1-14M10 10v7m4-7v7');
   function update(title,weekday,timing){
    label.textContent=title;box.setAttribute('aria-label',title);
-   dow.dataset.value=weekday;dow.textContent=displayDay(weekday);dow.hidden=!weekday;
+   dow.dataset.value=weekday;dow.textContent=displayDay(weekday);dow.hidden=!weekday||(!bridge&&initialDay(weekday,groupOf(row.parentElement))===row.parentElement.dataset.day);
    when.dataset.raw=timing;
    dow.title=when.title=calendar.title='Set date and time for '+title+(weekday?' · '+weekday:'');
    const event=bridge&&Object.hasOwn(events,id)?events[id]:null;
    const linked=calendarURL(event?.url);
    when.classList.remove('linked');when.removeAttribute('aria-label');when.onclick=calendar.onclick;
    when.refreshTime=()=>{
-    const day=initialDay(weekday,lists.indexOf(row.parentElement));
+    const day=initialDay(weekday,groupOf(row.parentElement));
     const value=eventLabel(timing,event,preferences.localEvents,day);
     when.textContent=linked?(value||'Calendar')+' ↗':value;
     when.hidden=!when.textContent;
@@ -864,24 +908,27 @@ undo.onclick=()=>{
  undo.hidden=!removals.length;changed();announce('Restored task');
 };
 const announce=message=>document.querySelector('.sr').textContent=message;
-for(const [i,rows] of data.groups.entries()){
- const group=make('section',main),h=make('h2',group,'',headings[i]);
+function addSection(i,title,stamp,day=''){
+ const group=make('section',main,['past','today','future'][i]),h=make('h2',group,'',title);
+ make('small',h,'',stamp);
  const add=make('button',h,'add','+');
- add.title='Add task to '+headings[i];add.setAttribute('aria-label',add.title);
+ add.title='Add task to '+title+(day?' · '+stamp:'');add.setAttribute('aria-label',add.title);
  add.setAttribute('aria-expanded','false');
- make('small',h,'',dates[i]);
- const list=make('div',group,'list');lists.push(list);
- for(const entry of rows)addRow(list,entry);
+ const list=make('div',group,'list');
+ list.dataset.group=i;list.dataset.day=day;
  const form=make('form',group);
- form.hidden=true;form.id='entry-'+i;
+ form.hidden=true;form.id='entry-'+(day||i);
  add.setAttribute('aria-controls',form.id);
  const field=make('input',form);
  field.type='text';field.maxLength=200;field.autocomplete='off';
- field.placeholder='New task';field.setAttribute('aria-label','New task for '+headings[i]);
+ field.placeholder='New task';field.setAttribute('aria-label','New task for '+title);
  const submit=make('button',form,'save','Add');submit.type='submit';
  const cancel=make('button',form,'cancel','Cancel');cancel.type='button';
  const close=()=>{
-  form.hidden=true;field.value='';add.setAttribute('aria-expanded','false');add.focus();
+  form.hidden=true;field.value='';delete form.dataset.captureDay;
+  field.placeholder='New task';submit.textContent='Add';
+  add.setAttribute('aria-expanded','false');add.focus();
+  if(!bridge)previewDays();
  };
  add.onclick=()=>{
   if(!form.hidden){field.focus();return}
@@ -893,17 +940,29 @@ for(const [i,rows] of data.groups.entries()){
   e.preventDefault();
   const name=field.value.trim();
   if(!name){field.focus();return}
-  const row=addRow(list,[name,false]);
-  close();changed();announce('Added '+name+' to '+headings[i]);
+  const row=addRow(list,[name,false,form.dataset.captureDay||day]);
+  close();changed();announce('Added '+name+' to '+h.firstChild.textContent);
   row.scrollIntoView({block:'nearest'});
  };
+ return list;
 }
+// The native editor keeps three writable groups. The inline copy can expand into
+// as many dated lists as needed without changing the saved order or task IDs.
+for(const i of [0,1,2]){
+ const unscheduled=!bridge&&i===2;
+ const day=bridge||i===2?'':i===1?date:iso(offset(start,-1));
+ lists.push(addSection(i,unscheduled?'Unscheduled':headings[i],unscheduled?'':dates[i],day));
+}
+if(!bridge)main.append(lists[0].parentElement);
+data.groups.forEach((rows,i)=>{
+ for(const row of rows)addRow(i===2?futureList(initialDay(row[2]||'',i)):lists[i],row);
+});
 main.addEventListener('change',e=>{if(e.target.matches('.list input[type=checkbox]'))changed()});progress();
 function move(row,list,before){
  list.insertBefore(row,before);
  row.querySelector('.when').refreshTime();
  changed();
- document.querySelector('.sr').textContent=row.querySelector('.name').textContent+' moved to '+headings[lists.indexOf(list)];
+ document.querySelector('.sr').textContent=row.querySelector('.name').textContent+' moved to '+list.parentElement.querySelector('h2').firstChild.textContent;
 }
 let drag=null;
 main.addEventListener('pointerdown',e=>{
@@ -929,7 +988,8 @@ function aim(e){
  }
  const y=e.clientY;
  d.ghost.style.top=Math.max(0,Math.min(innerHeight-d.r.height,y-d.y+d.r.top))+'px';
- d.list=lists.find(l=>y<l.parentElement.getBoundingClientRect().bottom)||lists[2];
+ const targets=visibleLists();
+ d.list=targets.find(l=>y<l.parentElement.getBoundingClientRect().bottom)||targets.at(-1);
  d.before=Array.from(d.list.children).find(el=>{const r=el.getBoundingClientRect();return y<r.top+r.height/2})||null;
  const b=d.list.getBoundingClientRect();
  Object.assign(marker.style,{left:b.left+'px',width:b.width+'px',top:(d.before?d.before.getBoundingClientRect().top:b.bottom)-1+'px'});marker.hidden=false;
@@ -950,21 +1010,31 @@ document.addEventListener('keydown',e=>{
  const handle=e.target.closest('.grip');
  if(!handle||drag||!['ArrowUp','ArrowDown'].includes(e.key))return;
  e.preventDefault();
- const row=handle.parentElement,list=row.parentElement,i=lists.indexOf(list),down=e.key==='ArrowDown';
+ const targets=visibleLists();
+ const row=handle.parentElement,list=row.parentElement,i=targets.indexOf(list),down=e.key==='ArrowDown';
  const near=down?row.nextElementSibling:row.previousElementSibling;
- const target=near?list:lists[i+(down?1:-1)];
+ const target=near?list:targets[i+(down?1:-1)];
  if(target)move(row,target,near?(down?near.nextElementSibling:near):(down?target.firstElementChild:null));
  handle.focus();
 });
-function quickCapture(index){
+function quickCapture(index,day=''){
  if(review.open||closing||!lists[index])return;
  if(index===1 && date<todayET()){
   daybar.scrollIntoView({block:'center'});daybar.querySelector('button').focus();
   announce('Start today before capturing a new task for today.');return;
  }
- const section=lists[index].parentElement;
+ const section=lists[index].parentElement,form=section.querySelector('form'),field=form.querySelector('input');
+ if(index===2&&day){
+  if(!exact(day)||day<=date){announce('Review the list date before adding this task.');return}
+  if(!form.hidden&&field.value.trim()&&form.dataset.captureDay!==day){
+   field.focus();announce('Finish the existing draft first.');return;
+  }
+  form.dataset.captureDay=day;
+  field.placeholder='New task for '+shortDate(asDay(day));
+  form.querySelector('.save').textContent='Add · '+shortDate(asDay(day));
+ }
  section.querySelector('.add').click();
- section.querySelector('form input').scrollIntoView({block:'center'});
+ field.scrollIntoView({block:'center'});
 }
 // Keep review controls outside .list so selections never become tasks or progress.
 const suggested=make('aside',lists[1].parentElement,'suggested');
@@ -1041,8 +1111,10 @@ function renderSuggestions({items,token}){
    revert.dataset.token=reviewToken;revert.disabled=false;
   }
  }
+ const bullets=bridge?null:make('ul',suggested,'suggestionItems');
  for(const [index,item] of items.entries()){
-  const row=make('div',suggested,'suggestionLine');
+  const point=bullets?make('li',bullets):suggested;
+  const row=make('div',point,'suggestionLine');
   const label=make('label',row);
   const check=bridge?make('input',label):null;
   if(check){check.type='checkbox';check.onchange=count}
@@ -1054,7 +1126,7 @@ function renderSuggestions({items,token}){
    select=make('select',row);select.setAttribute('aria-label','Suggested time ET for '+item.title);
    for(const slot of [...item.slots,''])make('option',select,'',slot?format(slot):'No time').value=slot;
   }else if(item.slots.length)make('small',row,'',format(item.slots[0]));
-  const why=make('div',suggested,'suggestionReason',item.why);
+  const why=make('div',point,'suggestionReason',item.why);
   if(bridge){
    why.hidden=true;
    const info=make('button',row,'','ⓘ');
@@ -1111,6 +1183,7 @@ window.checklistHost = {
   refreshSuggestions();
  }
 };
-baseline=state();updateDay();
+if(bridge)baseline=state();
+updateDay();
 if(bridge)setInterval(()=>{updateDay();refreshSuggestions()},60000);
 </script></body></html>

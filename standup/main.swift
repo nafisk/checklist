@@ -61,9 +61,9 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
     private var widgetUpdate: Task<Void, Never>?
     private var refreshAgain = false
     private var requestedEditor=false
-    private var checkboxLaunch=false
+    private var widgetLaunch=false
     private var finishedLaunching=false
-    private var captureGroup:Int?
+    private var captureTarget: CaptureTarget?
     private let desktopItem = NSMenuItem()
     private var originalBehavior: NSWindow.CollectionBehavior = []
 
@@ -116,20 +116,25 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
     }
 
     @objc func quickCapture() {
-        captureGroup=1
+        captureTarget = CaptureTarget(group: 1)
         showEditor()
     }
 
     func application(_ application:NSApplication, open urls:[URL]) {
         guard urls.count==1,let url=urls.first else {return}
-        if url.scheme=="nafis-standup",url.host=="check" {
-            checkboxLaunch=true
+        if url.scheme == "nafis-standup", url.host == "check" || url.host == "page" {
+            widgetLaunch=true
             guard !storageBusy else { NSSound.beep(); return }
             pendingClicks += 1
             let previous = clickTail
             clickTail = Task {
                 await previous?.value
-                do { try await Task.detached { try setCompletion(from: url) }.value }
+                do {
+                    try await Task.detached {
+                        if url.host == "page" { try turnWidgetPage(url) }
+                        else { try setCompletion(from: url) }
+                    }.value
+                }
                 catch {
                     NSSound.beep()
                     WidgetCenter.shared.reloadTimelines(ofKind: Snapshot.kind)
@@ -138,27 +143,28 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
                 checkForChanges()
                 if !requestedEditor && !testing {
                     WidgetCenter.shared.getCurrentConfigurations { _ in
-                        Task { @MainActor in self.endCheckboxLaunch() }
+                        Task { @MainActor in self.endWidgetLaunch() }
                     }
-                    DispatchQueue.main.asyncAfter(deadline: .now()+3) { self.endCheckboxLaunch() }
+                    DispatchQueue.main.asyncAfter(deadline: .now()+3) { self.endWidgetLaunch() }
                 }
             }
             return
         }
-        guard let i=(0...2).first(where:{url.absoluteString=="nafis-standup://capture/\($0)"}) else {return}
-        captureGroup=i
+        guard let target = CaptureTarget(url: url) else { return }
+        captureTarget = target
         showEditor()
     }
 
-    private func endCheckboxLaunch() {
-        if checkboxLaunch && pendingClicks == 0 && !requestedEditor && !testing {app.terminate(nil)}
+    private func endWidgetLaunch() {
+        if widgetLaunch && pendingClicks == 0 && !requestedEditor && !testing {app.terminate(nil)}
     }
 
     private func focusCapture() {
-        guard loaded, let group=captureGroup else {return}
-        captureGroup=nil
+        guard loaded, let target = captureTarget else { return }
+        captureTarget = nil
         window.makeFirstResponder(view)
-        view.evaluateJavaScript("checklistHost.quickCapture(\(group))")
+        view.callAsyncJavaScript("checklistHost.quickCapture(group, day)",
+                                 arguments: ["group": target.group, "day": target.day], in: nil, in: .page)
     }
 
     func checkForChanges() {
@@ -245,7 +251,7 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         finishedLaunching=true
-        if !checkboxLaunch || requestedEditor {
+        if !widgetLaunch || requestedEditor {
             let regularLaunch=notification.userInfo?[NSApplication.launchIsDefaultUserInfoKey] as? Bool ?? false
             createEditor(present:requestedEditor || regularLaunch || app.isActive)
         }
@@ -278,7 +284,7 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
                         return
                     }
                     selection = opened.selection
-                    if opened.created { captureGroup = 1 }
+                    if opened.created { captureTarget = CaptureTarget(group: 1) }
                 } catch {
                     if testing { throw error }
                     if !ui.retrySetup(error) {
@@ -332,7 +338,7 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
                 window.desktopMenu.addItem(withTitle:"Quit Checklist",action:#selector(NSApplication.terminate(_:)),keyEquivalent:"q").target = app
                 let displayItem = NSMenuItem(); menu.addItem(displayItem); displayItem.submenu = display
                 app.mainMenu = menu
-                if present || requestedEditor || captureGroup != nil {showEditor()}
+                if present || requestedEditor || captureTarget != nil {showEditor()}
             } else {
 #if SELF_TEST
                 let original = window.collectionBehavior
@@ -663,6 +669,14 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
         let restored=try Snapshot.filtered(SharedList.read(store.read(selection)))
         guard restored.done==1,restored.groups[1][0].done==false else {throw InvalidState()}
         let pair = try JSONDecoder().decode(Snapshot.self, from: Data(contentsOf:widgetFile))
+        guard let page = pair.pageURL(wide: true, start: 1) else { throw InvalidState() }
+        let beforePage = try store.read(selection)
+        application(app, open: [page])
+        await clickTail?.value
+        try publishWidget(selection)
+        let turned = try JSONDecoder().decode(Snapshot.self, from: Data(contentsOf: widgetFile))
+        guard turned.pageStarts == ["wide": 1], try store.read(selection) == beforePage else { throw InvalidState() }
+        print("PASS: page navigation survives refresh without changing the list")
         let clicks = pair.groups[1].compactMap(\.completionURL)
         guard clicks.count == 2 else { throw InvalidState() }
         for click in clicks { application(app, open:[click]) }

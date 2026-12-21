@@ -60,6 +60,7 @@ The first command counts configured widgets. The second rebuilds the snapshot an
 | [Portable clients](../portable/README.md) | Browser, Android and the local MCP adapter |
 | [sources.sh](sources.sh) | Compiler inputs for the app, widget and isolated fixtures |
 | [standup.html](../assets/standup.html) | Draws the editor and handles task interactions |
+| [InlineTests.swift](InlineTests.swift) | Checks the agent preview in WebKit and captures a fictional list |
 | [Design.swift](widget/Design.swift) | Lays out the widget and selects visible tasks |
 | [Snapshot.swift](widget/Snapshot.swift) | Defines the snapshot format and sample tasks |
 | [OrganizerWidget.swift](widget/OrganizerWidget.swift) | Schedules WidgetKit refreshes |
@@ -74,7 +75,7 @@ The app detects older lists in `Nafis Organizer/standup.json` under Application 
 
 Use `SharedList.read` to validate a saved list. Keep the original bytes until the save succeeds. A re-encoded list with identical tasks can still have a different digest. A writer must match the selection, original bytes and revision.
 
-The three sections are Earlier, Today and Upcoming, in that order. A drag changes placement. Setting a date changes the schedule. Checking a row changes only completion. New dates are YYYY-MM-DD in New York time, or empty for an unscheduled row. Resolve legacy weekdays against the saved date and section before carrying a task across days. A missing date in Upcoming stays unscheduled.
+The editor and file keep three groups in order (Earlier, Today and Upcoming). The desktop widget and inline HTML display Today first, group future rows by calendar date, and put past rows last. The widget keeps its current page for each size in the disposable snapshot. Changing the saved day, list or Today count resets those pages. A drag changes placement. Setting a date changes the schedule. Checking a row changes only completion. New dates are YYYY-MM-DD in New York time, or empty for an unscheduled row. Resolve legacy weekdays against the saved date and section before carrying a task across days. A missing date in Upcoming stays unscheduled.
 
 Keep private IDs and calendar URLs out of display exports. Unknown top-level keys cause a read error so a future field cannot disappear on save. A broken optional event is skipped without hiding its task.
 

@@ -17,6 +17,9 @@ private func writeSnapshot(_ selection: Selection) throws {
     var links=[String:UUID]()
     if let data=try? Data(contentsOf:widgetFile),let old=try? JSONDecoder().decode(Snapshot.self,from:data),
        old.selectionID == selection.id {
+        if old.date == summary.date, old.groups.count == 3, old.groups[1].count == summary.groups[1].count {
+            summary.pageStarts = old.pageStarts
+        }
         for item in old.groups.joined() {
             if let token=item.token,let id=item.actionID {links[token]=id}
         }
@@ -27,6 +30,20 @@ private func writeSnapshot(_ selection: Selection) throws {
             summary.groups[i][j].actionID=token.flatMap{links[$0]} ?? UUID()
         }
     }
+    try saveSnapshot(summary)
+}
+
+func turnWidgetPage(_ url: URL) throws {
+    try store.locked {
+        var snapshot = try JSONDecoder().decode(Snapshot.self, from: Data(contentsOf: widgetFile))
+        guard snapshot.selectionID == (try store.active()).id else { throw InvalidState() }
+        guard snapshot.turnPage(url) else { throw InvalidState() }
+        try saveSnapshot(snapshot)
+    }
+    if !testing { WidgetCenter.shared.reloadTimelines(ofKind: Snapshot.kind) }
+}
+
+private func saveSnapshot(_ summary: Snapshot) throws {
     let encoder=JSONEncoder()
     encoder.outputFormatting=[.sortedKeys]
     let bytes=try encoder.encode(summary)
