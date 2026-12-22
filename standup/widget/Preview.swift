@@ -4,6 +4,35 @@ import SwiftUI
 // Render the actual widget content with fictional data, outside WidgetKit.
 @main
 enum Preview {
+    // Check the pixels rather than the view tree. At 1× a rule can exist but render no pixels.
+    private static func checkDividers(_ image: CGImage, layout: RowLayout, scale: Int, name: String) {
+        let pixels = NSBitmapImageRep(cgImage: image)
+        let width = CGFloat(image.width / scale) - 36
+        let columnWidth = layout.columns.count == 1 ? width : (width - 22) / 2
+        for (column, sections) in layout.columns.enumerated() {
+            let left = 18 + CGFloat(column) * (columnWidth + 22)
+            var y: CGFloat = 12 + RowLayout.header
+            for section in sections {
+                let boundary = Int((y * CGFloat(scale)).rounded())
+                // Sample across the column. A glyph or icon cannot qualify as a rule.
+                let points = (1...9).map { Int((left + columnWidth * CGFloat($0) / 10) * CGFloat(scale)) }
+                let background = pixels.colorAt(x: image.width / 2, y: 5)!.usingColorSpace(.sRGB)!
+                let lines = (boundary-3...boundary+3).filter { row in
+                    points.allSatisfy { x in
+                        let color = pixels.colorAt(x: x, y: row)!.usingColorSpace(.sRGB)!
+                        return abs(color.greenComponent - background.greenComponent) > 0.09
+                    }
+                }
+                precondition(lines.count == scale && lines.last! - lines.first! == scale - 1,
+                             "\(name) at \(scale)x column \(column) day \(section.day) expected one rule at \(boundary), found \(lines)")
+                y += layout.step
+                for index in section.indices {
+                    y += layout.step + (layout.wrapping.contains([section.group,index]) ? RowLayout.extraLine : 0)
+                }
+            }
+        }
+    }
+
     @MainActor
     static func main() throws {
         let root = URL(fileURLWithPath:CommandLine.arguments[1])
@@ -153,20 +182,43 @@ enum Preview {
         let fullToday=sample.groups[1]+(1...20).map { Snapshot.Item("Task "+String($0)) }
         let pastClipped=Snapshot(date:sample.date,groups:[past,Array(fullToday.prefix(8)),future])
         let todayClipped=Snapshot(date:sample.date,groups:[past,fullToday,future])
-        for (name,width,model) in [("collapsed",344,compact), ("paired",704,paired), ("checkpoints",704,nested), ("single",704,one), ("double",704,two), ("midnight",704,midnight), ("daylight",704,daylight), ("wide",704,sample), ("large",344,sample),
+        // Twelve tracks at a fractional height, with day boundaries after 4, 8 and 10 tracks.
+        var weekdays = Snapshot(date: "2026-12-21", groups: [[], [
+            .init("Send the project update", true, "", "12:30 PM"),
+            .init("Review the design notes", false, "", "9 PM"),
+            .init("Confirm the delivery window", true)
+        ], [
+            .init("Prepare the team demo", false, "Tue", "3:15 PM"),
+            .init("Pick up groceries", false, "Tue", "6 PM"),
+            .init("Book the train", false, "Tue", "8 PM"),
+            .init("Review the project timeline", false, "Wed", "7 PM"),
+            .init("Call the bike shop", false, "Thu", "2:30 PM")
+        ]])
+        weekdays.appearance = Appearance(layout: .single)
+        weekdays.suggestionCount = 2
+        let monday = ISO8601DateFormatter().date(from: "2026-12-21T19:00:00Z")!
+        for (name,width,model) in [("weekdays",704,weekdays), ("collapsed",344,compact), ("paired",704,paired), ("checkpoints",704,nested), ("single",704,one), ("double",704,two), ("midnight",704,midnight), ("daylight",704,daylight), ("wide",704,sample), ("large",344,sample),
                                    ("wide-busy",704,busy), ("large-busy",344,busy),
                                    ("wide-past",704,pastClipped), ("large-past",344,pastClipped),
                                    ("wide-today",704,todayClipped), ("large-today",344,todayClipped)] {
-            let view = StandupView(snapshot:model,now:now)
+            let date = name == "weekdays" ? monday : now
+            let layout = RowLayout(model, height: height - 24, now: date, wide: width > 440, width: CGFloat(width) - 36)
+            let view = StandupView(snapshot:model,now:date)
                 .frame(width:CGFloat(width),height:height)
                 .background((model.appearance?.theme ?? .system).palette(.dark).background)
                 .clipShape(RoundedRectangle(cornerRadius:22,style:.continuous))
                 .environment(\.colorScheme,.dark)
-            let image = ImageRenderer(content:view)
-            image.scale=2
-            guard let cg=image.cgImage, let bytes=NSBitmapImageRep(cgImage:cg).representation(using:.png,properties:[:])
-                else {fatalError("Render failed")}
-            try bytes.write(to:root.appendingPathComponent(name+".png"))
+            for scale in [1, 2] {
+                let image = ImageRenderer(content: view)
+                image.scale = CGFloat(scale)
+                guard let cg = image.cgImage else { fatalError("Render failed") }
+                checkDividers(cg, layout: layout, scale: scale, name: name)
+                if scale == 2 {
+                    guard let bytes = NSBitmapImageRep(cgImage: cg).representation(using: .png, properties: [:])
+                    else { fatalError("PNG encoding failed") }
+                    try bytes.write(to: root.appendingPathComponent(name + ".png"))
+                }
+            }
         }
     }
 }

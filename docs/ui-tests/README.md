@@ -82,6 +82,10 @@ The Large widget shows a collapsed task with one of two steps complete. The firs
 
 ## Daily sections
 
+Each day has one divider above its heading. This single-column example fits twelve rows into a height that gives each row a fractional position. The tests sample the rendered pixels across every heading at both 1× and 2× to catch missing or doubled lines.
+
+![Monday through Thursday with one divider above every heading](weekdays.png)
+
 The inline preview uses a fictional Monday. Tuesday appears twice because the two groups are a week apart. Each suggestion keeps its explanation and suggested time together. The **+** beside a date starts a task for that date.
 
 ![Inline checklist with bulleted suggestions and separate dates](inline.png)

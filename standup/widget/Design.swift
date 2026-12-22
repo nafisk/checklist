@@ -293,9 +293,8 @@ struct StandupView: View {
                             #endif
                         }
                     }.font(.system(size: wide ? 23 : 18)).lineLimit(1).minimumScaleFactor(0.72).frame(height: RowLayout.header)
-                    .overlay(alignment: .bottom) { divider }
                     if layout.spansToday {
-                        heading(layout.columns[0][0], layout).frame(height: layout.step)
+                        heading(layout.columns[0][0], layout)
                     }
                     HStack(alignment: .top, spacing: 22) {
                         ForEach(layout.columns.indices, id: \.self) { column in
@@ -312,20 +311,13 @@ struct StandupView: View {
         } else { Text("Open Checklist to refresh.").font(.subheadline).foregroundStyle(.secondary).padding() }
     }
 
-    private var divider: some View {
-        Rectangle().fill(palette.line).frame(height: 0.5)
-    }
-
     private func dayColumn(_ sections: [RowLayout.Section], _ layout: RowLayout, _ model: Snapshot, wide: Bool) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(sections.indices, id: \.self) { index in
                 let section = sections[index]
                 let group = section.group
                 if group != 1 || !layout.spansToday {
-                    heading(section, layout).frame(height: layout.step)
-                        .overlay(alignment: .top) {
-                            if index > 0 { divider }
-                        }
+                    heading(section, layout)
                 }
                 ForEach(section.indices, id: \.self) { row in
                     let item = model.groups[group][row]
@@ -384,6 +376,12 @@ struct StandupView: View {
             plus
             #endif
         }.font(.system(size: 13)).lineLimit(1).minimumScaleFactor(0.85).offset(y: 1)
+        .frame(height: layout.step)
+        .overlay(alignment: .top) {
+            // Fractional row positions can round a half-point rule to zero at 1×.
+            Rectangle().fill(palette.ink.opacity(0.20)).frame(height: 1)
+                .allowsHitTesting(false).accessibilityHidden(true)
+        }
     }
 
     private func checkbox(done: Bool, partial: Bool, nested: Bool) -> some View {
