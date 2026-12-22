@@ -43,7 +43,12 @@ extension ChecklistStore {
         try JSONEncoder().encode(version).write(to: url, options: .atomic)
         do {
             guard try read(selection) == previous else { throw StorageError.changed }
-            try CoordinatedList.replace(selection.file, expected: previous, with: bytes)
+            let replace = { try CoordinatedList.replace(selection.file, expected: previous, with: bytes) }
+            if actor.hasPrefix("Restored revision") {
+                try replace()
+            } else {
+                try withDayHistory(selection, previous: previous, next: bytes, at: version.timestamp, write: replace)
+            }
         } catch {
             try? FileManager.default.removeItem(at: url)
             throw error

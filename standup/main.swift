@@ -31,7 +31,7 @@ final class StandupWindow: NSWindow {
     override func sendEvent(_ event: NSEvent) {
         if !styleMask.contains(.titled), let contentView,
            event.type == .leftMouseDown || event.type == .rightMouseDown,
-           event.locationInWindow.y > frame.height - 42 {
+           event.locationInWindow.y > frame.height - 16 {
             if event.type == .rightMouseDown || event.modifierFlags.contains(.control) {
                 NSMenu.popUpContextMenu(desktopMenu, with:event, for:contentView)
             } else {
@@ -340,6 +340,10 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
             }
             let conf = WKWebViewConfiguration()
             conf.websiteDataStore = .nonPersistent()
+            guard let browser = Bundle.main.url(forResource: "day-browser", withExtension: "js") else { throw InvalidState() }
+            conf.userContentController.addUserScript(WKUserScript(
+                source: try String(contentsOf: browser, encoding: .utf8),
+                injectionTime: .atDocumentEnd, forMainFrameOnly: true))
             conf.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "saveStandup")
             view = WKWebView(frame: NSRect(x:0, y:0, width:720, height:650), configuration:conf)
             view.navigationDelegate = self
@@ -405,6 +409,7 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
                       window.contentView === view else { throw InvalidState() }
                 window.orderOut(nil)
                 addLayoutMenu(to: NSMenu(title: "View"))
+                try seedPastDay()
                 print("PASS: widget activation and reopen restore the same editor above desktop widgets")
 #endif
             }
@@ -508,7 +513,7 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
     }
 
     private enum Action: String {
-        case reviewProposal, appearance, disclosure, collapsedParents, calendar, suggestions, decide, inspect, adopt, resolve, save
+        case dayHistory, reviewProposal, appearance, disclosure, collapsedParents, calendar, suggestions, decide, inspect, adopt, resolve, save
         #if SELF_TEST
         case stageFixture, captureFixture, fixture
         #endif
@@ -546,6 +551,13 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
             replyHandler(true,nil);return
         }
         guard let current = selection else { throw StorageError.missing }
+        if action == .dayHistory {
+            guard let day = request["day"] else { throw InvalidState() }
+            let page = try await Task.detached { try store.dayHistory(current, day: day) }.value
+            guard current == selection else { throw StorageError.changed }
+            replyHandler(try JSONSerialization.jsonObject(with: page), nil)
+            return
+        }
         if action == .collapsedParents {
             replyHandler(Array(collapsedParents(current)), nil)
             return
@@ -587,7 +599,9 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
                 guard let data = image?.tiffRepresentation,
                       let png = NSBitmapImageRep(data: data)?.representation(using: .png, properties: [:])
                 else { replyHandler(nil, "Snapshot failed"); return }
-                let target = base.appendingPathComponent("suggestions.png")
+                let captures = ["calendar": "calendar.png", "history": "past-day.png"]
+                let name = captures[request["screen"] ?? ""] ?? "suggestions.png"
+                let target = base.appendingPathComponent(name)
                 do { try png.write(to: target); replyHandler(true,nil) }
                 catch { replyHandler(nil, "Cannot save test snapshot") }
             }
@@ -697,12 +711,15 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
                                       sample.groups[2].first?.time=="6 PM",
                                       !String(decoding:exported,as:UTF8.self).contains("deleted") else {throw InvalidState()}
                                 print("PASS: widget snapshot projection, quit flush, conflict recovery, external reload and noon ranges")
+                                print("PASS: day arrows, Today, year jump, leap day, read-only completions and carry-forward")
                                 print("PASS: native add, rename, move, check, delete, readback and reload")
                                 print("PASS: Saturday to Sunday review, defer, finish, undo and quick capture")
                                 try await self.testWidget(sample)
                                 if let directory = ProcessInfo.processInfo.environment["CHECKLIST_TEST_OUTPUT"] {
-                                    try fm.copyItem(at: base.appendingPathComponent("suggestions.png"),
-                                                    to: URL(fileURLWithPath: directory).appendingPathComponent("suggestions.png"))
+                                    for name in ["suggestions.png", "calendar.png", "past-day.png"] {
+                                        try fm.copyItem(at: base.appendingPathComponent(name),
+                                                        to: URL(fileURLWithPath: directory).appendingPathComponent(name))
+                                    }
                                 }
                                 try fm.removeItem(at:base)
                                 exit(0)
@@ -715,6 +732,30 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
 #endif
     }
 #if SELF_TEST
+    private func seedPastDay() throws {
+        let day = "2026-12-17"
+        var plan = SharedList(date: day)
+        var parent = TaskRow(title: "Review the launch plan", day: day, time: "9 AM", id: "launch")
+        parent.checkpoints = [Checkpoint(id: "update", title: "Update the timeline", done: false),
+                              Checkpoint(id: "confirm", title: "Confirm the release date", done: false)]
+        plan.groups[1] = [
+            parent,
+            TaskRow(title: "Team check-in", day: day, time: "10:30 AM", id: "team"),
+            TaskRow(title: "Send the weekly notes", day: day, time: "1:15 PM", id: "notes"),
+            TaskRow(title: "Book the bike tune-up", day: day, time: "4 PM", id: "bike"),
+            TaskRow(title: "Order the desk lamp", day: day, id: "lamp"),
+            TaskRow(title: "Schedule the workshop", day: day, id: "workshop")
+        ]
+        var result = plan
+        for index in 0..<4 { result.groups[1][index].setDone(true) }
+        result.groups[1][4].day = "2026-12-21"
+        result.groups[1][5].day = "2026-12-22"
+        let instant = ISO8601DateFormatter().date(from: day + "T22:00:00Z")!
+        try store.locked {
+            try store.withDayHistory(selection, previous: plan.encoded(), next: result.encoded(), at: instant) {}
+        }
+    }
+
     private func testCheckpointLinks() throws {
         let bytes = try store.read(selection)
         var list = try SharedList.read(bytes)

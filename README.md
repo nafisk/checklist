@@ -60,6 +60,14 @@ The widget fills up with today’s tasks first, then upcoming dates, then yester
 
 Checklist uses New York time to group tasks by day. On Monday, for example, click **Start Monday** in the editor. For each unfinished task, choose **Carry forward**, **Later** (tomorrow), **Done** or **Keep in past**. Check the list and click **Start day**. You can undo this until the next edit, reload or quit.
 
+### Browse a day on Mac
+
+Use **‹** and **›** beside **Today** to move one day at a time. Click the date or calendar to choose a day. Click the year to type a distant year, then pick a month and day. Dots mark days with scheduled tasks or saved activity. **Today** returns to the current day.
+
+Other days open read-only. **Completed** shows tasks checked off on this Mac that day. **Moved forward** shows where unfinished tasks went. **Scheduled** uses dates from the current list, so you can still find older tasks even when the day you checked them off is unknown. Hover over a completion to see when it was recorded.
+
+Daily history starts with this version. It stays on this Mac for the selected list, even if you delete a completed task. Edits made elsewhere can change the schedule but do not create a local completion record. See [local storage](standup/README.md#daily-history) for backups and removal.
+
 ### Add checkpoints
 
 Choose **••• → Add checkpoint**, or drag a task onto another until the parent highlights. Checking the last open step completes the parent. Reopening a step reopens the parent. Click the chevron to tuck the steps away on both the Mac and its widget.

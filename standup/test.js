@@ -182,6 +182,37 @@ await checklistHost.setLayout('double');
 check(getComputedStyle(main).columnCount==='2'&&revision===0,'two columns without changing tasks');
 check(JSON.stringify(state())===JSON.stringify(mixed),'changing layout preserves all groups and dates');
 check(visibleLists().map(l=>l.parentElement.querySelector('h2').firstChild.textContent).join()==='Today · Saturday,Sunday,Tuesday,No date,Yesterday','daily headings in editor');
+// Browsing changes only the inspection date, even with a two-column live list.
+const nav=document.querySelector('.dayControls'),page=document.querySelector('.dayPage');
+const browse=document.querySelector('.browseCalendar');
+check(nav&&page.hidden&&browse.hidden,'date picker installed only in editor');
+await nav.querySelector('[title="Previous day"]').onclick();
+check(page.textContent.includes('Example')&&page.textContent.includes('Scheduled')&&
+ !page.textContent.includes('Completed')&&page.querySelector('input').disabled,'scheduled rows do not invent completion dates');
+await nav.querySelector('[title="Next day"]').onclick();
+check(page.hidden&&!root.classList.contains('browsing'),'step back to the live list');
+await dayBrowser.visit('2026-12-17');
+check(page.querySelectorAll('.pastRow').length===8&&page.querySelectorAll('.child').length===2&&
+ page.textContent.includes('Moved forward')&&page.textContent.includes('→ Dec 22')&&
+ page.querySelector('.pastRow').title.includes('5:00'),'saved completion times, grouped steps and moved tasks');
+await bridge.postMessage({action:'captureFixture',screen:'history'});
+await dayBrowser.visit('2026-12-22');
+check(page.textContent.includes('Call')&&page.textContent.includes('Review'),'browse scheduled Tuesday');
+document.querySelector('h1 button').click();
+check(!browse.hidden&&browse.querySelector('[data-day="2026-12-22"].marked'),'calendar marks scheduled dates');
+browse.querySelector('.jumpYear').click();
+const yearField=browse.querySelector('input');
+yearField.value='2008';yearField.form.requestSubmit();
+browse.querySelector('.periods button:nth-child(2)').click();
+await browse.querySelector('[data-day="2008-02-29"]').onclick();
+check(page.textContent.includes('No history')&&document.querySelector('h1').textContent.includes('2008'),'typed year and leap day');
+await nav.querySelector('[title="Next day"]').onclick();
+check(document.querySelector('h1').textContent.includes('March 1'),'leap day to March');
+await dayBrowser.visit('2026-12-31');
+await nav.querySelector('[title="Next day"]').onclick();
+check(document.querySelector('h1').textContent.includes('January 1, 2027'),'step into a new year');
+await nav.querySelector('.stepDays button:nth-child(2)').onclick();
+check(page.hidden&&revision===0&&JSON.stringify(state())===JSON.stringify(mixed),'Today without edits');
 const tuesday=dayLists.get('2026-12-22');
 check(tuesday.children.length===2,'relative and explicit weekdays share a section');
 move(tuesday.firstElementChild,dayLists.get('2026-12-20'),null);
@@ -242,6 +273,11 @@ updateDay();applyLayout();
 document.activeElement.blur();
 for(const animation of document.getAnimations())animation.finish();
 await bridge.postMessage({action:'captureFixture'});
+nav.querySelector('[title="Choose a date"]').click();
+check(!browse.hidden&&browse.getBoundingClientRect().bottom<=innerHeight,'calendar fits editor');
+await bridge.postMessage({action:'captureFixture',screen:'calendar'});
+document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));
+check(browse.hidden,'Escape closes calendar');
 loadRows(original.groups);updateDay();applyLayout();
 for(let i=0;i<2;i++){
  lists[0].querySelector('input[type=checkbox]').click();

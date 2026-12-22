@@ -13,6 +13,12 @@ On an iPhone 17 and an 11-inch iPad Pro simulator running iOS 27.3, the test add
 
 ## Mac
 
+The picker test opens the calendar, jumps to February 29, 2008, and crosses a year boundary with the day arrows. It checks that **Today** returns to the same tasks and revision. The saved day shows nested tasks and two moves recorded in the test archive.
+
+| Choose a date | Browse a saved day |
+|---|---|
+| ![Calendar open in the Mac editor](calendar.png) | ![Completed tasks and new dates for moved tasks](past-day.png) |
+
 The test captures the native dialogs before it simulates approval and restoration. The duplicate titles test that each row gets a different ID.
 
 | Review a proposal | Preview a restore |

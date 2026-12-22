@@ -83,6 +83,7 @@ If the executable points to a backup, quit that OrganizerWidget process in Activ
 | [WidgetSync.swift](WidgetSync.swift) | Publishes snapshots and checks widget actions against the latest row |
 | [Proposals.swift](Proposals.swift) and [ReviewUI.swift](ReviewUI.swift) | Validate changes and show the native review before approval |
 | [Suggestions.swift](Suggestions.swift) and [History.swift](History.swift) | Manage suggested tasks and preserve earlier versions |
+| [day-browser.js](day-browser.js) and [DayHistory.swift](DayHistory.swift) | Browse dates in the Mac editor and record daily activity |
 | [Brief.swift](Brief.swift) | Produces display-only HTML and JSON |
 | [MobileStore.swift](../apple/MobileStore.swift) | App Group cache, iCloud folder access and recovery |
 | [Portable clients](../portable/README.md) | Browser, Android and the local MCP adapter |
@@ -154,3 +155,10 @@ Application Support holds private task text in `Pending/` and `History/`, separa
 Edit [the design tokens](../design/tokens.json) and run `python3 design/generate.py` from the repository root. Commit the generated Swift, Java and CSS. The generator also embeds the browser clock helper in the standalone HTML. The Mac test script runs `python3 design/generate.py --check`.
 
 Appearance is stored separately in `appearance.json`. The Mac editor stores the **Show suggestions** choice here so hiding the section leaves the recommendations untouched. The Mac editor and Extra Large widget share the layout preference. A missing preference selects Auto. Change the preference from **View → Layout** in the Mac app. Changing layout leaves task revisions untouched. Optional event records live in `standup.json` under `events`, keyed by stable task ID. A list without that field is still valid. Update all clients before sharing a calendar-linked file. History, local widget snapshots and backups may include private links. When reading a list, Checklist ignores invalid event records and orphaned references. Valid tasks remain available. The next task save drops those invalid references.
+
+
+## Daily history
+
+The Mac saves completion times, task text, checkpoints and moves under `~/Library/Application Support/Stand-up Checklist/Days/<selection ID>/YYYY-MM/YYYY-MM-DD.json`. Day boundaries use New York time. Checking a late task counts on the day you checked it. Unchecking it the same day removes the completion. The time beside a task is its scheduled time.
+
+These files stay separate from the 30 recovery versions in Change History. They have no automatic expiry. Include the Days folder in private Mac backups if you want to keep it. To clear this history, quit Checklist and move the relevant selection folder out of Days. This leaves the live list and recovery versions intact. Choosing a new list location starts a separate archive. Widgets, HTML exports and synced list files do not include the archive.

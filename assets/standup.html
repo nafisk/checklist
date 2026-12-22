@@ -328,6 +328,53 @@ html[data-theme="Midnight"]{color-scheme:dark;--background:#101D30;--foreground:
 html[data-theme="Daylight"]{color-scheme:light;--background:#FCFDFF;--foreground:#192332;--muted-foreground:#556375;--border:#D7DFE9;--secondary:#EDF2F8;--standup-accent:#0069B4;}
 @media(prefers-color-scheme:light){html[data-theme="System"]{color-scheme:light;--background:#FCFDFF;--foreground:#192332;--muted-foreground:#556375;--border:#D7DFE9;--secondary:#EDF2F8;--standup-accent:#0069B4;}}
 /* end palette */
+/* Mac date navigation. The live DOM stays intact while a read-only page is shown. */
+.editor header{align-items:center}
+.editor h1 button{font:inherit;letter-spacing:inherit;text-align:left}
+.editor h1 button:after{content:"";display:inline-block;width:6px;height:6px;border:solid var(--muted-foreground);border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin:0 4px 5px 10px}
+.dayControls,.stepDays,.browseTop,.browseBottom,.dayFoot{display:flex;align-items:center}
+.dayControls{gap:8px;margin-left:auto}
+.stepDays,.dayControls>button{font-size:13px;font-weight:500;border:1px solid var(--border);border-radius:8px;overflow:hidden;background:var(--secondary)}
+.dayControls button,.browseCalendar button{display:grid;place-items:center;min-width:29px;height:29px}
+.dayControls>button{width:33px;height:31px}
+.stepDays button+button{border-left:1px solid var(--border)}
+.stepDays button:nth-child(2){padding-inline:12px}
+.dayControls button:hover,.browseCalendar button:hover{background:color-mix(in srgb,var(--foreground) 9%,transparent)}
+.dayControls button[aria-expanded=true]{color:var(--standup-accent);background:color-mix(in srgb,var(--standup-accent) 14%,transparent)}
+.browseCalendar{position:fixed;z-index:36;width:min(296px,calc(100vw - 16px));max-height:calc(100vh - 16px);overflow:auto;
+ padding:12px 14px;border:1px solid color-mix(in srgb,var(--foreground) 22%,transparent);border-radius:14px;
+ background:color-mix(in srgb,var(--secondary) 94%,var(--foreground));box-shadow:0 8px 35px #0004;font-size:13px}
+.browseCalendar button{border-radius:7px}
+.browseCalendar button:disabled{opacity:.4;cursor:default}
+.browseTop{font-size:15px;font-weight:600;gap:4px;margin-bottom:7px}
+.browseTop button{padding-inline:3px}
+.browseTop button:nth-last-child(2){margin-left:auto}
+.browseCalendar .month{justify-items:center;row-gap:4px}
+.browseCalendar .month button{position:relative;border-radius:50%;width:30px;height:30px}
+.browseCalendar .outside{color:var(--muted-foreground);opacity:.65}
+.browseCalendar .marked:after,.browseBottom span:before{content:"";width:4px;height:4px;border-radius:50%;background:var(--standup-accent)}
+.browseCalendar .marked:after{position:absolute;bottom:1px}
+.browseCalendar [aria-pressed=true]{background:var(--standup-accent)!important;color:var(--background);font-weight:650}
+.browseCalendar [aria-pressed=true]:after{background:currentColor;bottom:2px}
+.browseBottom,.dayFoot{margin-top:12px;padding-top:7px;border-top:1px solid var(--border);justify-content:space-between;font-size:12px;color:var(--muted-foreground)}
+.browseBottom span:before{display:inline-block;margin:0 5px 2px 0}
+.browseBottom button,.browseTop .jumpYear,.dayPage button,.typeYear button{color:var(--standup-accent)}
+.periods{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.periods button{height:37px;background:color-mix(in srgb,var(--foreground) 5%,transparent)}
+.browseCalendar .typeYear{padding:9px 0 0}
+.browsing :is(main,footer,#proposal,#daybar){display:none}
+.dayPage section{padding:12px 0}
+.dayPage h2{color:var(--foreground)}
+.pastRow{display:flex;gap:10px;align-items:center;padding:5px 4px 5px 8px;min-height:32px;font-size:15px}
+.pastRow input{opacity:1;cursor:default}
+.pastRow span{overflow-wrap:anywhere}
+.pastRow small{margin-left:auto;padding:2px 7px;border-radius:5px;background:var(--secondary);font-size:12px;color:var(--muted-foreground)}
+.pastRow.child{margin-left:26px;font-size:14px;min-height:28px}
+.pastRow.child input{width:14px;height:14px}
+.emptyDay{text-align:center;padding-block:50px;border-top:1px solid var(--border);color:var(--muted-foreground)}
+.dayPage button{padding:4px}
+@media(max-width:540px){.editor header{flex-wrap:nowrap}.editor h1{font-size:17px}.editor h1 span{display:inline-block}.stepDays button:nth-child(2){padding-inline:7px}.dayControls{gap:4px}.dayControls button{min-width:25px}.editor h1 button:after{display:none}}
+
 </style></head>
 <body>
 <header><h1></h1></header>
@@ -627,6 +674,7 @@ function showList(next){
  removals.length=0;undo.hidden=true;
  loadRows(next.groups);
  saved();updateDay();applyLayout();refreshSuggestions();
+ window.dayBrowser?.refresh();
 }
 async function checkExternal(manual=false){
  if(!bridge||checking||closing||review.open||drag)return;
@@ -1536,6 +1584,7 @@ document.addEventListener('keydown',e=>{
  if(!activePicker)handle.focus();
 });
 function quickCapture(index,day=''){
+ window.dayBrowser?.live();
  if(review.open||closing||!lists[index])return;
  if(index===1 && date<todayET()){
   daybar.scrollIntoView({block:'center'});daybar.querySelector('button').focus();
@@ -1692,6 +1741,7 @@ async function refreshSuggestions(){
  }
 }
 async function reveal(id){
+ window.dayBrowser?.live();
  if(review.open||closing||drafts()||main.querySelector('.task'))return;
  if(id===null)await refreshSuggestions();
  const item=id===null?suggested:[...main.querySelectorAll('.list [data-id]')].find(el=>el.dataset.id===id);

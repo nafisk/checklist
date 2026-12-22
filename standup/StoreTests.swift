@@ -15,6 +15,7 @@ enum StoreTests {
 
         let fresh = ChecklistStore(home: home)
         let instant = ISO8601DateFormatter().date(from: "2026-12-20T02:00:00Z")!
+        try testDayHistory(home.appendingPathComponent("archive"), instant: instant)
         func rejects(_ operation: () throws -> Void) {
             do { try operation(); fatalError("Unsafe operation succeeded") }
             catch { }
@@ -99,5 +100,61 @@ enum StoreTests {
         }
         print("PASS: display fields only, JSON round trip and invalid input rejection")
         print("PASS: first launch, ET date, private mode, stale saves and existing checklist reuse")
+    }
+
+    static func testDayHistory(_ home: URL, instant: Date) throws {
+        let store = ChecklistStore(home: home)
+        let selection = try store.select(store.local, action: .create(instant), expected: nil)
+        let day = "2026-12-19"
+        func page(_ date: String) throws -> DayHistory {
+            let decoder = JSONDecoder()
+            decoder.dateDecodingStrategy = .iso8601
+            return try decoder.decode(DayHistory.self, from: store.dayHistory(selection, day: date))
+        }
+        func assertCount(_ count: Int) throws {
+            let history = try page(day)
+            precondition(history.entries.count == count)
+        }
+        try assertCount(0)
+        do { _ = try page("../invalid"); fatalError("Unsafe date") } catch is InvalidState {}
+        var original = SharedList(date: day)
+        original.groups[0] = [TaskRow(title: "Read notes", day: "2026-12-16", id: "late")]
+        original.groups[1] = [TaskRow(title: "Book a room", day: day, id: "move")]
+        var next = original
+        try next.toggle("late")
+        next.groups[1][0].day = "2026-12-22"
+        func change(_ before: SharedList, _ after: SharedList, fail: Bool = false) throws {
+            try store.locked {
+                try store.withDayHistory(selection, previous: before.encoded(), next: after.encoded(), at: instant) {
+                    if fail { throw StorageError.changed }
+                }
+            }
+        }
+        do { try change(original, next, fail: true); fatalError("Failed save") } catch StorageError.changed {}
+        try assertCount(0)
+        try change(original, next)
+        let recorded = try page(day).entries
+        precondition(recorded.count == 2 && recorded[0].timestamp == instant && recorded[0].task.id == "late")
+        precondition(recorded[1].movedTo == "2026-12-22")
+        let prior = try page("2026-12-16")
+        precondition(prior.entries.isEmpty)
+        do { try change(next, original, fail: true); fatalError("Failed undo") } catch StorageError.changed {}
+        try assertCount(2)
+        try change(next, original)
+        try assertCount(0)
+        var saved = try store.read(selection)
+        for _ in 0..<33 {
+            var list = try SharedList.read(saved)
+            if list.revision == 0 { list.groups[1] = [TaskRow(title: "Archive example", day: day, done: true)] }
+            else { list.groups[1] = [] }
+            list.revision += 1
+            let bytes = try list.encoded()
+            try store.save(bytes, replacing: saved, selection: selection, actor: "Widget")
+            saved = bytes
+        }
+        let retained = try page(SharedList.today())
+        let versions = try store.versions(selection)
+        precondition(retained.entries.first?.task.title == "Archive example" && versions.count == 30)
+        print("PASS: daily history, Eastern completion date, moves, undo, failed writes and retention beyond 30 saves")
     }
 }
