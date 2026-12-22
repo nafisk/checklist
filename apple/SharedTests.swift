@@ -20,8 +20,29 @@ import Foundation
         let event = CalendarEvent(url:"https://calendar.google.com/calendar/event?eid=example",day:SharedList.today(),time:"9 AM")
         var linked = try added.list
         linked.events = [id:event]
+        linked.groups[1][0].checkpoints = [Checkpoint(id: "produce", title: "Pick a variety", done: false)]
+        try linked.toggle("produce")
+        precondition(linked.groups[1][0].done && linked.groups[1][0].checkpoints[0].done)
+        linked.groups[1][0].checkpoints.append(Checkpoint(id: "wash", title: "Wash fruit", done: false))
+        precondition(!linked.groups[1][0].done)
+        try linked.toggle("wash")
+        precondition(linked.groups[1][0].done)
+        try linked.toggle("produce")
+        precondition(!linked.groups[1][0].done && linked.groups[1][0].checkpoints[1].done)
         try linked.toggle(id)
+        precondition(linked.groups[1][0].checkpoints.allSatisfy(\.done))
+        try linked.toggle(id)
+        precondition(!linked.groups[1][0].checkpoints.contains(where: \.done))
+        try linked.toggle(id)
+        let legacyCheckpoint = #"["Task",false,"","","old",[{"id":"a","title":"Step","done":true}]]"#
+        var decoded = try JSONDecoder().decode(TaskRow.self, from: Data(legacyCheckpoint.utf8))
+        precondition(decoded.done)
+        decoded.checkpoints.removeAll()
+        precondition(decoded.done)
+        decoded.setDone(false)
+        precondition(!decoded.done)
         let restored = try SharedList.read(JSONEncoder().encode(linked))
+        precondition(restored.groups[1][0].checkpoints == linked.groups[1][0].checkpoints)
         precondition(restored.events?[id]==event && restored.groups[1][0].done)
         for bad in ["file:///private/test","https://calendar.google.com@invalid.example/calendar/event?eid=example",
                     "https://calendar.google.com/calendar/event?eid=foo#bar", "https://calendar.google.com/calendar/settings"] {
@@ -35,7 +56,7 @@ import Foundation
         let timestamp = Int(ISO8601DateFormatter().date(from:"2026-12-19T19:00:00Z")!.timeIntervalSince1970)
         let timed = CalendarEvent(url:source,day:"2026-12-19",time:"2 PM",start:timestamp,end:timestamp+1800)
         precondition(timed.valid && timed.label(for:"2 PM",day:timed.day,local:true).contains("–"))
-        precondition(timed.label(for:"2 PM",day:"2026-12-20",local:true)=="2 PM · Check event")
+        precondition(timed.label(for:"2 PM",day:"2026-12-20",local:true)=="02:00 PM · Check event")
         let complete = try store.edit(token: added.token) { try $0.toggle(id) }
         let readback = try store.read().list
         precondition(readback.groups[1][0].done && readback.revision == 2)

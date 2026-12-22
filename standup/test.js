@@ -1,5 +1,5 @@
 const check=(val,reason)=>{if(!val)throw Error(reason)};
-check(clockLabel('11:30–12 PM')==='11:30 AM–12 PM' && clockLabel('18:00')==='6 PM' && clockLabel('2 hours')==='2 hours','time display');
+check(clockLabel('11:30–12 PM')==='11:30 AM–12:00 PM' && clockLabel('18:00')==='06:00 PM' && clockLabel('2 hours')==='2 hours','time display');
 if(!revisionOnLoad){
  theme.value='Midnight';await theme.onchange();
  check(root.dataset.theme==='Midnight'&&revision===0,'appearance without task save');
@@ -7,27 +7,28 @@ if(!revisionOnLoad){
 }
 const titleAccent=getComputedStyle(document.querySelector('h1 span')).color;
 check(['rgb(0, 154, 255)','rgb(0, 105, 180)'].includes(titleAccent),'Finder Blue date');
-check(getComputedStyle(document.querySelector('#progress')).color===titleAccent,'matching progress accent');
-const rules=[...main.querySelectorAll('h2')].map(h=>getComputedStyle(h,'::after'));
-check(rules.length===3 && rules.every(rule=>rule.backgroundColor===rules[0].backgroundColor &&
- rule.backgroundColor!=='rgba(0, 0, 0, 0)' && parseFloat(rule.width)>0 && parseFloat(rule.height)>0),
- 'all three section headings have matching visible dividers');
+check(!document.querySelector('#progress'),'no progress badge');
+const sections=[...main.querySelectorAll('section:not([hidden])')];
+check(sections.length&&sections.every(section=>getComputedStyle(section).borderTopWidth==='1px' &&
+ getComputedStyle(section.querySelector('h2'),'::after').content==='none'),'one divider above every date');
 if (revisionOnLoad) {
  check(data.deleted.includes('old') && data.groups[0].length===0,'delete persisted');
+ check(preferences.layout==='double'&&root.classList.contains('columns'),'column preference restored after reload');
  const task=data.groups[2][0];
- check(data.events?.[task[4]]?.url.endsWith('eid=example') && lists[2].querySelector('.when').classList.contains('linked'),'calendar link survived save');
-await lists[2].querySelector('.when').onclick();
+ const sunday=dayLists.get('2026-12-20');
+ check(data.events?.[task[4]]?.url.endsWith('eid=example') && sunday.querySelector('.when').classList.contains('linked'),'calendar link survived save');
+await sunday.querySelector('.when').onclick();
 check(revision===revisionOnLoad&&notice.hidden,'event click does not edit');
 check(task[0]==='Changed <example>' && task[1]===true && task[2]==='2026-12-20' && task[3]==='6 PM','edit persisted');
- check(lists[2].querySelector('.name').textContent===task[0],'loaded as text');
- const item=lists[2].firstElementChild;
+ check(sunday.querySelector('.name').textContent===task[0],'loaded as text');
+ const item=sunday.firstElementChild;
  item.querySelector('.edit').click();
  item.querySelector('.task').value='Quit-safe';
  check(await prepareQuit() && revision===14,'flush rename before quit');resumeEditor();
  await bridge.postMessage({action:'fixture'});
  await checkExternal();
  check(lists[1].children.length===1&&revision===15,'external reload');
- const edit=lists[2].firstElementChild;
+ const edit=dayLists.get('2026-12-20').firstElementChild;
  edit.querySelector('.edit').click();
  edit.querySelector('.task').value='Recovered';
  await bridge.postMessage({action:'fixture'});
@@ -70,6 +71,92 @@ check(task[0]==='Changed <example>' && task[1]===true && task[2]==='2026-12-20' 
  const undoing=undoDay.onclick();
  check(await prepareQuit() && date==='2026-12-19','quit waits for undo');resumeEditor();await undoing;
  check(JSON.stringify({...state(),revision:before.revision})===JSON.stringify(before),'undo rollover returns original ids and rows');
+ const parent=lists[1].firstElementChild;
+ const linkedTask=dayLists.get('2026-12-20').firstElementChild;
+ const linkedID=linkedTask.dataset.id;
+ nestTask(linkedTask,parent);await pending;
+ const nestedTask=parent.querySelector('.checkpoint');
+ check(!failed&&nestedTask.dataset.id===linkedID&&nestedTask.dataset.time==='6 PM'&&
+  nestedTask.querySelector('.stepTime').textContent==='06:00 PM · Check event ↗'&&
+  baseline.events[linkedID].url===events[linkedID].url,'nest keeps time, id and calendar link');
+ moveNote.querySelector('button').click();await pending;
+ check(!failed&&linkedTask.isConnected&&linkedTask.querySelector('.when').textContent==='06:00 PM ↗','undo restores exact schedule');
+ parent.querySelector('.more').click();
+ check(activeMenu.panel.querySelectorAll('button').length===4,'one task menu');
+ activeMenu.panel.querySelector('.edit').click();
+ check(!activeMenu&&parent.classList.contains('editing'),'menu invokes action');
+ parent.querySelector('.task').dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
+ const stepKey=(field,key)=>field.dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true}));
+ function addCheckpoint(title){
+  parent.querySelector('.addStep').click();
+  const field=parent.querySelector('.checkpoint .task');
+  field.value=title;stepKey(field,'Enter');
+ }
+ addCheckpoint('Make notes');
+ addCheckpoint('Make notes');
+ const steps=parent.querySelectorAll('.checkpoint');
+ steps[0].querySelector('input').click();
+ steps[1].querySelector('.stepTitle').click();
+ const rename=steps[1].querySelector('.task');
+ rename.value='Share notes';stepKey(rename,'Enter');
+ steps[0].querySelector('.deleteStep').click();undo.click();
+ await pending;
+ const nested=state(), children=nested.groups[1][0][5];
+ check(!failed && !nested.groups[1][0][1] && children[0].done && !children[1].done &&
+  children[0].id!==children[1].id && children[1].title==='Share notes','edit and undo nested checks');
+ check(rolled(nested,rollPlan(nested,'2026-12-20'),'2026-12-20').groups[1].some(r=>r[5]?.length===2),'carry nested checks');
+ showList(baseline);
+ const restored=lists[1].firstElementChild;
+ check(restored.querySelectorAll('.checkpoint').length===2,'reload checkpoints');
+ const master=restored.querySelector('.taskLine input');
+ let [first,second]=restored.querySelectorAll('.checkpoint input');
+ check(!master.checked && master.indeterminate && first.checked && !second.checked,'partial task stays open');
+ const fold=restored.querySelector('.fold'),beforeFold=JSON.stringify(state());
+ fold.click();await pending;
+ check(restored.querySelector('.checkpoints').hidden&&fold.textContent.includes('1/2')&&fold.getAttribute('aria-expanded')==='false','fold with progress');
+ await refreshFolds();
+ check((await bridge.postMessage({action:'collapsedParents'})).includes(restored.dataset.id)&&restored.querySelector('.checkpoints').hidden&&JSON.stringify(state())===beforeFold,'fold persists without saving task state');
+ fold.click();await pending;
+ check(!restored.querySelector('.checkpoints').hidden&&JSON.stringify(state())===beforeFold,'expand restores steps');
+ const moving=second.closest('.checkpoint'),other=lists[1].children[1]||dayLists.get('2026-12-20').firstElementChild;
+ const originalOwner=restored.dataset.id,otherID=other.dataset.id;
+ moveCheckpoint(moving,other,null);await pending;
+ const moved=other.querySelector('.checkpoint');
+ check(master.checked&&moved.dataset.id===moving.dataset.id&&!failed,'reparent updates source and destination in one save');
+ await checklistHost.reveal(moving.dataset.id);
+ check(moved.classList.contains('widgetFocus')&&moved.querySelector('.grip')===document.activeElement,'focus exact widget child');
+ moved.querySelector('.deleteStep').click();undo.click();await pending;
+ check(!failed&&other.contains(moved)&&otherID!==originalOwner,'transferred checkpoint deletes and restores in its new parent');
+ moveCheckpoint(moved,restored,null);await pending;
+ check(!failed&&master.indeterminate&&savedRow(restored)[5][1].id===moving.dataset.id,'transfer back preserves identity');
+ second=restored.querySelectorAll('.checkpoint input')[1];
+ const previousRevision=revision;
+ second.click();await pending;
+ check(master.checked && revision===previousRevision+1 && baseline.groups[1][0][1],'last checkpoint completes parent in one save');
+ first.click();
+ check(!master.checked && second.checked,'reopening one step leaves siblings intact');
+ master.click();
+ check(first.checked && second.checked,'parent checks all');
+ master.click();
+ check(!first.checked && !second.checked,'parent clears all');
+ first.click();
+ second.closest('.checkpoint').querySelector('.deleteStep').click();
+ check(master.checked,'removing the only incomplete step completes parent');
+ undo.click();
+ check(!master.checked && first.checked && !second.checked,'undo restores partial completion');
+ second.click();
+ restored.querySelector('.addStep').click();
+ const extra=restored.querySelector('.checkpoint .task');
+ check(master.checked,'empty draft leaves parent alone');
+ extra.value='Follow up';stepKey(extra,'Enter');
+ check(!master.checked,'new checkpoint reopens parent');
+ const current=state(), plans=rollPlan(current,'2026-12-20');
+ plans.find(p=>p.row[4]===restored.dataset.id).choice='done';
+ const completed=rolled(current,plans,'2026-12-20').groups[0].find(r=>r[4]===restored.dataset.id);
+ check(completed[5].every(s=>s.done)&&!current.groups[1][0][5][2].done,'rollover finishes steps without changing undo state');
+ for(const b of restored.querySelectorAll('.deleteStep'))b.click();
+ await pending;
+ check(!failed && state().groups[1][0].length===5,'empty child list restores legacy shape');
  return 'ok';
 }
 for(const [raw,begin,end] of [['11–12 AM','23:00','00:00'],['2','',''],['0 AM','',''],['11:30–12 PM','11:30','12:00'],['3:15–5 PM','15:15','17:00'],['11:30 AM–1 PM','11:30','13:00']]){
@@ -82,18 +169,80 @@ for(const [raw,begin,end] of [['11–12 AM','23:00','00:00'],['2','',''],['0 AM'
  else check(result===raw,'date-only change');picker.remove();
 }
 data.previewDate='2026-12-19';updateDay();
+check(!document.querySelector('#layout'),'only the app menu controls layout');
+const original=state();
+const mixed={...original,groups:[original.groups[0],[['Plan the day',false,'','','today']],[
+ ['Call',false,'Tue','','t1'],['Brunch',false,'Sun','','su'],['Review',true,'2026-12-22','','t2'],['No date',false,'','','any']
+]]};
+loadRows(mixed.groups);updateDay();applyLayout();
+check(JSON.stringify(state())===JSON.stringify(mixed),'display dates preserve interleaved input order');
+await checklistHost.setLayout('single');
+check(!root.classList.contains('columns')&&getComputedStyle(main).columnCount!=='2','one column');
+await checklistHost.setLayout('double');
+check(getComputedStyle(main).columnCount==='2'&&revision===0,'two columns without changing tasks');
+check(JSON.stringify(state())===JSON.stringify(mixed),'changing layout preserves all groups and dates');
+check(visibleLists().map(l=>l.parentElement.querySelector('h2').firstChild.textContent).join()==='Today · Saturday,Sunday,Tuesday,No date,Yesterday','daily headings in editor');
+const tuesday=dayLists.get('2026-12-22');
+check(tuesday.children.length===2,'relative and explicit weekdays share a section');
+move(tuesday.firstElementChild,dayLists.get('2026-12-20'),null);
+check(document.querySelector('.picker [data-date="2026-12-20"][aria-pressed=true]')&&revision===0,'drag across scheduled days asks first');
+activePicker(true);
+check(JSON.stringify(state())===JSON.stringify(mixed),'cancelling date change keeps saved order');
+move(tuesday.lastElementChild,lists[1],null);
+check(document.querySelector('.picker [data-date="2026-12-19"][aria-pressed=true]')&&revision===0,'moving to Today confirms date');
+activePicker(true);
+loadRows([[],Array.from({length:6},(_,i)=>['Row '+i,false,'','','number-'+i]),[]]);updateDay();applyLayout();
+const ordered=[...lists[1].children].map(el=>el.getBoundingClientRect());
+check(ordered[0].left===ordered[2].left&&ordered[3].left>ordered[0].left&&ordered[1].top>ordered[0].top,'two columns read down then across');
+loadRows([[],[['Review the project timeline with the team and confirm next steps',false,'','3:15 PM–5 PM','long',[
+ {id:'range-step',title:'Share the updated timeline and collect notes',done:false,time:'11:30 AM–12:30 PM'}]]],mixed.groups[2]]);
+updateDay();applyLayout();
+const long=lists[1].firstElementChild;
+for(const [title,time] of [['.name','.when'],['.stepTitle','.stepTime']]){
+ const text=long.querySelector(title).getBoundingClientRect(),chip=long.querySelector(time).getBoundingClientRect();
+ check(chip.top>=text.bottom-1&&chip.right<=long.getBoundingClientRect().right+1,'range fits below title '+title);
+}
+loadRows(original.groups);updateDay();applyLayout();
 await bridge.postMessage({action:'stageFixture'});
 await refreshSuggestions();
 const candidates=suggested.querySelectorAll('input');
+check(suggested.querySelectorAll('ul > li').length===3,'one row per suggestion');
+check(getComputedStyle(suggested.querySelector('li')).listStyleType==='none' &&
+ getComputedStyle(suggested.querySelector('li'),'::before').content==='none','checkbox is the sole suggestion marker');
+check(suggested.querySelector('select option').textContent==='11:00 AM–11:30 AM','suggestion time includes minutes');
+check(statusLine.textContent===''&&document.querySelector('#appearance').hidden,'quiet footer');
+gear.click();
+check(!document.querySelector('#appearance').hidden&&!laterButton.hidden,'settings contains add without date');
+closeMenu();
+await suggested.querySelector('.hideSuggestions').onclick();
+check(suggested.hidden&&preferences.hideSuggestions&&revision===0,'hide section without modifying tasks');
+gear.click();showSuggestions.checked=true;await showSuggestions.onchange();closeMenu();
+check(!suggested.hidden&&suggested.querySelectorAll('.suggestionLine').length===3,'restore suggestions from gear');
+await checklistHost.reveal(null);
+check(suggested.classList.contains('widgetFocus')&&document.activeElement===candidates[0],'focus suggestions without selecting');
+suggested.classList.remove('widgetFocus');
 check(candidates.length===3 && suggested.querySelector('.accept').disabled,'explicit selection required');
 candidates[0].click();candidates[1].click();
 suggested.querySelectorAll('select')[1].value='';
-progress();
-check(document.querySelector('#progress').textContent==='0 of 1 done','selections excluded from progress');
+applyLayout();
+check(JSON.stringify(state())===JSON.stringify(original),'selections leave tasks unchanged');
 check(suggested.querySelector('.accept').textContent==='Add 2','batch count');
 await refreshSuggestions();
 check(revision===0 && suggested.querySelector('.accept').textContent==='Add 2','refresh retains selections without a save');
+await checklistHost.setLayout('single');
+check(suggested.querySelector('.accept').textContent==='Add 2'&&suggested.querySelectorAll('select')[1].value==='','switch preserves selections');
+await checklistHost.setLayout('double');
+// Match the two-column widget fixture so the screenshots can be compared directly.
+loadRows([mixed.groups[0],[
+ ['Plan the day',false,'','10 AM','today',[
+  {id:'notes',title:'Review notes',done:true},{id:'dates',title:'Confirm dates',done:false}]],
+ ['Book a bike tune-up',false,'','','bike']
+],mixed.groups[2]]);
+updateDay();applyLayout();
+document.activeElement.blur();
+for(const animation of document.getAnimations())animation.finish();
 await bridge.postMessage({action:'captureFixture'});
+loadRows(original.groups);updateDay();applyLayout();
 for(let i=0;i<2;i++){
  lists[0].querySelector('input[type=checkbox]').click();
  await pending;await refreshSuggestions();
@@ -115,6 +264,18 @@ check(await prepareQuit() && revision===4,'quit waits for batch undo');
 resumeEditor();await undoSaving;
 check(revision===4 && !state().groups[1].length && !state().groups[2].length,'undo approval');
 
+quickCapture(2,'2026-12-22');
+const dated=dayLists.get('2026-12-22').parentElement.querySelector('form');
+check(!dated.hidden && !dated.parentElement.hidden,'weekday plus opens a dated draft');
+dated.querySelector('input').value='Keep draft';
+await checklistHost.setLayout('single');
+await checklistHost.setLayout('double');
+check(dated.querySelector('input').value==='Keep draft'&&revision===4,'draft survives layout changes');
+quickCapture(2,'2026-12-23');
+check(dated.querySelector('input').value==='Keep draft','another widget click preserves the draft date');
+dayLists.get('2026-12-23').parentElement.querySelector('.cancel').click();
+dated.querySelector('.cancel').click();
+check(dated.parentElement.hidden,'cancel hides the empty day');
 quickCapture(1);
 const capture=lists[1].parentElement.querySelector('form');
 check(!capture.hidden,'quick capture opens Today');

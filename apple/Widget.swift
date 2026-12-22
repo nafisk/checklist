@@ -38,12 +38,13 @@ struct ChecklistCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 9) {
             if let state = entry.state, let list = try? state.list {
-                let rows = list.groups[1]
+                let tasks = list.groups[1]
+                let rows = tasks.flatMap { [$0] + $0.checkpoints.map(\.displayRow) }
+                let parents = Set(tasks.map(\.id))
                 let limit = max(1,(family == .systemSmall ? 2 : family == .systemMedium ? 3 : 8) / (textSize >= .xxLarge ? 2 : 1))
                 HStack {
                     Text(entry.cached ? (list.date == SharedList.today() ? "Cached" : "Cached · " + list.date) : (list.date == SharedList.today() ? "Today" : list.date)).bold()
                     Spacer()
-                    Text("\(rows.filter(\.done).count)/\(rows.count)").foregroundStyle(palette.accent)
                 }
                 Rectangle().fill(palette.line).frame(height: 1)
                 ForEach(rows.prefix(limit)) { row in
@@ -70,7 +71,7 @@ struct ChecklistCard: View {
                                 Text(time).foregroundStyle(palette.muted).font(.caption2).lineLimit(1).minimumScaleFactor(0.8)
                             }
                         }
-                    }.font(.subheadline)
+                    }.font(.subheadline).padding(.leading, parents.contains(row.id) ? 0 : 20)
                 }
                 if rows.isEmpty { Text("No tasks").foregroundStyle(.secondary) }
                 if rows.count > limit { Text("+\(rows.count - limit) more").font(.caption).foregroundStyle(palette.accent) }

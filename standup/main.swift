@@ -29,7 +29,6 @@ final class StandupWindow: NSWindow {
     let desktopMenu = NSMenu()
 
     override func sendEvent(_ event: NSEvent) {
-        // Only the date strip moves the window. The rows keep their own drag handler.
         if !styleMask.contains(.titled), let contentView,
            event.type == .leftMouseDown || event.type == .rightMouseDown,
            event.locationInWindow.y > frame.height - 42 {
@@ -61,10 +60,31 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
     private var widgetUpdate: Task<Void, Never>?
     private var refreshAgain = false
     private var requestedEditor=false
-    private var checkboxLaunch=false
+    private var widgetLaunch=false
     private var finishedLaunching=false
-    private var captureGroup:Int?
+    private var captureTarget: CaptureTarget?
+    private var revealTarget: URL?
     private let desktopItem = NSMenuItem()
+    private let layoutMenu = NSMenu(title: "Layout")
+
+    @objc private func chooseLayout(_ sender: NSMenuItem) {
+        guard loaded, let choice = sender.representedObject as? String else { return }
+        view.callAsyncJavaScript("return await checklistHost.setLayout(choice)",
+                                 arguments: ["choice": choice], in: nil, in: .page)
+    }
+
+    private func addLayoutMenu(to menu: NSMenu) {
+        let choices: [(String, ChecklistLayout)] = [
+            ("Auto", .auto), ("One Column", .single), ("Two Columns", .double)
+        ]
+        for (name, layout) in choices {
+            let item = layoutMenu.addItem(withTitle: name, action: #selector(chooseLayout(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = layout.rawValue
+        }
+        menu.addItem(withTitle: "Layout", action: nil, keyEquivalent: "").submenu = layoutMenu
+        menu.addItem(.separator())
+    }
     private var originalBehavior: NSWindow.CollectionBehavior = []
 
     // Keep the same window, WebView, selection and save handler in both modes.
@@ -116,20 +136,27 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
     }
 
     @objc func quickCapture() {
-        captureGroup=1
+        revealTarget = nil
+        captureTarget = CaptureTarget(group: 1)
         showEditor()
     }
 
     func application(_ application:NSApplication, open urls:[URL]) {
         guard urls.count==1,let url=urls.first else {return}
-        if url.scheme=="nafis-standup",url.host=="check" {
-            checkboxLaunch=true
+        if url.scheme == "nafis-standup", ["check", "page", "collapse", "expand"].contains(url.host ?? "") {
+            widgetLaunch=true
             guard !storageBusy else { NSSound.beep(); return }
             pendingClicks += 1
             let previous = clickTail
             clickTail = Task {
                 await previous?.value
-                do { try await Task.detached { try setCompletion(from: url) }.value }
+                do {
+                    try await Task.detached {
+                        if url.host == "page" { try turnWidgetPage(url) }
+                        else if url.host == "check" { try setCompletion(from: url) }
+                        else { try setWidgetDisclosure(url) }
+                    }.value
+                }
                 catch {
                     NSSound.beep()
                     WidgetCenter.shared.reloadTimelines(ofKind: Snapshot.kind)
@@ -138,34 +165,57 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
                 checkForChanges()
                 if !requestedEditor && !testing {
                     WidgetCenter.shared.getCurrentConfigurations { _ in
-                        Task { @MainActor in self.endCheckboxLaunch() }
+                        Task { @MainActor in self.endWidgetLaunch() }
                     }
-                    DispatchQueue.main.asyncAfter(deadline: .now()+3) { self.endCheckboxLaunch() }
+                    DispatchQueue.main.asyncAfter(deadline: .now()+3) { self.endWidgetLaunch() }
                 }
             }
             return
         }
-        guard let i=(0...2).first(where:{url.absoluteString=="nafis-standup://capture/\($0)"}) else {return}
-        captureGroup=i
+        if url == Snapshot.suggestionsURL || (url.scheme == "nafis-standup" && url.host == "edit" && UUID(uuidString: url.lastPathComponent) != nil) {
+            revealTarget = url
+            captureTarget = nil
+            showEditor()
+            return
+        }
+        guard let target = CaptureTarget(url: url) else { return }
+        revealTarget = nil
+        captureTarget = target
         showEditor()
     }
 
-    private func endCheckboxLaunch() {
-        if checkboxLaunch && pendingClicks == 0 && !requestedEditor && !testing {app.terminate(nil)}
+    private func endWidgetLaunch() {
+        if widgetLaunch && pendingClicks == 0 && !requestedEditor && !testing {app.terminate(nil)}
     }
 
-    private func focusCapture() {
-        guard loaded, let group=captureGroup else {return}
-        captureGroup=nil
+    private func focusTarget() {
+        guard loaded else { return }
+        if let url = revealTarget, let selection {
+            revealTarget = nil
+            if url == Snapshot.suggestionsURL {
+                view.callAsyncJavaScript("await checklistHost.reveal(null)", arguments: [:], in: nil, in: .page)
+            } else {
+                let document = snapshot
+                Task {
+                    let id = await Task.detached { try? editorRowID(url, selection: selection, document: document) }.value
+                    guard let id, self.selection == selection, self.snapshot == document else { return }
+                    view.callAsyncJavaScript("await checklistHost.reveal(id)", arguments: ["id": id], in: nil, in: .page)
+                }
+            }
+            return
+        }
+        guard let target = captureTarget else { return }
+        captureTarget = nil
         window.makeFirstResponder(view)
-        view.evaluateJavaScript("checklistHost.quickCapture(\(group))")
+        view.callAsyncJavaScript("checklistHost.quickCapture(group, day)",
+                                 arguments: ["group": target.group, "day": target.day], in: nil, in: .page)
     }
 
     func checkForChanges() {
         guard loaded, !storageBusy, quitRequest == nil, !testing else {return}
         updateProposalButton()
         view.callAsyncJavaScript("await checklistHost.checkExternal(); return true",arguments:[:],in:nil,in:.page) { [weak self] _ in
-            self?.focusCapture()
+            self?.focusTarget()
         }
     }
 
@@ -245,7 +295,7 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         finishedLaunching=true
-        if !checkboxLaunch || requestedEditor {
+        if !widgetLaunch || requestedEditor {
             let regularLaunch=notification.userInfo?[NSApplication.launchIsDefaultUserInfoKey] as? Bool ?? false
             createEditor(present:requestedEditor || regularLaunch || app.isActive)
         }
@@ -278,7 +328,7 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
                         return
                     }
                     selection = opened.selection
-                    if opened.created { captureGroup = 1 }
+                    if opened.created { captureTarget = CaptureTarget(group: 1) }
                 } catch {
                     if testing { throw error }
                     if !ui.retrySetup(error) {
@@ -321,6 +371,7 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
                 }
                 let editItem = NSMenuItem(); menu.addItem(editItem); editItem.submenu = edit
                 let display = NSMenu(title:"View")
+                addLayoutMenu(to: display)
                 desktopItem.title = "Keep on Desktop"
                 desktopItem.action = #selector(toggleDesktop)
                 desktopItem.target = self
@@ -332,7 +383,7 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
                 window.desktopMenu.addItem(withTitle:"Quit Checklist",action:#selector(NSApplication.terminate(_:)),keyEquivalent:"q").target = app
                 let displayItem = NSMenuItem(); menu.addItem(displayItem); displayItem.submenu = display
                 app.mainMenu = menu
-                if present || requestedEditor || captureGroup != nil {showEditor()}
+                if present || requestedEditor || captureTarget != nil {showEditor()}
             } else {
 #if SELF_TEST
                 let original = window.collectionBehavior
@@ -353,6 +404,7 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
                 guard window.level == .normal, window.isVisible, window.styleMask.contains(.titled),
                       window.contentView === view else { throw InvalidState() }
                 window.orderOut(nil)
+                addLayoutMenu(to: NSMenu(title: "View"))
                 print("PASS: widget activation and reopen restore the same editor above desktop widgets")
 #endif
             }
@@ -435,7 +487,8 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
 
     func render() throws {
         snapshot = try store.read(selection)
-        let state = try checked(snapshot)
+        var state = try checked(snapshot)
+        state["collapsedParents"] = Array(collapsedParents(selection))
         revision = state["revision"] as! Int
         retryWidget()
         let prefs = Appearance.load(in: store.support)
@@ -455,7 +508,7 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
     }
 
     private enum Action: String {
-        case reviewProposal, appearance, calendar, suggestions, decide, inspect, adopt, resolve, save
+        case reviewProposal, appearance, disclosure, collapsedParents, calendar, suggestions, decide, inspect, adopt, resolve, save
         #if SELF_TEST
         case stageFixture, captureFixture, fixture
         #endif
@@ -485,12 +538,27 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
         if action == .appearance {
             guard let raw = request["json"] else { throw InvalidState() }
             let prefs = try JSONDecoder().decode(Appearance.self, from: Data(raw.utf8))
-            try prefs.save(in: store.support)
+            try await Task.detached {
+                try store.locked { try prefs.save(in: store.support) }
+            }.value
             applyAppearance(prefs)
             retryWidget()
             replyHandler(true,nil);return
         }
         guard let current = selection else { throw StorageError.missing }
+        if action == .collapsedParents {
+            replyHandler(Array(collapsedParents(current)), nil)
+            return
+        }
+        if action == .disclosure {
+            guard let id = request["id"], let raw = request["collapsed"], let collapsed = Bool(raw)
+            else { throw InvalidState() }
+            try await Task.detached { try setDisclosure(current, id: id, collapsed: collapsed) }.value
+            guard current == selection else { throw StorageError.changed }
+            retryWidget()
+            replyHandler(true, nil)
+            return
+        }
         let disk = try await Task.detached { try store.read(current) }.value
         guard current == selection else { throw StorageError.changed }
         if action == .calendar {
@@ -540,7 +608,7 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
                     }.value
                     guard selection == current else { throw StorageError.changed }
                     let state = try checked(bytes)
-                    if bytes != disk { adopt(state, bytes) }
+                    if bytes != disk { adopt(state, bytes) } else { retryWidget() }
                     replyHandler(state, nil)
                 }
             } catch {
@@ -586,6 +654,9 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
     }
 
     private func applyAppearance(_ prefs: Appearance) {
+        for item in layoutMenu.items {
+            item.state = item.representedObject as? String == (prefs.layout ?? .auto).rawValue ? .on : .off
+        }
         switch prefs.theme {
         case .system: window.appearance = nil
         case .daylight: window.appearance = NSAppearance(named: .aqua)
@@ -603,7 +674,7 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         loaded=true
         updateProposalButton()
-        focusCapture()
+        focusTarget()
 #if SELF_TEST
         guard testing else { return }
         do {
@@ -644,9 +715,93 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
 #endif
     }
 #if SELF_TEST
+    private func testCheckpointLinks() throws {
+        let bytes = try store.read(selection)
+        var list = try SharedList.read(bytes)
+        list.groups[1][0].checkpoints = [
+            Checkpoint(id: "private-step-one", title: "Review", done: false),
+            Checkpoint(id: "private-step-two", title: "Review", done: false)
+        ]
+        list.revision += 1
+        let updated = try list.encoded()
+        try store.save(updated, replacing: bytes, selection: selection)
+        try publishWidget(selection)
+        let display = try Brief.displayData(from: updated)
+        guard !String(decoding: display, as: UTF8.self).contains("private-step"),
+              try Brief.displayData(fromInput: display) == display else { throw InvalidState() }
+        let widget = try JSONDecoder().decode(Snapshot.self, from: Data(contentsOf: widgetFile))
+        guard let first = widget.groups[1][1].completionURL, let second = widget.groups[1][2].completionURL
+        else { throw InvalidState() }
+        guard let link = widget.groups[1][2].editorURL, !link.absoluteString.contains("private-step"),
+              try editorRowID(link, selection: selection, document: updated) == "private-step-two",
+              try editorRowID(second, selection: selection, document: updated) == nil
+        else { throw InvalidState() }
+        try setCompletion(from: second)
+        guard try editorRowID(link, selection: selection, document: updated) == nil else { throw InvalidState() }
+        print("PASS: widget editor links distinguish duplicate checkpoint titles and reject stale links")
+        let saved = try SharedList.read(store.read(selection))
+        guard saved.groups[1][0].checkpoints.map(\.done) == [false, true],
+              saved.groups[1][0].done == list.groups[1][0].done else { throw InvalidState() }
+        do { try setCompletion(from: second); throw StorageError.changed } catch is InvalidState {}
+        try setCompletion(from: first)
+        let result = try SharedList.read(store.read(selection))
+        guard result.groups[1][0].done, result.groups[1][0].checkpoints.allSatisfy(\.done) else { throw InvalidState() }
+        func tap(_ offset: Int) throws -> TaskRow {
+            let latest = try JSONDecoder().decode(Snapshot.self, from: Data(contentsOf: widgetFile))
+            guard let link = latest.groups[1][offset].completionURL else { throw InvalidState() }
+            try setCompletion(from: link)
+            return try SharedList.read(store.read(selection)).groups[1][0]
+        }
+        let reopened = try tap(1)
+        guard !reopened.done, reopened.checkpoints.map(\.done) == [false, true] else { throw InvalidState() }
+        func snapshotNow() throws -> Snapshot {
+            try JSONDecoder().decode(Snapshot.self, from: Data(contentsOf: widgetFile))
+        }
+        let beforeFold = try store.read(selection)
+        guard let fold = try snapshotNow().groups[1][0].disclosureURL else { throw InvalidState() }
+        try setWidgetDisclosure(fold)
+        try publishWidget(selection)
+        let folded = try snapshotNow()
+        guard folded.groups[1].count == widget.groups[1].count - 2,
+              folded.groups[1][0].foldedTotal == 2, folded.groups[1][0].foldedDone == 1,
+              try store.read(selection) == beforeFold, collapsedParents(selection).contains(reopened.id),
+              !String(decoding: try Data(contentsOf: widgetFile), as: UTF8.self).contains("private-step")
+        else { throw InvalidState() }
+        do { try setWidgetDisclosure(fold); throw StorageError.changed } catch is InvalidState {}
+        let finished = try tap(0)
+        guard let expand = try snapshotNow().groups[1][0].disclosureURL,
+              try snapshotNow().groups[1][0].foldedDone == 2 else { throw InvalidState() }
+        let beforeExpand = try store.read(selection)
+        try setWidgetDisclosure(expand)
+        guard try store.read(selection) == beforeExpand, collapsedParents(selection).isEmpty,
+              try snapshotNow().groups[1].count == widget.groups[1].count else { throw InvalidState() }
+        print("PASS: disclosure persists across refresh and bulk completion, rejects stale links and never edits tasks")
+        guard finished.done, finished.checkpoints.allSatisfy(\.done) else { throw InvalidState() }
+        let reset = try tap(0)
+        guard !reset.done, !reset.checkpoints.contains(where: \.done) else { throw InvalidState() }
+        print("PASS: nested completion in both directions, sibling taps, duplicate rejection and display round trip")
+    }
+
     private func testWidget(_ sample:Snapshot) async throws {
         guard testing,let url=sample.groups[1].first?.completionURL else {throw InvalidState()}
-        let before=try checked(store.read(selection))
+        let unchanged = try store.read(selection)
+        guard sample.appearance?.layout == .double, Appearance.load(in: store.support).layout == .double
+        else { throw InvalidState() }
+        guard layoutMenu.items.count == 3, layoutMenu.items[2].state == .on else { throw InvalidState() }
+        chooseLayout(layoutMenu.items[1])
+        let saved: Bool = await withCheckedContinuation { continuation in
+            view.callAsyncJavaScript("await preferenceSave; return preferences.layout === 'single'",
+                                     arguments: [:], in: nil, in: .page) { result in
+                continuation.resume(returning: (try? result.get() as? Bool) == true)
+            }
+        }
+        guard saved else { throw InvalidState() }
+        await widgetUpdate?.value
+        let single = try JSONDecoder().decode(Snapshot.self, from: Data(contentsOf: widgetFile))
+        guard single.appearance?.layout == .single, layoutMenu.items[1].state == .on,
+              try store.read(selection) == unchanged else { throw InvalidState() }
+        print("PASS: widget follows the app menu without changing tasks")
+        let before=try checked(unchanged)
         application(app,open:[url])
         await clickTail?.value
         let after=try store.read(selection)
@@ -663,6 +818,14 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
         let restored=try Snapshot.filtered(SharedList.read(store.read(selection)))
         guard restored.done==1,restored.groups[1][0].done==false else {throw InvalidState()}
         let pair = try JSONDecoder().decode(Snapshot.self, from: Data(contentsOf:widgetFile))
+        guard let page = pair.pageURL(wide: true, start: 1) else { throw InvalidState() }
+        let beforePage = try store.read(selection)
+        application(app, open: [page])
+        await clickTail?.value
+        try publishWidget(selection)
+        let turned = try JSONDecoder().decode(Snapshot.self, from: Data(contentsOf: widgetFile))
+        guard turned.pageStarts == ["wide": 1], try store.read(selection) == beforePage else { throw InvalidState() }
+        print("PASS: page navigation survives refresh without changing the list")
         let clicks = pair.groups[1].compactMap(\.completionURL)
         guard clicks.count == 2 else { throw InvalidState() }
         for click in clicks { application(app, open:[click]) }
@@ -670,6 +833,7 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
         let toggled = try SharedList.read(store.read(selection))
         guard toggled.groups[1].allSatisfy(\.done) else { throw InvalidState() }
         print("PASS: two rapid taps on separate widget rows")
+        try testCheckpointLinks()
         let oldWidget = try JSONDecoder().decode(Snapshot.self, from: Data(contentsOf: widgetFile))
         guard let oldLink = oldWidget.groups[1][0].completionURL else { throw InvalidState() }
         let copy = base.appendingPathComponent("copy/standup.json")

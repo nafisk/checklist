@@ -13,9 +13,16 @@ enum ChecklistTheme: String, CaseIterable, Codable, Sendable {
     }
 }
 
+enum ChecklistLayout: String, Codable, Sendable {
+    case auto, single, double
+}
+
 struct Appearance: Codable, Sendable {
+    // Missing in older settings and in snapshots from before the Mac layout picker.
+    var layout: ChecklistLayout? = nil
     var theme: ChecklistTheme = .system
     var localEvents = false
+    var hideSuggestions: Bool? = nil
 
     static func load(in folder: URL) -> Appearance {
         guard let data = try? Data(contentsOf: folder.appendingPathComponent("appearance.json")),
