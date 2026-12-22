@@ -10,7 +10,7 @@ func publishWidget(_ selection: Selection) throws {
 
 private func writeSnapshot(_ selection: Selection) throws {
     let list = try SharedList.read(store.read(selection))
-    var summary = try Snapshot.filtered(list)
+    var summary = try Snapshot.filtered(list, collapsed: collapsedParents(selection))
     summary.selectionID = selection.id
     summary.appearance = Appearance.load(in: store.support)
     // The widget only needs a count. Reasons and suggested tasks stay in the editor.
@@ -53,6 +53,56 @@ func editorRowID(_ url: URL, selection: Selection, document: Data) throws -> Str
         return task.id
     }
     return nil
+}
+
+// Local presentation only. Neither the synced list nor its revision changes.
+private func disclosureFile(_ selection: Selection) -> URL {
+    store.support.appendingPathComponent("collapsed-" + selection.id.uuidString + ".json")
+}
+
+func collapsedParents(_ selection: Selection) -> Set<String> {
+    let file = disclosureFile(selection)
+    guard file.standardizedFileURL == file.resolvingSymlinksInPath().standardizedFileURL,
+          let data = try? Data(contentsOf: file),
+          let parents = try? JSONDecoder().decode(Set<String>.self, from: data) else { return [] }
+    return parents
+}
+
+private func saveDisclosure(_ selection: Selection, list: SharedList, id: String, collapsed: Bool) throws {
+    let parents = Set(list.groups.joined().filter { !$0.checkpoints.isEmpty }.map(\.id))
+    guard parents.contains(id) else { throw InvalidState() }
+    var ids = collapsedParents(selection).intersection(parents)
+    if collapsed { ids.insert(id) } else { ids.remove(id) }
+    try JSONEncoder().encode(ids.sorted()).write(to: disclosureFile(selection), options: .atomic)
+}
+
+func setDisclosure(_ selection: Selection, id: String, collapsed: Bool) throws {
+    try store.locked {
+        let list = try SharedList.read(store.read(selection))
+        try saveDisclosure(selection, list: list, id: id, collapsed: collapsed)
+    }
+}
+
+func setWidgetDisclosure(_ url: URL) throws {
+    try store.locked {
+        let selection = try store.active()
+        let rendered = try JSONDecoder().decode(Snapshot.self, from: Data(contentsOf: widgetFile))
+        guard rendered.selectionID == selection.id,
+              let token = rendered.groups.joined().first(where: { $0.disclosureURL == url && $0.checkpointIndex == nil })?.token
+        else { throw InvalidState() }
+        let list = try SharedList.read(store.read(selection))
+        for (group, rows) in try Snapshot.filtered(list).groups.enumerated() {
+            guard let index = rows.first(where: { $0.token == token })?.taskIndex else { continue }
+            let id = list.groups[group][index].id
+            let collapse = url.host == "collapse"
+            guard collapsedParents(selection).contains(id) != collapse else { throw InvalidState() }
+            try saveDisclosure(selection, list: list, id: id, collapsed: collapse)
+            try writeSnapshot(selection)
+            return
+        }
+        throw InvalidState()
+    }
+    if !testing { WidgetCenter.shared.reloadTimelines(ofKind: Snapshot.kind) }
 }
 
 func turnWidgetPage(_ url: URL) throws {

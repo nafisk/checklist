@@ -1,4 +1,5 @@
 import SwiftUI
+import AppKit
 import WidgetKit
 
 private func label(_ date: Date, _ format: String) -> String {
@@ -7,6 +8,18 @@ private func label(_ date: Date, _ format: String) -> String {
     formatter.timeZone = TimeZone(secondsFromGMT: 0)
     formatter.dateFormat = format
     return formatter.string(from: date)
+}
+
+// Keep both meridiems across noon or midnight. Only adjacent matching ones are redundant.
+func compactRange(_ value: String) -> String {
+    value.replacingOccurrences(of: #" (AM|PM)–(?=\d\d:\d\d \1\b)"#, with: "–", options: .regularExpression)
+}
+
+private extension Snapshot.Item {
+    func timeLabel(local: Bool) -> String {
+        let label = event?.label(for: time, day: effectiveDay ?? day, local: local) ?? TaskClock.label(time)
+        return event == nil ? label : (label.isEmpty ? "Calendar" : label) + " ↗"
+    }
 }
 
 struct RowLayout {
@@ -21,6 +34,8 @@ struct RowLayout {
     let columns: [[Section]]
     var spansToday: Bool { columns.count == 2 && columns[1].first?.group == 1 }
     let step: CGFloat
+    static let extraLine: CGFloat = 15
+    let wrapping: Set<[Int]>
     let remainingToday: Int
     var pageLabel: String { remainingToday > 0 ? "+\(remainingToday) more" : "Back to start" }
     let page: Int
@@ -105,7 +120,7 @@ struct RowLayout {
         return best.isEmpty ? [first] : best
     }
 
-    init(_ model: Snapshot, height: CGFloat, now: Date, wide: Bool = false) {
+    init(_ model: Snapshot, height: CGFloat, now: Date, wide: Bool = false, width: CGFloat? = nil) {
         let formatter = ISO8601DateFormatter()
         let base = formatter.date(from: model.date + "T12:00:00Z") ?? now
         self.base = base
@@ -115,6 +130,10 @@ struct RowLayout {
         families = model.groups.map { rows in
             var families = [Int: Family]()
             for (index, row) in rows.enumerated() where row.checkpointIndex == nil {
+                if let total = row.foldedTotal {
+                    families[index] = Family(title: row.title, done: row.foldedDone ?? 0, total: total)
+                    continue
+                }
                 let children = rows.dropFirst(index + 1).prefix { $0.checkpointIndex != nil }
                 guard !children.isEmpty else { continue }
                 families[index] = Family(title: row.title, done: children.filter(\.done).count, total: children.count)
@@ -199,7 +218,41 @@ struct RowLayout {
             }
         }
         columns = result
-        step = min(30, room / CGFloat(result.map(Self.height).max() ?? 1))
+        // Allocate spare height only after fitting the agenda. Long titles never displace a task.
+        let fullWidth = wide && result.count == 1
+        let columnWidth = ((width ?? (wide ? 668 : 308)) - (result.count == 2 ? 22 : 0)) / CGFloat(result.count)
+        var wrapping = Set<[Int]>()
+        var spacing: CGFloat = 30
+        for column in result {
+            let units = CGFloat(Self.height(column))
+            var spare = room - units * 23
+            var extra: CGFloat = 0
+            for section in column {
+                for index in section.indices where spare >= Self.extraLine {
+                    let item = model.groups[section.group][index]
+                    let nested = item.checkpointIndex != nil
+                    let font = NSFont.systemFont(ofSize: nested ? 14 : fullWidth ? Palette.body : 15)
+                    let titleWidth = (item.title as NSString).size(withAttributes: [.font: font]).width
+                    var available = columnWidth - 27 - (nested ? 27 : 0)
+                    if families[section.group][index] != nil { available -= item.foldedTotal == nil ? 27 : 50 }
+                    let label = item.timeLabel(local: model.appearance?.localEvents == true)
+                    if !label.isEmpty {
+                        let chip = fullWidth ? label : compactRange(label)
+                        let detail = NSFont.monospacedDigitSystemFont(ofSize: fullWidth ? Palette.detail : 12, weight: .regular)
+                        available -= (chip as NSString).size(withAttributes: [.font: detail]).width + 16
+                        if fullWidth && next == [section.group, index] { available -= 44 }
+                    }
+                    if titleWidth > available {
+                        wrapping.insert([section.group, index])
+                        spare -= Self.extraLine
+                        extra += Self.extraLine
+                    }
+                }
+            }
+            spacing = min(spacing, (room - extra) / units)
+        }
+        self.wrapping = wrapping
+        step = spacing
     }
 }
 
@@ -214,7 +267,7 @@ struct StandupView: View {
         if let model = snapshot, model.groups.count == 3 {
             GeometryReader { bounds in
                 let wide = bounds.size.width > 440
-                let layout = RowLayout(model, height: bounds.size.height, now: now, wide: wide)
+                let layout = RowLayout(model, height: bounds.size.height, now: now, wide: wide, width: bounds.size.width)
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(spacing: 0) {
                         Text(label(layout.base, "EEEE") + ", ").fontWeight(.semibold)
@@ -281,8 +334,10 @@ struct StandupView: View {
                     let root = row - ((item.checkpointIndex ?? -1) + 1)
                     let family = layout.families[group][root]
                     let continuing = root != row && section.indices.first == row
+                    let wraps = layout.wrapping.contains([group, row])
                     task(item, note: note, wide: wide, isNext: layout.next == [group, row],
-                         family: family, continuing: continuing).frame(height: layout.step)
+                         family: family, continuing: continuing, wraps: wraps)
+                        .frame(height: layout.step + (wraps ? RowLayout.extraLine : 0))
                 }
             }
         }
@@ -346,7 +401,7 @@ struct StandupView: View {
     }
 
     private func task(_ item: Snapshot.Item, note: String, wide: Bool, isNext: Bool,
-                      family: RowLayout.Family?, continuing: Bool) -> some View {
+                      family: RowLayout.Family?, continuing: Bool, wraps: Bool) -> some View {
         let nested = item.checkpointIndex != nil
         let context = nested ? family.map { $0.title + ", checkpoint: " } ?? "" : ""
         let progress = nested ? "" : family.map { ", \($0.done) of \($0.total) checkpoints complete. Toggle all." } ?? ""
@@ -367,11 +422,22 @@ struct StandupView: View {
                         .frame(width: wide ? 135 : 70, alignment: .leading).layoutPriority(2)
                 }
                 Text(verbatim: item.title).font(.system(size: nested ? 14 : wide ? Palette.body : 15))
-                    .foregroundStyle(item.done ? accent : palette.ink).layoutPriority(1)
-            }.lineLimit(1).frame(maxWidth: .infinity, minHeight: 22, alignment: .leading).contentShape(Rectangle())
+                    .foregroundStyle(item.done ? accent : palette.ink).minimumScaleFactor(wraps ? 0.92 : 1).layoutPriority(1)
+            }.lineLimit(wraps ? 2 : 1).frame(maxWidth: .infinity, minHeight: 22, alignment: .leading).contentShape(Rectangle())
             if let url = item.editorURL {
                 Link(destination: url) { title }.buttonStyle(.plain).accessibilityLabel("Edit " + context + item.title)
             } else { title }
+            if !nested, let family, let url = item.disclosureURL {
+                let folded = item.foldedTotal != nil
+                Link(destination: url) {
+                    HStack(spacing: 4) {
+                        if folded { Text("\(family.done)/\(family.total)").font(.system(size: 11)).monospacedDigit() }
+                        Image(systemName: folded ? "chevron.right" : "chevron.down").font(.system(size: 10, weight: .semibold))
+                    }.foregroundStyle(palette.muted).padding(.horizontal, 4)
+                        .frame(minWidth: 22, minHeight: 22).contentShape(Rectangle())
+                }.buttonStyle(.plain).fixedSize()
+                    .accessibilityLabel((folded ? "Expand " : "Collapse ") + item.title + ", \(family.done) of \(family.total) complete")
+            }
             if !item.time.isEmpty || item.event != nil {
                 timeChip(item, wide: wide, isNext: isNext)
             }
@@ -380,10 +446,9 @@ struct StandupView: View {
 
     @ViewBuilder
     private func timeChip(_ item: Snapshot.Item, wide: Bool, isNext: Bool) -> some View {
-        let label = item.event?.label(for: item.time, day: item.effectiveDay ?? item.day,
-                                      local: snapshot?.appearance?.localEvents == true) ?? TaskClock.label(item.time)
-        let time = (label.isEmpty ? "Calendar" : label) + (item.event == nil ? "" : " ↗")
-        let chip = Text(verbatim: (isNext && wide ? "Next · " : "") + time)
+        let time = item.timeLabel(local: snapshot?.appearance?.localEvents == true)
+        let shown = wide ? (isNext ? "Next · " : "") + time : compactRange(time)
+        let chip = Text(verbatim: shown)
             .font(.system(size: wide ? Palette.detail : 12, weight: isNext ? .semibold : .regular))
             .monospacedDigit().foregroundStyle(isNext || item.event != nil ? accent : palette.muted)
             .lineLimit(1).minimumScaleFactor(0.85)

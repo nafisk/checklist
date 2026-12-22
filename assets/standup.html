@@ -294,6 +294,32 @@ input[type=checkbox]:indeterminate::after{content:"";width:8px;height:2px;backgr
 #moveNote button{margin-left:8px;color:var(--standup-accent);font-weight:600}
 
 @media(max-width:500px){.checkpoints{margin-left:20px}}
+/* Keep the title readable in narrow columns. Give ranges their own line. */
+.row{container-type:inline-size}
+.fold{flex:none;min-width:22px;min-height:22px;color:var(--muted-foreground);font-size:16px;border-radius:5px}
+.fold[aria-expanded=false]{font-size:12px;background:var(--secondary);padding:1px 6px}
+.fold:hover,.fold:focus-visible{color:var(--standup-accent);background:var(--secondary)}
+.name,.stepTitle{min-width:0;text-wrap:pretty}
+.when,.stepTime{font-variant-numeric:tabular-nums}
+@container(max-width:440px){
+ .row .taskLine:has(.longTime),.row .taskLine:has(.day:not([hidden])){
+  display:grid;grid-template-columns:18px 16px minmax(0,1fr) auto auto;gap:2px 6px;padding-block:3px;
+  &>.grip{grid-area:1/1}
+  &>input[type=checkbox]{grid-area:1/2}
+  &>:is(.name,.task){grid-area:1/3;width:100%}
+  &>.fold{grid-area:1/4}
+  &>.actions{grid-area:1/5}
+  &>.day{grid-area:2/3;justify-self:start}
+  &>.when{grid-area:2/3/3/6;justify-self:end;white-space:normal;overflow-wrap:anywhere}
+  &:has(.day:not([hidden]))>.when{max-width:calc(100% - 48px)}
+ }
+ .checkpoint:has(.longTime){
+  display:grid;grid-template-columns:18px 14px minmax(0,1fr) auto;gap:2px 8px;padding-block:2px;
+  &>.more{grid-area:1/4}
+  &>.stepTime{grid-area:2/3/3/5;justify-self:end;white-space:normal;overflow-wrap:anywhere}
+  &>.task{width:100%;grid-area:1/3/2/5}
+ }
+}
 /* palette */
 :root{--check-spacing:8px;--check-body:16px;--check-detail:13px;--check-radius:10px;}
 html[data-theme="Graphite"]{color-scheme:dark;--background:#1E1E1F;--foreground:#F4F4F5;--muted-foreground:#B3B3BA;--border:#3C3C41;--secondary:#29292D;--standup-accent:#009AFF;}
@@ -449,9 +475,46 @@ if(bridge||!getComputedStyle(document.documentElement).getPropertyValue('--font-
 statusLine.textContent=bridge?'':'Preview only · Edit in Checklist to save';
 const root=document.documentElement,theme=document.querySelector('#theme'),zone=document.querySelector('#zone');
 let events=data.events||{},preferences={theme:root.dataset.mode,localEvents:root.dataset.localEvents==='true',layout:root.dataset.layout,hideSuggestions:root.dataset.hideSuggestions==='true'};
+const collapsed=new Set(data.collapsedParents||[]);
+let foldRevision=0;
+function paintDisclosure(row){
+ const steps=row.querySelectorAll('.checkpoint[data-id]'),children=row.querySelector('.checkpoints');
+ const button=row.querySelector('.fold'),folded=steps.length>0&&collapsed.has(row.dataset.id);
+ button.hidden=!steps.length;
+ children.hidden=folded;
+ if(!steps.length)return;
+ const count=children.querySelectorAll('[data-id] input:checked').length;
+ button.textContent=folded?count+'/'+steps.length+' ›':'⌄';
+ button.title=(folded?'Expand ':'Collapse ')+row.querySelector('.name').textContent+' · '+count+' of '+steps.length+' complete';
+ button.setAttribute('aria-label',button.title);
+ button.setAttribute('aria-expanded',String(!folded));
+}
+function setFold(row,fold){
+ const id=row.dataset.id;
+ if(collapsed.has(id)===fold)return;
+ if(fold)collapsed.add(id);else collapsed.delete(id);
+ paintDisclosure(row);applyLayout();
+ const version=++foldRevision;
+ if(!bridge)return;
+ pending=pending.then(()=>bridge.postMessage({action:'disclosure',id,collapsed:String(fold)})).catch(()=>{
+  if(version===foldRevision){
+   if(fold)collapsed.delete(id);else collapsed.add(id);
+   paintDisclosure(row);applyLayout();
+  }
+  warn('Could not save the checkpoint view. Try again.');
+ });
+}
+async function refreshFolds(){
+ const version=foldRevision;
+ const ids=await bridge.postMessage({action:'collapsedParents'});
+ if(version!==foldRevision||drafts()||closing)return;
+ collapsed.clear();ids.forEach(id=>collapsed.add(id));
+ main.querySelectorAll('.list > .row').forEach(paintDisclosure);
+ applyLayout();
+}
 function applyLayout(){
  const shown=visibleLists();
- const units=shown.reduce((size,list)=>size+list.children.length+list.querySelectorAll('.checkpoint').length+1,0);
+ const units=shown.reduce((size,list)=>size+list.children.length+list.querySelectorAll('.checkpoints:not([hidden]) .checkpoint').length+1,0);
  root.classList.toggle('columns',preferences.layout==='double'||(preferences.layout==='auto'&&units>12));
  main.classList.toggle('solo',shown.length===1);
 }
@@ -571,6 +634,7 @@ async function checkExternal(manual=false){
  try{
   if(manual)commitTitle();
   await pending;
+  await refreshFolds();
   const next=await bridge.postMessage({action:'inspect'});
   if(!next){
    if(!failed)notice.hidden=true;
@@ -991,6 +1055,7 @@ function syncChecks(row,fromParent=false){
  const done=steps.filter(box=>box.checked).length;
  if(steps.length)parent.checked=done===steps.length;
  parent.indeterminate=done>0&&!parent.checked;
+ paintDisclosure(row);
  const name=row.querySelector('.name').textContent;
  parent.setAttribute('aria-label',steps.length?name+', '+done+' of '+steps.length+' checkpoints complete. Toggle all.':name);
  for(const box of steps)box.setAttribute('aria-label',name+', checkpoint: '+box.closest('.checkpoint').querySelector('.stepTitle').textContent);
@@ -1068,7 +1133,8 @@ function checkpoint(parent,value){
    const day=initialDay(owner.querySelector('.day').dataset.value,groupOf(owner.parentElement));
    const text=eventLabel(step.dataset.time||'',event,preferences.localEvents,day);
    time.textContent=link?(text||'Calendar')+' ↗':text;
-   time.hidden=!time.textContent;time.disabled=!link;
+   time.hidden=!time.textContent;
+   time.classList.toggle('longTime',time.textContent.length>12);time.disabled=!link;
   };
   time.refreshTime();
   if(link){
@@ -1087,13 +1153,15 @@ function addRow(list,[name,done,day='',time='',id,steps=[]]){
   id=row.dataset.id;
   const grip=moveHandle(line);
   const box=make('input',line);box.type='checkbox';box.checked=!!done;
-  const dow=make('button',line,'day'), label=make('span',line,'name'), when=make('button',line,'when');
+  const dow=make('button',line,'day'), label=make('span',line,'name');
+  const fold=make('button',line,'fold'),when=make('button',line,'when');
+  fold.onclick=()=>setFold(row,!collapsed.has(id));
   const {trigger,panel:actions}=moreMenu(make('div',line,'actions'),'Actions for '+name);
   dow.dataset.value=day||'';
   const children=make('div',row,'checkpoints');
   for(const step of steps)checkpoint(children,step);
   const addStep=action(actions,'addStep','M5 4v10h6m5-4v8m-4-4h8');
-  addStep.onclick=()=>checkpoint(children);
+  addStep.onclick=()=>{setFold(row,false);checkpoint(children)};
   const calendar=action(actions,'calendar','M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2M7 3v4m10-4v4M3 10h18M8 15h2m4 0h2');
   row.scheduleFor=target=>openPicker(trigger,row,(day,time)=>update(label.textContent,day,time),target);
   calendar.onclick=dow.onclick=when.onclick=()=>row.scheduleFor();
@@ -1114,6 +1182,7 @@ function addRow(list,[name,done,day='',time='',id,steps=[]]){
     const value=eventLabel(timing,event,preferences.localEvents,day);
     when.textContent=linked?(value||'Calendar')+' ↗':value;
     when.hidden=!when.textContent;
+    when.classList.toggle('longTime',when.textContent.length>12);
    };
    when.refreshTime();
    for(const step of children.querySelectorAll('.stepTime'))step.refreshTime?.();
@@ -1287,6 +1356,7 @@ function nestTask(row,target,before=null){
  const [title,done,,time,id]=savedRow(row);
  const parent=target.querySelector('.taskLine input[type=checkbox]');
  const wasDone=parent.checked;
+ setFold(target,false);
  const child=checkpoint(target.querySelector('.checkpoints'),{id,title,done,time});
  child.parentElement.insertBefore(child,before);
  row.remove();syncChecks(target);changed();focusHandle(child);
@@ -1306,6 +1376,7 @@ function moveCheckpoint(step,target,before){
  const box=target.querySelector('.taskLine input');
  const wasDone=box.checked;
  // A transferred checkpoint's edit, delete and time handlers belong to its new parent.
+ setFold(target,false);
  const moved=owner===target?step:checkpoint(destination,savedStep(step));
  if(moved!==step)step.remove();
  destination.insertBefore(moved,before);
@@ -1336,7 +1407,7 @@ main.addEventListener('pointerdown',e=>{
   if(row)row.classList.add('tapped');
  }
  if(row?.classList.contains('editing')&&e.target.closest('.grip'))row.querySelector('.task').onblur();
- if(!row||drag||row.classList.contains('editing')||e.button!==0||e.target.closest('input,.actions,.day,.when,form,.more,.stepTime'))return;
+ if(!row||drag||row.classList.contains('editing')||e.button!==0||e.target.closest('input,.actions,.day,.when,form,.more,.fold,.stepTime'))return;
  if(e.pointerType==='touch'&&!e.target.closest('.grip'))return;
  if(step&&!step.dataset.id)return;
  const source=step||row;
@@ -1352,7 +1423,7 @@ function showInsertion(rect,top,hint){
 function dropAt(d,x,y){
  const element=document.elementFromPoint(x,y);
  const list=element?.closest('main .list');
- if(!list||element.closest('.more,.actions,.when,.stepTime,form'))return null;
+ if(!list||element.closest('.more,.actions,.when,.fold,.stepTime,form'))return null;
  const row=element.closest('.row');
  const day=list.dataset.day;
  const label=day?shortDate(asDay(day)):'No date';
@@ -1625,6 +1696,7 @@ async function reveal(id){
  if(id===null)await refreshSuggestions();
  const item=id===null?suggested:[...main.querySelectorAll('.list [data-id]')].find(el=>el.dataset.id===id);
  if(!item||item.hidden)return;
+ if(item.classList.contains('checkpoint'))setFold(item.closest('.row'),false);
  item.scrollIntoView({block:'center'});
  item.querySelector(id===null?'input':'.grip')?.focus({preventScroll:true});
  main.querySelector('.widgetFocus')?.classList.remove('widgetFocus');

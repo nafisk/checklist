@@ -143,7 +143,7 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
 
     func application(_ application:NSApplication, open urls:[URL]) {
         guard urls.count==1,let url=urls.first else {return}
-        if url.scheme == "nafis-standup", ["check", "page"].contains(url.host ?? "") {
+        if url.scheme == "nafis-standup", ["check", "page", "collapse", "expand"].contains(url.host ?? "") {
             widgetLaunch=true
             guard !storageBusy else { NSSound.beep(); return }
             pendingClicks += 1
@@ -153,7 +153,8 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
                 do {
                     try await Task.detached {
                         if url.host == "page" { try turnWidgetPage(url) }
-                        else { try setCompletion(from: url) }
+                        else if url.host == "check" { try setCompletion(from: url) }
+                        else { try setWidgetDisclosure(url) }
                     }.value
                 }
                 catch {
@@ -486,7 +487,8 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
 
     func render() throws {
         snapshot = try store.read(selection)
-        let state = try checked(snapshot)
+        var state = try checked(snapshot)
+        state["collapsedParents"] = Array(collapsedParents(selection))
         revision = state["revision"] as! Int
         retryWidget()
         let prefs = Appearance.load(in: store.support)
@@ -506,7 +508,7 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
     }
 
     private enum Action: String {
-        case reviewProposal, appearance, calendar, suggestions, decide, inspect, adopt, resolve, save
+        case reviewProposal, appearance, disclosure, collapsedParents, calendar, suggestions, decide, inspect, adopt, resolve, save
         #if SELF_TEST
         case stageFixture, captureFixture, fixture
         #endif
@@ -544,6 +546,19 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
             replyHandler(true,nil);return
         }
         guard let current = selection else { throw StorageError.missing }
+        if action == .collapsedParents {
+            replyHandler(Array(collapsedParents(current)), nil)
+            return
+        }
+        if action == .disclosure {
+            guard let id = request["id"], let raw = request["collapsed"], let collapsed = Bool(raw)
+            else { throw InvalidState() }
+            try await Task.detached { try setDisclosure(current, id: id, collapsed: collapsed) }.value
+            guard current == selection else { throw StorageError.changed }
+            retryWidget()
+            replyHandler(true, nil)
+            return
+        }
         let disk = try await Task.detached { try store.read(current) }.value
         guard current == selection else { throw StorageError.changed }
         if action == .calendar {
@@ -739,7 +754,28 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
         }
         let reopened = try tap(1)
         guard !reopened.done, reopened.checkpoints.map(\.done) == [false, true] else { throw InvalidState() }
+        func snapshotNow() throws -> Snapshot {
+            try JSONDecoder().decode(Snapshot.self, from: Data(contentsOf: widgetFile))
+        }
+        let beforeFold = try store.read(selection)
+        guard let fold = try snapshotNow().groups[1][0].disclosureURL else { throw InvalidState() }
+        try setWidgetDisclosure(fold)
+        try publishWidget(selection)
+        let folded = try snapshotNow()
+        guard folded.groups[1].count == widget.groups[1].count - 2,
+              folded.groups[1][0].foldedTotal == 2, folded.groups[1][0].foldedDone == 1,
+              try store.read(selection) == beforeFold, collapsedParents(selection).contains(reopened.id),
+              !String(decoding: try Data(contentsOf: widgetFile), as: UTF8.self).contains("private-step")
+        else { throw InvalidState() }
+        do { try setWidgetDisclosure(fold); throw StorageError.changed } catch is InvalidState {}
         let finished = try tap(0)
+        guard let expand = try snapshotNow().groups[1][0].disclosureURL,
+              try snapshotNow().groups[1][0].foldedDone == 2 else { throw InvalidState() }
+        let beforeExpand = try store.read(selection)
+        try setWidgetDisclosure(expand)
+        guard try store.read(selection) == beforeExpand, collapsedParents(selection).isEmpty,
+              try snapshotNow().groups[1].count == widget.groups[1].count else { throw InvalidState() }
+        print("PASS: disclosure persists across refresh and bulk completion, rejects stale links and never edits tasks")
         guard finished.done, finished.checkpoints.allSatisfy(\.done) else { throw InvalidState() }
         let reset = try tap(0)
         guard !reset.done, !reset.checkpoints.contains(where: \.done) else { throw InvalidState() }

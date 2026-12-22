@@ -17,6 +17,13 @@ struct Snapshot: Codable {
         var checkpointIndex: Int?
         var token: String?
         var actionID: UUID?
+        // Folded rows retain the aggregate, but the hidden steps consume no page space.
+        var foldedTotal: Int?
+        var foldedDone: Int?
+        var disclosureURL: URL? {
+            let action = foldedTotal == nil ? "collapse" : "expand"
+            return actionID.flatMap { URL(string: "nafis-standup://" + action + "/" + $0.uuidString) }
+        }
         var editorURL: URL? {
             actionID.flatMap { URL(string: "nafis-standup://edit/" + $0.uuidString) }
         }
@@ -84,7 +91,7 @@ struct Snapshot: Codable {
         let checkpointEvents: [String: CalendarEvent]?
     }
 
-    static func filtered(_ list: SharedList) throws -> Snapshot {
+    static func filtered(_ list: SharedList, collapsed: Set<String> = []) throws -> Snapshot {
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys
         let groups = try list.groups.enumerated().map { section, rows in
@@ -110,6 +117,12 @@ struct Snapshot: Codable {
                     item.effectiveDay = SharedList.resolvedDay(row.day, group: section, base: list.date)
                 }
                 item.token = try token(nil)
+                if !row.checkpoints.isEmpty && collapsed.contains(row.id) {
+                    item.foldedTotal = row.checkpoints.count
+                    item.foldedDone = row.checkpoints.filter(\.done).count
+                    items.append(item)
+                    continue
+                }
                 items.append(item)
                 for (offset, step) in row.checkpoints.enumerated() {
                     var child = Item(step.title, step.done, row.day, step.time ?? "")

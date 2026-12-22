@@ -130,6 +130,20 @@ enum Preview {
         for section in paired.groups.indices {
             for index in paired.groups[section].indices { paired.groups[section][index].actionID = UUID() }
         }
+        precondition(compactRange("03:15 PM–05:00 PM ↗") == "03:15–05:00 PM ↗")
+        precondition(compactRange("11:30 AM–12:15 PM") == "11:30 AM–12:15 PM")
+        precondition(compactRange("11:30 PM–12:15 AM") == "11:30 PM–12:15 AM")
+        var longList = try SharedList.read(Data(editorList.utf8))
+        longList.groups[1][1].title = "Review the project timeline with the entire design team"
+        longList.groups[1][1].time = "3:15 PM–5 PM"
+        longList.groups[1].append(TaskRow(title: "Discuss the launch plan and final handoff", day: "", time: "11:30 AM–12:15 PM"))
+        var compact = try Snapshot.filtered(longList, collapsed: ["today"])
+        for index in compact.groups[1].indices { compact.groups[1][index].actionID = UUID() }
+        let compactLayout = RowLayout(compact, height: 320, now: now)
+        precondition(compact.groups[1].count == 3 && compactLayout.families[1][0]?.partial == true)
+        precondition(compactLayout.wrapping.isSuperset(of: [[1,1],[1,2]]) && compactLayout.remainingToday == 0)
+        let crowdedTitle = layout([[],Array(repeating: compact.groups[1][1], count: 11),[]])
+        precondition(crowdedTitle.remainingToday == 0 && crowdedTitle.wrapping.isEmpty)
         let sample = Snapshot.sample
         let busy = Snapshot(date: "2026-09-23", groups: [
             sample.groups[0] + sample.groups[0],
@@ -139,7 +153,7 @@ enum Preview {
         let fullToday=sample.groups[1]+(1...20).map { Snapshot.Item("Task "+String($0)) }
         let pastClipped=Snapshot(date:sample.date,groups:[past,Array(fullToday.prefix(8)),future])
         let todayClipped=Snapshot(date:sample.date,groups:[past,fullToday,future])
-        for (name,width,model) in [("paired",704,paired), ("checkpoints",704,nested), ("single",704,one), ("double",704,two), ("midnight",704,midnight), ("daylight",704,daylight), ("wide",704,sample), ("large",344,sample),
+        for (name,width,model) in [("collapsed",344,compact), ("paired",704,paired), ("checkpoints",704,nested), ("single",704,one), ("double",704,two), ("midnight",704,midnight), ("daylight",704,daylight), ("wide",704,sample), ("large",344,sample),
                                    ("wide-busy",704,busy), ("large-busy",344,busy),
                                    ("wide-past",704,pastClipped), ("large-past",344,pastClipped),
                                    ("wide-today",704,todayClipped), ("large-today",344,todayClipped)] {

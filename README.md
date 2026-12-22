@@ -78,6 +78,8 @@ The new checkpoint takes its parent’s date and keeps its own time and calendar
 
 To write a new step, choose **••• → Add checkpoint** and press **Return** after typing. Click its title to rename it. Use **••• → Delete checkpoint** to remove it and **Undo delete** to bring it back.
 
+Click the chevron beside a parent in the Mac editor or widget to hide its steps. The collapsed row shows how many are complete. Click the count to expand it. Both views remember the same choice on this Mac. Collapsing a task leaves its date, completion and saved file alone.
+
 Checkpoints sit one level below a task and move with it. A dash in the parent checkbox means some steps are complete. Check the last open step to complete the task. Reopen any step to reopen the task. Clicking the parent checkbox checks or clears all its steps at once. This works in the app and on the widget. Update other Apple clients before using checkpoints in a shared list. Older versions cannot open rows with checkpoints.
 
 ## Review suggestions
@@ -89,7 +91,7 @@ In the Mac editor, check the suggestions you want and click **Add**. Each **•�
 Click a square to complete a task or **+** to add one. Click a task or checkpoint title to open the editor at that row. Drag there to rearrange the list.
 
 - **Today comes first.** The desktop widget shows today’s tasks, then future dates in order, then yesterday. In **Auto**, Extra Large switches to two columns when needed. **+N more** appears only when today’s tasks and checkpoints need another page. Click it to advance, then **Back to start** to return. Other dates use the remaining space. Open the editor for the full list. The **+** beside a future date starts a task for that date.
-- **Plans change.** In the editor, use **••• → Date and time** to reschedule a task. Times include hours and minutes, like **08:00 PM**. Use the gear to add a task without a date. You’ll find it under **No date**. The widget highlights your next appointment. A change can take a few seconds to appear.
+- **Plans change.** In the editor, use **••• → Date and time** to reschedule a task. Times include hours and minutes, like **08:00 PM**. Narrow widget columns show **03:15–05:00 PM** or **11:30 AM–12:15 PM**. Titles wrap to a second line where space permits. Click a shortened title to read it in full in the editor. Use the gear to add a task without a date. You’ll find it under **No date**. The widget highlights your next appointment. A change can take a few seconds to appear.
 - **You decide what carries over.** When the day changes in New York, open **Review day** and choose what to carry forward, defer, finish or leave in the past. You can undo the rollover until the next edit, reload or quit.
 
 ## Where tasks live

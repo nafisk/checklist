@@ -111,6 +111,13 @@ check(task[0]==='Changed <example>' && task[1]===true && task[2]==='2026-12-20' 
  const master=restored.querySelector('.taskLine input');
  let [first,second]=restored.querySelectorAll('.checkpoint input');
  check(!master.checked && master.indeterminate && first.checked && !second.checked,'partial task stays open');
+ const fold=restored.querySelector('.fold'),beforeFold=JSON.stringify(state());
+ fold.click();await pending;
+ check(restored.querySelector('.checkpoints').hidden&&fold.textContent.includes('1/2')&&fold.getAttribute('aria-expanded')==='false','fold with progress');
+ await refreshFolds();
+ check((await bridge.postMessage({action:'collapsedParents'})).includes(restored.dataset.id)&&restored.querySelector('.checkpoints').hidden&&JSON.stringify(state())===beforeFold,'fold persists without saving task state');
+ fold.click();await pending;
+ check(!restored.querySelector('.checkpoints').hidden&&JSON.stringify(state())===beforeFold,'expand restores steps');
  const moving=second.closest('.checkpoint'),other=lists[1].children[1]||dayLists.get('2026-12-20').firstElementChild;
  const originalOwner=restored.dataset.id,otherID=other.dataset.id;
  moveCheckpoint(moving,other,null);await pending;
@@ -187,6 +194,14 @@ activePicker(true);
 loadRows([[],Array.from({length:6},(_,i)=>['Row '+i,false,'','','number-'+i]),[]]);updateDay();applyLayout();
 const ordered=[...lists[1].children].map(el=>el.getBoundingClientRect());
 check(ordered[0].left===ordered[2].left&&ordered[3].left>ordered[0].left&&ordered[1].top>ordered[0].top,'two columns read down then across');
+loadRows([[],[['Review the project timeline with the team and confirm next steps',false,'','3:15 PM–5 PM','long',[
+ {id:'range-step',title:'Share the updated timeline and collect notes',done:false,time:'11:30 AM–12:30 PM'}]]],mixed.groups[2]]);
+updateDay();applyLayout();
+const long=lists[1].firstElementChild;
+for(const [title,time] of [['.name','.when'],['.stepTitle','.stepTime']]){
+ const text=long.querySelector(title).getBoundingClientRect(),chip=long.querySelector(time).getBoundingClientRect();
+ check(chip.top>=text.bottom-1&&chip.right<=long.getBoundingClientRect().right+1,'range fits below title '+title);
+}
 loadRows(original.groups);updateDay();applyLayout();
 await bridge.postMessage({action:'stageFixture'});
 await refreshSuggestions();

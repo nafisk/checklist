@@ -74,6 +74,12 @@ The widget shows a dash for a partially completed task, two indented steps and a
 
 ![Two indented checkboxes under a scheduled task](checkpoints.png)
 
+### Collapsing a parent and reading a long appointment
+
+The Large widget shows a collapsed task with one of two steps complete. The first range stays within the afternoon. The second crosses noon. The tests verify that collapsing leaves the saved list untouched, that a hidden step still follows its parent’s checkbox, and that wrapping a title never costs a visible Today row.
+
+![Collapsed parent and two long tasks with calendar ranges](collapsed.png)
+
 ## Daily sections
 
 The inline preview uses a fictional Monday. Tuesday appears twice because the two groups are a week apart. Each suggestion keeps its explanation and suggested time together. The **+** beside a date starts a task for that date.
