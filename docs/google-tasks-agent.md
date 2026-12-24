@@ -2,6 +2,25 @@
 
 Use this guide with an agent that supports remote MCP and Google OAuth. It works independently of Checklist's planned [iPhone integration](google-tasks-plan.md). The current Checklist app does not read these Google tasks yet.
 
+## Start in one chat
+
+Share the link to this guide with the agent. If you already use Google Tasks, you can try the connection before the iPhone integration ships. The agent needs access to the guide and to an authorized Google Tasks tool. It does not need to inspect your phone.
+
+> Help me set up Checklist in this chat. Read the linked guide, check whether you can list Google Tasks lists and tell me which actions you can use here. If I need to sign in, guide me through the host’s Google consent screen. Confirm the account, chosen list and time zone with me. Verify read access without changing anything. Keep suggestions in chat. Wait for my permission before testing a write.
+
+**What the agent should do**
+
+1. Check for actual Google Tasks tools. Access to Calendar, Gmail or a repository alone is insufficient. If the guide cannot be opened, ask the user to paste its instructions.
+2. If disconnected, identify the supported connection flow below. Guide the user through it, then rediscover the tools. Never ask for a password, token or client secret in conversation. If there is no supported connection, explain the missing capability and stop setup without claiming success.
+3. After sign-in, confirm the account and time zone, let the user choose a list and perform a read-only check. Avoid printing unrelated task contents. Report which capabilities were verified, whether a write was tested, and where to resume if another chat is required. Keep this connection optional.
+
+| Host | What to verify |
+| --- | --- |
+| T3 Code | Check whether an authorized Tasks server is available for the project. If needed, use the host's MCP setup with a registered agent OAuth client. Verify that the consent callback works before claiming support. |
+| Codex Cloud | Check the [current workspace's plugin tools](https://learn.chatgpt.com/docs/plugins). A connector installed only on the user's computer does not carry over. If a supported Tasks connection is missing, setup may require a workspace admin or a different host. Newly enabled tools may require a new chat. |
+
+These are setup checks, not a claim of tested host compatibility. A link contains instructions only. Sign-in to Checklist on iPhone does not authorize the agent. The user can continue using the app without connecting an agent.
+
 ## Connect once per agent host
 
 1. Choose a Google account and a task list. For a first test, create an empty list called **Checklist Test** in Google Tasks. In Google Calendar, enable **Tasks** for that same account.

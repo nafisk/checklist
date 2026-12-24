@@ -1,63 +1,71 @@
-# Google Tasks on iPhone
+# Checklist on iPhone
 
-**Proposed first release.** Checklist would show one Google Tasks list on iPhone and in its widget. The same widget can appear on a Mac through Continuity. The existing app still uses local data or iCloud Drive. Nothing here connects an account or changes existing lists.
+**Proposed release.** A person with an iPhone and a Google account should be able to manage a whole week without an AI account. The same interactive widget should work on their Home Screen and Mac desktop. A personal agent can help with the same list from a separate chat.
 
-## One task, several views
+The current app uses local data or iCloud Drive. The Google connection and the interface below are planned. Keep the installed Mac app and existing lists intact during the pilot. New native Mac and Android work is paused.
 
-- Google Tasks owns saved tasks. A user picks an existing list or explicitly creates one. “Checklist” is a suggested name.
-- The personal agent uses [Google's Tasks MCP server](google-tasks-agent.md). Suggestions and approval stay in the user's chat. The agent writes only confirmed work it has permission to manage.
-- The iPhone app calls the [Tasks REST API](https://developers.google.com/workspace/tasks/reference/rest) directly. An App Group holds a local copy for the widget. Each account and list gets its own cache and pending edits.
-- [Google Calendar shows dated tasks](https://support.google.com/calendar/answer/9901136?hl=en&co=GENIE.Platform%3DiOS) when Tasks is visible for the same account. A scheduled task needs one write. Creating a second event would introduce duplicate reminders and conflicting edits. Calendar events, invitations and free/busy access are outside this release.
-- One [interactive iPhone widget](https://developer.apple.com/documentation/widgetkit/adding-interactivity-to-widgets-and-live-activities) serves both screens. Mac interactions travel to the phone. [Continuity requires](https://support.apple.com/en-us/108996) the same Apple Account and a nearby iPhone or the same Wi-Fi network. No separate Mac sign-in.
+## What belongs where
 
-**Example.** An agent adds “Return the books” for next Friday. Google Calendar displays it on Friday. The user moves the task to Saturday in Calendar. On refresh, Checklist displays it once on Saturday. The user checks it on the desktop. The iPhone sends the completion to Tasks. The next agent review sees it as done.
+| Surface | Everyday actions |
+| --- | --- |
+| iPhone app | Choose a list, create and edit tasks, change dates, manage subtasks and order, complete, reopen, delete and browse prior days. |
+| iPhone and Mac widgets | Read today's tasks and upcoming days, check or reopen a task, see whether an edit is pending. Open the phone app for full editing. |
+| Google Tasks | Store the authoritative tasks for each signed-in user. |
+| Google Calendar | Show and reschedule dated tasks through the built-in Tasks layer. Write a task once. Avoid creating duplicate calendar events. |
+| Optional personal agent | Manage confirmed work under the user's instructions. Offer suggestions and collect approval in chat. Keep undecided suggestions out of Google and Checklist. |
 
-## Implementation order
+**First milestone.** Add “Return the books” for Friday in Checklist. See it once in [Google Calendar](https://support.google.com/calendar/answer/9901136?hl=en&co=GENIE.Platform%3DiOS). Move it to Saturday there. Refresh Checklist and check it off from the widget. Reopen it on the phone. Do this without ever connecting an agent.
 
-### 1. Prove the Google round trip
+## Build in this order
 
-- [ ] Use a disposable list with fictional tasks. Select the same account and list separately in each client. Google issues different [task IDs](https://developers.google.com/workspace/tasks/reference/mcp/tools_list/list_tasks) and [list IDs](https://developers.google.com/workspace/tasks/reference/mcp/tools_list/list_task_lists) for REST and MCP. Never pass IDs between interfaces or join by title.
-- [ ] Create a date-only task and a timed task via MCP. Check the date in REST and Google Calendar. Reschedule in Calendar, complete via a REST status-only patch, then reopen via MCP. Check that the scheduled time survives in Google. Include two identically named tasks.
-- [ ] Test a nested task, parent completion and reopening. Record Google's actual behavior before promising automatic parent completion. Verify a deadline without a scheduled date separately.
-- [ ] Verify that hiding Tasks in Calendar hides the display without deleting the task. Confirm the workflow works with no Calendar API permission.
+### 0. Check the risky assumptions first
 
-**Pass when** the same tasks survive all edits without duplicates, dropped times or silent changes to other fields. If a REST edit loses a time, keep that operation read-only and open Google Tasks for it until resolved.
+- [ ] Test with fictional date-only, timed, recurring, deadline-only and nested tasks. Confirm that a minimal REST status patch preserves times and recurrence in Google. Check whether a stale version precondition is enforced, whether date filters miss deadlines and how a parent behaves when all steps are checked. Record failures before enabling edits.
+- [ ] In parallel, open the [agent guide](google-tasks-agent.md) from fresh T3 Code and Codex Cloud chats. Check actual tool availability, Google consent and callback support. A missing connector blocks only that host's agent setup.
 
-### 2. Build a read-only iPhone pilot
+**Pass when** the team knows which edits are safe to offer. Use Google Tasks for unsupported operations. No agent integration is needed to start building the phone app.
 
-- [ ] Register an iOS OAuth client for the app's bundle ID. Follow [Google's iOS authorization flow](https://developers.google.com/identity/sign-in/ios/additional-scopes). Start with Tasks read access. Handle denied permission and revocation. Store credentials in Keychain. Never embed a web client secret.
-- [ ] Choose a list, fetch all pages, and display dated tasks, unscheduled tasks and subtasks. Keep the date portion of REST `due` as a civil date. Converting midnight UTC to local time can move the task to yesterday.
-- [ ] Adapt [MobileStore](../apple/MobileStore.swift) to read an account-specific cache. Reuse the existing App Group. Add SQLite only if the cache needs it. Keep the old local and iCloud data intact and separate. Make import an explicit future action.
-- [ ] Implement the date picker with separate Scheduled and Completed queries. For [tasks.list](https://developers.google.com/workspace/tasks/reference/rest/v1/tasks/list), use `dueMin` and `dueMax` for scheduled dates. Use `completedMin`, `completedMax`, `showCompleted=true` and `showHidden=true` for completion dates. Read every page, compute local midnight boundaries with a calendar, and filter results to the requested day. Test daylight saving transitions.
+### 1. Get one real task through the whole loop
 
-**Pass when** account switching and sign-out clear the old widget contents, a stale response cannot repopulate them, and an offline launch shows the last successful refresh. A reopened, moved or deleted task may no longer match an earlier query. Do not present these results as an immutable activity log.
+- [ ] Use a disposable Google Tasks list and fictional data. Register the bundle ID and iOS OAuth client in one developer Google Cloud project, enable Tasks and configure consent. Test [direct iOS access](https://developers.google.com/identity/sign-in/ios/additional-scopes). Review public verification requirements early.
+- [ ] Start with account selection, list selection or explicit creation, add for a date, refresh, complete and reopen. Explain that [write access](https://developers.google.com/workspace/tasks/auth) covers all lists even though Checklist uses one. Keep credentials in Keychain.
+- [ ] Use the existing [App Group](../apple/MobileStore.swift) with a separate Google cache and pending queue. Keep Google credentials out of the task file. Test the [checkbox intent](../apple/Intents.swift) with the phone locked and unlocked, after restart and after OAuth expiry. Verify Keychain access from the process handling the tap. Test the first milestone on a signed iPhone. Prove a Mac desktop check with the native Mac app absent before investing in layout polish. Check Extra Large availability and measure both tap latency and remote refresh delay with the app closed.
+- [ ] Repeat the safety checks from phase 0 through the iPhone UI. Test date changes separately. Disable any operation that risks losing information and use the task’s `webViewLink` to open Google Tasks.
 
-### 3. Make checkbox edits reliable
+**Pass when** the first milestone works, the desktop action reaches the correct task, and the app never creates a duplicate event. No Calendar API access, personal agent or Checklist server is required.
 
-- [ ] Request [Tasks write access](https://developers.google.com/workspace/tasks/auth) when enabling edits. Explain that the grant covers all task lists even though the app uses only the chosen one. Keep timed scheduling in Google or the agent. Use the REST [task fields](https://developers.google.com/workspace/tasks/reference/rest/v1/tasks) for date-only work.
-- [ ] Record the desired status, account, list, task ID and known version locally before sending. Reconcile with the current server value before retrying. Send only changed fields. Keep unsent edits visible and stop on conflicts. Never replay a pending edit under another account.
-- [ ] Refresh on launch, foreground, pull-to-refresh and after edits. Use `updatedMin` with overlap, include hidden completions and deletions, deduplicate by REST ID, advance the cursor after every page succeeds, and periodically reconcile the full list. Avoid constant polling.
-- [ ] Test competing agent and phone edits, offline toggles, timeouts after successful writes, deleted rows, permission changes, quota errors and sign-out with pending work. Do not silently discard a pending edit.
+### 2. Finish the standalone iPhone app
 
-**Pass when** a retry cannot invert a checkbox twice, overwrite a manual reschedule or recreate a deleted task.
+- [ ] Add title and notes editing, date changes, separate deadlines, unscheduled tasks, ordering, subtasks, nesting, deletion with confirmation and undo where safe. Test parent completion and reopening against Google before implementing automatic propagation. Keep the existing themes.
+- [ ] Add day arrows, Today and a year picker. Keep the calendar date in REST `due` intact across time zones. For [tasks.list](https://developers.google.com/workspace/tasks/reference/rest/v1/tasks/list), query scheduled dates with `dueMin` and `dueMax`. Query completions with `completedMin`, `completedMax`, `showCompleted=true` and `showHidden=true`. Read every page and filter by calendar-day boundaries including daylight saving changes.
+- [ ] Include deadline-only tasks even when a scheduled-date query leaves them out. Test duplicate titles, manual rescheduling and check-offs from Google. History shows what still matches the requested day. Moving, reopening or deleting a task can change earlier results.
 
-### 4. Verify the widget on real devices
+**Scope limit.** The [Tasks REST API](https://developers.google.com/workspace/tasks/reference/rest/v1/tasks) exposes scheduled dates but omits scheduled times. Google's [agent tool](https://developers.google.com/workspace/tasks/reference/mcp/tools_list/create_task) supports time and recurrence. Offer Google Tasks for advanced scheduling so these actions never require an agent. Do not promise exact feature parity.
 
-- [ ] Adapt [widget intents](../apple/Intents.swift) to use the same cache and pending edits. Test how far a widget action can sync with the app closed. Request timeline reloads after changes and show pending or stale state. [WidgetKit controls refresh timing](https://developer.apple.com/documentation/widgetkit/keeping-a-widget-up-to-date).
-- [ ] On a signed iPhone and a paired Mac without the native Mac app, test completion, reopening, a disconnected phone, sign-out, and recovery. Check available sizes, layout, and what tapping the widget body opens. Measure how long a change made by an agent takes to appear with the app closed.
+### 3. Make both widgets dependable
 
-**Pass when** a desktop check reaches Google exactly once or visibly remains pending, and the UI never claims a stale result is current. Keep the existing desktop app available until this passes.
+- [ ] Prioritize today's tasks, then upcoming days. Read the phone's cache and theme when rendering a timeline. Avoid a Google request on every widget render. [Mac interactions run on iPhone](https://developer.apple.com/documentation/widgetkit/adding-interactivity-to-widgets-and-live-activities). Check [Continuity requirements](https://support.apple.com/en-us/108996), available sizes and the tap-to-open behavior on real hardware.
+- [ ] Record the desired status, account, list, task ID and known version before sending. Recheck the remote value before retrying. Show pending edits and stale data. A retry must never reverse a checkbox, recreate a deleted task or overwrite a manual change.
+- [ ] Refresh on foreground, pull-to-refresh and edits. Use `updatedMin` with overlap, include hidden completions and deletions, deduplicate by REST ID and advance the cursor only after every page succeeds. Reconcile periodically. [WidgetKit controls refresh timing](https://developer.apple.com/documentation/widgetkit/keeping-a-widget-up-to-date).
+- [ ] Test offline taps, a disconnected phone, revoked consent, timeouts, quota limits and account switching. Keep pending edits isolated. Clear old widget content on sign-out and reject late responses.
 
-### 5. Prepare for other users
+**Pass when** a tap updates Google once or clearly shows that work remains pending. An offline widget must never leak another account's data.
 
-- [ ] Review Google's consent and verification requirements before public distribution. Test with a second account. Document disconnect, deletion, privacy and support.
-- [ ] Keep the app on Google's no-cost Standard Tier. Monitor the project, set conservative request budgets, back off on throttling and keep cached data available. Measure requests per active user before expanding. Do not enable paid capacity automatically.
-- [ ] Document an optional [Google Tasks export](https://support.google.com/tasks/answer/10017961?hl=en). Keep exports private and independent of the live account. Calendar and the widget are views of the same data. An export made after deletion cannot recover deleted tasks.
+### 4. Add optional agent setup from one link
 
-## Cost and ownership
+- [ ] Put **Set up my agent** in Settings. Copy a starter prompt and a public, versioned [setup guide](google-tasks-agent.md). Include no account identifiers, list IDs or credentials. The normal app flow skips this step.
+- [ ] Test T3 Code and Codex Cloud separately. Verify that a fresh chat can open the guide, discover the Google Tasks tools, guide the user through consent and identify the intended list. Record which hosts need a separate connector setup or a new chat. Never claim a connection based on the link alone.
+- [ ] Test adding one approved suggestion and leaving another in chat. Confirm the task appears once in Calendar and Checklist, then complete on iPhone and verify through the agent. Discover [task IDs](https://developers.google.com/workspace/tasks/reference/mcp/tools_list/list_tasks) and [list IDs](https://developers.google.com/workspace/tasks/reference/mcp/tools_list/list_task_lists) separately in MCP and REST. Never exchange them or reconcile by title alone.
 
-Google hosts the tasks. Each user controls their data through Google sign-in. The distributed app normally shares one developer project's quota. A separate OAuth login does not give each user another project's allowance. Developers building from source can register their own project and iOS client. A personal agent can use its own Google project or its host's connector.
+**Pass when** users can disconnect their agent and keep managing every core task action on iPhone.
 
-Google publishes a [50,000-query daily REST courtesy limit and separate MCP quotas](https://developers.google.com/workspace/tasks/limits). The Standard Tier MCP allowance is 5,000 requests per project per product per day. Check the project's actual quotas and [Google's rollout dates](https://developers.google.com/workspace/guides/quota-usage-tiers) before release. A hundred people averaging 20 single-page REST reads a day would use 2,000 queries before edits, retries or extra pages.
+### 5. Prepare for public use
 
-This plan requires no Checklist server, Cloudflare deployment, separate account system or hosted suggestion store. New network access, authentication code and dependencies are separate implementation decisions.
+- [ ] Complete required OAuth verification and privacy disclosures. Test a second account. Document disconnect, account changes and [private exports](https://support.google.com/tasks/answer/10017961?hl=en). Calendar and the widget show the same data. An independent backup requires an export before deletion.
+- [ ] Keep the app on the no-cost Standard Tier. Monitor the developer project's [REST and MCP quotas](https://developers.google.com/workspace/tasks/limits), back off on throttling and retain cached data. Measure calls per active user before expanding. Do not automatically enable paid capacity.
+
+## When to revisit a backend
+
+The developer maintains the Google Cloud project, OAuth configuration, consent, verification and quota monitoring. Each user signs in with their own Google account. Their tasks stay in that account. App requests normally share the developer project's quota. Their personal agent uses a separate connection through its host or its own project.
+
+A widget does not require an always-running server. Start with direct API calls and a local cache. Measure agent-to-widget delays with the phone app closed. Consider a hosted service only if a measured requirement warrants it, such as server-driven refresh notifications or an independent activity archive. Even a server cannot guarantee instant WidgetKit refreshes.
