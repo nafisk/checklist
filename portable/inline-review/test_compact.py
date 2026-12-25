@@ -1,0 +1,44 @@
+"""Synthetic review for a browser smoke test. No user data or app launch."""
+import json
+from pathlib import Path
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from compact import compact
+
+page = (Path(__file__).resolve().parents[2] / 'assets/standup.html').read_text()
+sample = dict(date='2026-12-25',previewDate='2026-12-25',
+              groups=[[],[['Confirm the reservation',False,'Fri','9 AM']],[]],
+              suggestions=[dict(day='2026-12-25',title='Send the agenda',why='Review tomorrow',slots=['09:30-09:45'])])
+page = page.replace('{"date":null,"groups":[[],[],[]]}',json.dumps(sample))
+notes = """<aside>Pending review<br>Change · New start time
+Decision · Use the later slot?
+Update · Draft ready<br><a href="https://example.org">Schedule</a><br>8 AM · All checked</aside>"""
+result = compact(page.replace('</body>', notes + '</body>'))
+try:
+    compact(result)
+except ValueError:
+    pass
+else:
+    raise AssertionError('Repeated overlay')
+print(result.replace('</body>', """<script>
+(()=>{
+ const get=s=>document.querySelector(s)
+ const expect=(ok,msg)=>{if(!ok)throw Error(msg)}
+ expect(get('header .calendar').href==='https://calendar.google.com/calendar','calendar')
+ expect(get('.reviewCoverage').textContent==='Pending review','notice')
+ expect(get('.reviewExtras a').textContent==='Schedule','links')
+ get('.changeNote button').click()
+ expect(get('.readNote') && get('.decision'),'dismiss')
+ get('.readNote button').click()
+ expect(get('.changeNote'),'restore')
+ get('.decision button').click()
+ get('.reviewTitle button').click()
+ expect(get('.reviewTitle').parentElement.querySelector('.reviewDraft').textContent.includes('Yes · Use the later slot?'),'reply')
+ get('.suggestionLine input').click()
+ get('.suggestionBar .pick').click()
+ expect(get('.suggested .reviewDraft').textContent.includes('Send the agenda'),'suggestion')
+ expect(document.querySelectorAll('.list .row').length===1,'unchanged saved rows')
+ expect(document.documentElement.scrollWidth<=innerWidth,'overflow')
+ console.log('PASS compact review')
+})()
+</script></body>"""))

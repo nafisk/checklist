@@ -1,0 +1,147 @@
+<style id="compact-review">
+header .calendar{color:var(--standup-accent);font:600 13px var(--font-sans);text-decoration:none;white-space:nowrap}
+header .calendar:hover{text-decoration:underline}
+.suggested{margin:8px 0 0;background:none;padding:0;border:0}
+.suggestionLine label{cursor:pointer}.suggestionLine button{min-width:28px}
+.suggestionBar:after,.reviewTitle:after{content:"";height:1px;background:var(--border);flex:1}
+.suggestionBar button,.reviewTitle button{order:1}
+.suggestionBar strong{margin-right:0}.suggestionLine .suggestionMeta{flex-wrap:wrap}
+.suggestionBar .pick,.reviewTitle button,.decision button{padding:5px 10px;border-radius:6px;background:var(--secondary);color:var(--foreground);font-size:13px}
+.suggestionBar .pick:enabled,.reviewTitle button:enabled,.decision button[aria-pressed=true]{background:var(--standup-accent);color:var(--background)}
+.suggestionBar .pick:disabled,.reviewTitle button:disabled{opacity:.65}
+.reviewTitle,.decision,.changeNote{display:flex;align-items:center;gap:7px;margin:6px 0;font-size:13px}
+.reviewTitle{font-weight:650}.decision span,.changeNote span{flex:1;overflow-wrap:anywhere}
+.changeNote{padding-left:9px;border-left:2px solid var(--standup-accent)}
+.changeNote button,.readNote button{color:var(--standup-accent);padding:4px 8px}
+.reviewDraft{white-space:pre-wrap;user-select:text;overflow-wrap:anywhere;color:var(--foreground);font-size:13px;margin:6px 0}
+.reviewExtras{margin:8px 0;font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+.reviewExtras summary{cursor:pointer;padding:4px 0;color:var(--soft)}
+.reviewExtras p{margin:5px 0}.reviewExtras a{display:inline-block;margin-right:12px}
+.reviewCoverage{font-size:12px;color:var(--soft);white-space:pre-line}
+@media(max-width:480px){.decision button,.reviewTitle button,.suggestionBar button{min-height:34px}}
+</style>
+<script>
+(()=>{
+ // Preview selections are drafts. This page has no permission to approve or save.
+ const node=(tag,parent,cls,text)=>{
+  const n=document.createElement(tag)
+  n.className=cls
+  if(text)n.textContent=text
+  parent.append(n)
+  return n
+ }
+ const link=node('a',document.querySelector('header'),'calendar','Calendar ↗')
+ link.href='https://calendar.google.com/calendar'
+ link.target='_blank'
+ link.rel='noopener noreferrer'
+ const list=document.querySelector('main .suggested')
+ const footer=document.querySelector('body > footer')
+ if(!footer||!list)return
+ const addDraft=(bar,box,label,read)=>{
+  const button=node('button',bar,'pick',label)
+  const draft=node('div',box,'reviewDraft')
+  draft.setAttribute('role','status')
+  button.onclick=()=>{
+   draft.textContent='Draft only · Copy into chat to review\n'+read().join('\n')
+  }
+  return ()=>{
+   const count=read().length
+   button.disabled=!count
+   button.textContent=count?label+' '+count:label
+   draft.textContent=''
+  }
+ }
+ const items=JSON.parse(document.getElementById('brief').textContent).suggestions||[]
+ const rows=Array.from(list.querySelectorAll('.suggestionLine'))
+ if(rows.length&&rows.length===items.length&&!list.hidden){
+  const bar=list.querySelector('.suggestionBar')
+  bar.querySelector('small')?.remove()
+  const controls=rows.map((row,i)=>{
+   const check=document.createElement('input')
+   check.type='checkbox'
+   row.querySelector('label').prepend(check)
+   const item=items[i],meta=row.querySelector('.suggestionMeta')
+   const select=document.createElement('select')
+   if(item.slots.length){
+    meta.lastElementChild?.remove()
+    select.setAttribute('aria-label','Time for '+item.title)
+    for(const slot of [...item.slots,''])select.add(new Option(slot?slot.split('-').map(clockLabel).join('–'):'No time',slot))
+    meta.append(select)
+   }
+   const reason=row.nextElementSibling
+   const toggle=node('button',row,'more','›')
+   reason.hidden=true
+   toggle.setAttribute('aria-label','Why suggest '+item.title+'?')
+   toggle.setAttribute('aria-expanded','false')
+   toggle.onclick=()=>{
+    reason.hidden=!reason.hidden
+    toggle.textContent=reason.hidden?'›':'⌄'
+    toggle.setAttribute('aria-expanded',String(!reason.hidden))
+   }
+   return ()=>check.checked?['Review addition · '+item.title+' · '+item.day+' · '+(select.value||'No time')]:[]
+  })
+  const update=addDraft(bar,list,'Review',()=>controls.flatMap(read=>read()))
+  list.addEventListener('change',update)
+  update()
+ }
+ const notes=document.querySelector('body > aside:last-of-type')
+ if(!notes)return
+ const lines=Array.from(notes.childNodes).filter(n=>n.nodeType===Node.TEXT_NODE)
+  .flatMap(n=>n.textContent.split('\n')).map(s=>s.trim()).filter(s=>s&&s!=='·')
+ const coverage=lines.pop()
+ const panel=document.createElement('div')
+ footer.before(panel)
+ const decisions=node('div',panel,'')
+ const extras=node('details',panel,'reviewExtras')
+ node('summary',extras,'','Other updates')
+ const questions=[]
+ for(const line of lines){
+  if(line.startsWith('Decision · '))questions.push(line.slice(11))
+  else if(line.startsWith('Change · ')){
+   const change=node('div',panel,'changeNote')
+   list.before(change)
+   node('span',change,'',line.slice(9))
+   const dismiss=node('button',change,'','×')
+   dismiss.setAttribute('aria-label','Dismiss update')
+   dismiss.onclick=()=>{
+    const read=change.parentNode===extras
+    if(read)list.before(change)
+    else extras.append(change)
+    change.className=read?'changeNote':'readNote'
+    dismiss.textContent=read?'×':'Restore'
+    dismiss.setAttribute('aria-label',read?'Dismiss update':'Restore update')
+    extras.hidden=extras.childElementCount===1
+   }
+  }else if(line.startsWith('Update · '))node('p',extras,'',line.slice(9))
+  else node('p',panel,'reviewCoverage',line)
+ }
+ extras.hidden=extras.childElementCount===1
+ if(questions.length){
+  const bar=node('div',decisions,'reviewTitle','Needs your decision')
+  const rows=questions.map(q=>{
+   const row=node('div',decisions,'decision')
+   node('span',row,'',q)
+   const options=['Yes','Skip'].map(value=>node('button',row,'',value))
+   for(const option of options){
+    option.setAttribute('aria-pressed','false')
+    option.onclick=()=>{
+     const selected=option.getAttribute('aria-pressed')==='true'
+     for(const b of options)b.setAttribute('aria-pressed',b===option&&!selected)
+     update()
+    }
+   }
+   return ()=>options.filter(b=>b.getAttribute('aria-pressed')==='true').map(b=>b.textContent+' · '+q)
+  })
+  const update=addDraft(bar,decisions,'Draft reply',()=>rows.flatMap(read=>read()))
+  update()
+ }
+ const links=Array.from(notes.querySelectorAll('a'))
+ if(links.length){
+  const sources=node('details',panel,'reviewExtras')
+  node('summary',sources,'','Sources · '+links.length)
+  for(const a of links)sources.append(a)
+ }
+ node('div',panel,'reviewCoverage',coverage)
+ notes.remove()
+})()
+</script>

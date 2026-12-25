@@ -1,0 +1,277 @@
+<!doctype html><html lang="en" data-host="preview"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Checklist · Compact review</title>
+<style>
+:root{color-scheme:light dark;--ink:var(--foreground,light-dark(#202126,#f1f2f5));--blue:light-dark(#006cc4,#33adff);--dim:color-mix(in srgb,var(--ink) 71%,transparent);--line:color-mix(in srgb,var(--ink) 14%,transparent);--wash:color-mix(in srgb,var(--blue) 10%,transparent);--soft:color-mix(in srgb,var(--ink) 6%,transparent)}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.4 var(--font-sans,system-ui);color:var(--ink);font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+header,.row,.line,.section,.ask,footer,.buttons,.suggest,.heading,summary,label{display:flex;align-items:center;gap:8px}
+header,footer,.line,.ask,.suggest{justify-content:space-between}
+header{margin:0 0 15px;flex-wrap:wrap}
+h1,h2,p{margin:0}h1{font-size:23px;font-weight:660;letter-spacing:-.04em}h1 span,.accent{color:var(--blue)}
+h2{font-size:13px;font-weight:650;white-space:nowrap}
+.section{margin:14px 0 5px}.rule{height:1px;background:var(--line);flex:1}
+small,.muted,footer,.reason{color:var(--dim);font-size:12px}
+small{white-space:nowrap}
+button,select,input,summary,label{cursor:pointer}button,select{border:0;background:none;color:inherit;font:inherit;border-radius:6px;padding:0}
+button{color:var(--blue);font-size:12.5px;font-weight:600;padding:4px 8px;min-height:26px}
+button:hover:not(:disabled),select:hover,summary:hover{background:var(--soft)}
+button:disabled{opacity:.55;cursor:default}
+button:focus-visible,select:focus-visible,summary:focus-visible,input:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+input,.square{width:16px;height:16px;flex:none;margin:0 2px 0 0;accent-color:#0074cc}
+.square,input{appearance:none;border:1.3px solid var(--dim);border-radius:4px}input:checked{border-color:var(--blue);background:var(--blue);display:grid;place-items:center}input:checked:after{content:'';width:7px;height:4px;transform:translateY(-1px) rotate(-45deg);border-left:2px solid var(--background,Canvas);border-bottom:2px solid var(--background,Canvas)}
+.row{min-height:31px}.grow{flex:1;min-width:0}
+time,select{font-size:12.5px;white-space:nowrap;color:var(--dim);padding:2px 5px;background:var(--soft);border-radius:5px}
+option{color:var(--ink);background:var(--background,Canvas)}
+.move{font-size:13px;border-left:2px solid var(--blue);padding-left:10px;margin:4px 0 6px 7px}
+.move b{font-weight:600}.move p{margin-top:3px;color:var(--dim)}
+.src{color:var(--dim);font-size:11px;white-space:nowrap;background:var(--soft);padding:2px 5px;border-radius:4px;margin-left:4px}
+#suggested{margin-top:10px}
+#suggested .section{margin:0 0 2px}
+.suggest{min-height:31px;gap:5px}
+.suggest label{font-size:13.5px;flex:1}
+.suggest select{padding:2px 1px;background:none;font-size:12px;max-width:100%}
+.chev{width:24px;min-height:24px;padding:2px;color:var(--dim);display:grid;place-items:center}
+svg{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;width:14px;height:14px;flex:none}
+[aria-expanded=true] svg,details[open] summary svg{transform:rotate(90deg)}
+.reason{margin:0 0 6px 26px}.primary{background:#0072c6;color:white;padding:3px 11px;min-width:56px}
+.primary:enabled:hover{background:#005b9f}.primary:disabled{background:var(--wash);color:var(--blue);opacity:.8}
+.ask{font-size:13.5px;min-height:39px}.ask+.ask{border-top:1px solid var(--line)}.buttons{gap:3px;flex:none}
+.buttons button{color:var(--dim)}.buttons button:first-child{background:var(--wash);color:var(--blue)}.buttons button[aria-pressed=true]{color:white;background:#076cba}
+details{border-top:1px solid var(--line);margin-top:8px;padding-top:5px}summary{list-style:none;font-size:13px;font-weight:580;min-height:30px}summary::-webkit-details-marker{display:none}
+details p{font-size:13px;margin:4px 0 7px 22px;color:var(--dim)}
+footer{font-size:11.5px;margin-top:7px;flex-wrap:wrap;gap:4px}
+#status:empty{display:none}#status{font-size:12.5px;color:var(--dim);margin-top:5px}.dot{width:7px;height:7px;background:var(--blue);border-radius:100%}
+@media(max-width:485px){h1{font-size:20px}header{margin-bottom:9px;gap:4px}header small{font-size:11px}.ask{padding:6px 0}.ask,.row{font-size:13px}.suggest label{font-size:13px}.suggest select{font-size:11px;padding:0;max-width:108px}.suggest{gap:2px;min-height:36px}.suggest label,.row{gap:6px}.buttons button{padding:4px 6px}.src{white-space:normal}time{font-size:11.5px}.chev{width:22px}}
+[hidden]{display:none!important}
+.calendar{display:inline-flex;align-items:center;gap:5px;color:var(--blue);font-size:12.5px;text-decoration:none;font-weight:550;padding:4px;white-space:nowrap}
+.calendar:hover{text-decoration:underline}.calendar svg{width:15px;height:15px}
+.move{display:flex;align-items:start;gap:4px}.move button{color:var(--dim);margin-left:auto;line-height:1;padding:4px 6px}
+.move button svg{width:16px;height:16px}
+#summary{display:flex;align-items:center;gap:6px;flex-wrap:wrap;color:var(--dim);font-size:12.5px}
+#summary button{padding:2px 5px}#answer{color:var(--dim);font-size:12.5px}#answer:not(:empty){margin:6px 0}
+#archive{margin-left:22px;font-size:13px;color:var(--dim)}
+.ask .buttons button[aria-pressed=false]{color:var(--dim);background:var(--soft)}
+.ask .buttons button{min-width:43px}
+#decisions .section{margin-bottom:1px}
+.primary{min-width:72px}
+@media(max-width:485px){.calendar{font-size:12px}#badge{font-size:11px}.ask .buttons button{min-height:36px}.move button{min-width:30px;min-height:30px}.primary{min-height:30px}}
+</style></head>
+<body><header><h1>Friday, <span>December 25</span></h1><a id="calendar" class="calendar" title="Google Calendar" href="https://calendar.google.com/calendar" target="_blank" rel="noopener noreferrer" aria-label="Open Google Calendar in a new tab"><svg viewBox="0 0 20 20"><rect x="2" y="4" width="16" height="14" rx="3"/><path d="M6 2v4M14 2v4M2 9h16M6 13h3"/></svg>Calendar ↗</a></header>
+<div id="linkStatus" role="status" class="muted"></div>
+<div class="section"><span class="dot"></span><h2>Today · Friday</h2><i class="rule"></i><small id="badge">Sample · Preview only</small></div>
+<div class="row"><span class="square"></span><span class="grow">Confirm Monday’s workshop</span><time>09:30 AM</time></div>
+<div id="added"></div>
+<div class="row"><span class="square"></span><span class="grow">Prepare for the project review</span><time>01:00 PM</time></div>
+<div class="move" id="debrief" hidden><div><b>Debrief moved to Tuesday, Dec 29</b> · <span style="white-space:nowrap">03:45–04:00 PM</span><p>Today’s 05:45 PM slot is free.</p></div><button id="dismiss" title="Mark as read and move to Other updates" aria-label="Dismiss debrief"><svg viewBox="0 0 16 16"><path d="m4 4 8 8m0-8-8 8"/></svg></button></div>
+<section id="suggested"></section>
+<div class="line"><div id="status" role="status"></div><div class="buttons"><button id="undo" hidden>Undo</button><button id="reload" hidden>Reload</button></div></div>
+<section id="decisions" hidden>
+<div class="section"><h2>Needs your decision</h2><i class="rule"></i><button id="submit" class="primary" disabled>Submit</button></div>
+<div class="ask" data-id="accept_debrief"><span>Accept the Tue, Dec 29 debrief at 03:45 PM and update the task?</span><span class="buttons"><button>Yes</button><button>Skip</button></span></div>
+<div class="ask" data-id="move_setup_chat"><span>Move the planning notes to the project folder?</span><span class="buttons"><button>Yes</button><button>Skip</button></span></div>
+</section>
+<div id="summary" hidden><span></span><button id="undoAnswers">Undo</button></div>
+<div id="answer" role="status"></div>
+<details><summary><svg viewBox="0 0 16 16"><path d="m6 3 5 5-5 5"/></svg><span id="updateTitle">Other updates · 2</span></summary>
+<div id="archive" hidden>Debrief moved to Tue, Dec 29 · 03:45–04:00 PM <button id="restore">Restore</button></div>
+<p><b>Sunday</b> · Check the room setup before Monday’s workshop. <span class="src">Workshop prep</span></p>
+<p><b>Report</b> · The weekly summary is ready for review. <span class="src">Daily report</span></p></details>
+<footer><span>08:00 AM ET · Mail and Calendar</span><span>Sample only · No actions sent</span></footer>
+<script>
+const $=id=>document.getElementById(id)
+const mcp=document.documentElement.dataset.host==='mcp'
+const sample={"canUndo":false,"tasks":[],"suggestions":[{"slots":["09:45-10:00","11:30-11:45"],"why":"The team needs a day to review the outline.","title":"Share the project outline","day":"2026-12-25"},{"slots":["10:05-10:10"],"why":"The loans expire tomorrow.","title":"Renew the library books","day":"2026-12-25"}],"revision":0}
+let info,previous,busy=false,seq=0
+const pending=new Map()
+function send(msg){parent.postMessage({jsonrpc:'2.0',...msg},'*')}
+function rpc(method,params){
+ return new Promise((resolve,reject)=>{
+  const id=++seq
+  const timer=setTimeout(()=>{pending.delete(id);reject(Error('Check sample'))},30000)
+  pending.set(id,msg=>{clearTimeout(timer);msg.error?reject(Error('Declined or failed')):resolve(msg.result)})
+  send({id,method,params})
+ })
+}
+function el(tag,parent,cls,text){
+ const node=document.createElement(tag)
+ if(cls)node.className=cls
+ if(text)node.textContent=text
+ parent.append(node);return node
+}
+function fmt(slot){
+ if(!slot)return 'No time'
+ const halves=slot.split('-').map(x=>{const [h,m]=x.split(':');return String((+h%12)||12).padStart(2,'0')+':'+m+(h<12?' AM':' PM')})
+ if(halves[0].slice(-2)===halves[1].slice(-2))halves[0]=halves[0].slice(0,-3)
+ return halves.join('–')
+}
+function render(state,note=''){
+ info=state
+ $('added').replaceChildren()
+ for(const task of state.tasks){
+  const row=el('div',$('added'),'row')
+  el('span',row,'square');el('span',row,'grow',task.title)
+  if(task.time)el('time',row,'',task.time.replace(/(\d+)(?= (?:AM|PM))/g,(digits,idx,s)=>s[idx-1]===':'?digits:digits+':00').replace(/(^|–)(\d):/g,'$10$2:').replace(/ (AM|PM)–(.*) \1$/,'–$2 $1'))
+ }
+ $('status').textContent=note
+ $('undo').hidden=!state.canUndo;$('reload').hidden=!mcp
+ const section=$('suggested');section.replaceChildren()
+ section.hidden=!state.suggestions.length
+ if(section.hidden)return
+ const heading=el('div',section,'section')
+ el('h2',heading,'accent','Suggested');el('i',heading,'rule')
+ const add=el('button',heading,'primary','Add')
+ add.id='apply';add.disabled=true
+ const rows=state.suggestions.map((task,i)=>{
+  const row=el('div',section,'suggest'),label=el('label',row)
+  const check=el('input',label);check.type='checkbox'
+  el('span',label,'',task.title)
+  const select=el('select',row);select.setAttribute('aria-label','Time for '+task.title)
+  for(const slot of [...task.slots,''])select.add(new Option(fmt(slot),slot))
+  const more=el('button',row,'chev');more.setAttribute('aria-label','Why suggest '+task.title+'?')
+  more.innerHTML='<svg viewBox="0 0 16 16"><path d="m6 3 5 5-5 5"/></svg>'
+  const reason=el('p',section,'reason',task.why);reason.hidden=true;reason.id='why'+i
+  more.setAttribute('aria-controls',reason.id);more.setAttribute('aria-expanded','false')
+  more.onclick=()=>{reason.hidden=!reason.hidden;more.setAttribute('aria-expanded',!reason.hidden)}
+  check.onchange=()=>{const n=choices().length;add.textContent=n?'Add '+n:'Add';add.disabled=!n}
+  return {check,select}
+ })
+ const choices=()=>rows.flatMap(({check,select},index)=>check.checked?[{index,slot:select.value}]:[])
+ add.onclick=()=>action('add_sample',choices())
+}
+function simulate(name,choices){
+ if(name==='undo_sample')return previous
+ previous=info
+ const tasks=choices.map(c=>({title:info.suggestions[c.index].title,time:c.slot?fmt(c.slot):''}))
+ return {tasks:info.tasks.concat(tasks),suggestions:info.suggestions.filter((_,i)=>!choices.some(c=>i===c.index)),canUndo:true,revision:info.revision+1}
+}
+async function action(name,choices=[]){
+ if(busy)return
+ busy=true;lockReview(true);$('suggested').inert=true;$('undo').disabled=true
+ try{
+  const read=name==='review_sample',adding=name==='add_sample'
+  let next
+  if(mcp){
+   $('status').textContent=read?'Reading sample…':'Waiting for confirmation…'
+   const args=read?{}:{revision:info.revision}
+   if(adding)args.choices=choices
+   const res=await rpc('tools/call',{name,arguments:args})
+   if(res.isError||!res.structuredContent)throw Error('Unverified')
+   next=res.structuredContent
+  }else next=simulate(name,choices)
+  if(read)showReview(next.review)
+  render(next,read?'':(adding?'Added '+choices.length:'Undone')+(mcp?' · Saved to sample list':' · Preview only'))
+ }catch{
+  $('status').textContent='Reload to verify your sample list before retrying.'
+  $('reload').hidden=false
+  $('suggested').querySelectorAll('button,input,select').forEach(c=>c.disabled=true)
+  $('undo').hidden=true
+ }finally{busy=false;lockReview(reviewBlocked);$('suggested').inert=false;$('undo').disabled=false}
+}
+$('undo').onclick=()=>action('undo_sample')
+$('reload').onclick=()=>action('review_sample')
+const prompts=Array.from(document.querySelectorAll('.ask'))
+let review={revision:0,read:false,answers:{},lastBatch:[]},reviewBlocked=false
+const draft={}
+function lockReview(locked){
+ for(const id of ['decisions','debrief','archive','summary'])$(id).inert=locked
+}
+function showReview(next){
+ if(!next)throw Error('Review unavailable')
+ review=next;reviewBlocked=false
+ $('debrief').hidden=next.read
+ $('archive').hidden=!next.read
+ $('updateTitle').textContent=next.read?'Other updates · 3  (includes debrief)':'Other updates · 2'
+ for(const row of prompts){
+  const key=row.dataset.id
+  row.hidden=!!next.answers[key]
+  if(row.hidden)delete draft[key]
+  const group=row.querySelector('.buttons')
+  group.setAttribute('role','group')
+  group.setAttribute('aria-label',row.firstElementChild.textContent)
+  for(const button of group.children){
+   const value=button.textContent.toLowerCase()
+   button.setAttribute('aria-pressed',draft[key]===value)
+   button.onclick=()=>{
+    if(draft[key]===value)delete draft[key]
+    else draft[key]=value
+    showReview(review)
+   }
+  }
+ }
+ const count=Object.keys(draft).length
+ $('submit').textContent=count?'Submit '+count:'Submit'
+ $('submit').disabled=!count
+ $('decisions').hidden=prompts.every(row=>row.hidden)
+ const yes=Object.values(next.answers).filter(x=>x==='yes').length
+ const skipped=Object.keys(next.answers).length-yes
+ $('summary').hidden=!(yes+skipped)
+ $('summary').querySelector('span').textContent=[yes&&yes+' yes',skipped&&skipped+' skipped'].filter(Boolean).join(' · ')+(mcp?' · Sample only':' · Preview only')
+ $('undoAnswers').hidden=!next.lastBatch.length
+ $('undoAnswers').setAttribute('aria-label','Undo latest decision submission')
+ $('answer').textContent=''
+}
+function previewReview(name,args){
+ const next={...review,answers:{...review.answers},revision:review.revision+1}
+ if(name==='submit_sample_decisions'){
+  Object.assign(next.answers,args.answers)
+  next.lastBatch=Object.keys(args.answers)
+ }else if(name==='undo_sample_decisions'){
+  next.lastBatch.forEach(key=>delete next.answers[key])
+  next.lastBatch=[]
+ }else next.read=args.read
+ return next
+}
+async function respond(name,fields={}){
+ if(busy||reviewBlocked)return
+ busy=true;lockReview(true)
+ $('suggested').inert=true;$('undo').disabled=true;$('reload').disabled=true
+ try{
+  const args={revision:review.revision,...fields}
+  let next
+  if(mcp){
+   $('answer').textContent='Waiting for confirmation…'
+   const res=await rpc('tools/call',{name,arguments:args})
+   next=res.structuredContent?.review
+   if(res.isError||next?.revision!==review.revision+1)throw Error('Unconfirmed')
+  }else next=previewReview(name,args)
+  showReview(next)
+  if(name==='mark_sample_debrief'){
+   const summary=document.querySelector('details summary')
+   if(next.read){summary.parentElement.open=false;summary.focus({preventScroll:true})}
+   else $('dismiss').focus({preventScroll:true})
+  }
+ }catch{
+  reviewBlocked=true;$('reload').hidden=false
+  $('answer').textContent='Change unconfirmed. Reload to check your answers. Unsubmitted choices stay selected.'
+ }finally{
+  busy=false;lockReview(reviewBlocked)
+  $('suggested').inert=false;$('undo').disabled=false;$('reload').disabled=false
+ }
+}
+$('submit').onclick=()=>respond('submit_sample_decisions',{answers:{...draft}})
+$('undoAnswers').onclick=()=>respond('undo_sample_decisions')
+$('dismiss').onclick=()=>respond('mark_sample_debrief',{read:true})
+$('restore').onclick=()=>respond('mark_sample_debrief',{read:false})
+if(mcp)$('calendar').onclick=async e=>{
+ e.preventDefault()
+ $('linkStatus').textContent=''
+ try{await rpc('ui/open-link',{url:$('calendar').href})}
+ catch{$('linkStatus').textContent='Open Google Calendar at https://calendar.google.com/calendar'}
+}
+if(!mcp){render(sample);showReview(review)}
+else{
+ $('badge').textContent='Demo · Separate sample list'
+ $('status').textContent='Opening sample…'
+ window.addEventListener('message',e=>{
+  if(e.source!==parent||e.data?.jsonrpc!=='2.0')return
+  const msg=e.data
+  if(msg.method==='ui/resource-teardown'){send({id:msg.id,result:{}});return}
+  const f=pending.get(msg.id);if(f&&!msg.method){pending.delete(msg.id);f(msg)}
+ })
+ rpc('ui/initialize',{appInfo:{name:'Checklist sample',version:'0.1.0'},appCapabilities:{},protocolVersion:'2026-01-26'}).then(()=>{
+  send({method:'ui/notifications/initialized',params:{}})
+  new ResizeObserver(()=>send({method:'ui/notifications/size-changed',params:{height:Math.ceil(document.body.getBoundingClientRect().height)+16}})).observe(document.body)
+  action('review_sample')
+ }).catch(()=>{$('status').textContent='Open this sample in a compatible MCP host.'})
+}
+</script></body></html>
