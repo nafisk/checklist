@@ -8,6 +8,8 @@ The goal is to use the same list across devices. Build the [iPhone and iPad app]
 
 [See the UI test screenshots](docs/ui-tests/README.md) for iPhone, iPad, Mac, Android and web.
 
+Planning the iPhone version with Google Tasks? Read the [implementation plan](docs/google-tasks-plan.md) or [connect a personal agent](docs/google-tasks-agent.md) to Google Tasks today. The existing app still uses local files or iCloud Drive.
+
 ## Get started
 
 You need macOS 14 or later, Swift 6 and the macOS SDK. The build uses Apple frameworks and signs the app locally.
