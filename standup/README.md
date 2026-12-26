@@ -1,13 +1,32 @@
 # Maintaining Checklist
 
-Run these commands from the repository root on a Mac. No third-party packages are required.
+## Install on Mac
+
+Use macOS 14 or later with Git, Swift 6 and the macOS SDK. The build uses Apple frameworks and signs the app locally. If you already have Checklist or Stand-up Checklist, follow [Updating the app](#updating-the-app) instead.
+
+For a first install, open Terminal in the folder where you keep projects and run the following commands.
+
+```sh
+git clone https://github.com/nafisk/checklist.git &&
+  cd checklist &&
+  mkdir -p "$HOME/Applications" &&
+  sh standup/build.sh "$HOME/Applications/Checklist.app" &&
+  open "$HOME/Applications/Checklist.app"
+```
+
+If you already cloned the repository, start with the `mkdir` command from the repository root. If the build says `Destination exists`, it stopped before replacing the installed app. Follow the [update steps](#updating-the-app).
+
+On first launch, choose **Start on this Mac** or **Choose a folder…**. If Checklist finds an existing list, it opens that list. [Add a task and put the widget on your desktop](../README.md#get-started).
+
+Run the remaining commands from the repository root.
 
 ## Build and test
 
 ```sh
-out="$(mktemp -d)/checklist"
-sh standup/verify.sh "$out"
-open "$out/wide.png"
+work="$(mktemp -d)" &&
+  out="$work/checklist" &&
+  sh standup/verify.sh "$out" &&
+  open "$out/wide.png"
 ```
 
 The output folder contains a signed local build, a test log and fifteen widget previews. The tests use fictional tasks in a temporary directory. They cover first launch, stale saves, rollover, duplicate clicks, editing and overflow in both widget sizes.
