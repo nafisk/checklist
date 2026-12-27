@@ -42,19 +42,21 @@ public final class TodayWidget extends AppWidgetProvider {
             String title = state.date.equals(Store.today()) ? "Today" : state.date;
             if(state.expired()) title="Expired · Open app";
             card.setTextViewText(R.id.title, title + (count>3 ? "   +" + (count-3) + " more" : "   ·   " + count));
+            java.util.List<Integer> agenda = state.agenda();
             for(int i=0;i<Math.min(3,count);i++) {
-                JSONObject row = state.rows.getJSONObject(i);
+                int index = agenda.get(i);
+                JSONObject row = state.rows.getJSONObject(index);
                 boolean done = row.getBoolean("done");
                 RemoteViews cell = new RemoteViews(context.getPackageName(), R.layout.task);
-                cell.setTextViewText(R.id.row,(done?"☑  ":"☐  ")+row.getString("title"));
+                cell.setTextViewText(R.id.row,(Store.isBreak(row)?"☕  ":done?"☑  ":"☐  ")+row.getString("title"));
                 cell.setTextColor(R.id.row,done?palette.accent:palette.ink);
                 android.net.Uri event=Appearance.destination(row);
                 cell.setTextViewText(R.id.time,Appearance.time(context,row)+(event==null?"":" ↗"));
                 cell.setTextColor(R.id.time,event==null?palette.muted:palette.accent);
                 if(event!=null)cell.setOnClickPendingIntent(R.id.time,PendingIntent.getActivity(context,100+i,
                     new Intent(Intent.ACTION_VIEW,event),PendingIntent.FLAG_IMMUTABLE));
-                Intent toggle = new Intent(context,TodayWidget.class).setAction(TOGGLE).putExtra("token",state.token).putExtra("row",i);
-                if (!state.expired()) cell.setOnClickPendingIntent(R.id.row, PendingIntent.getBroadcast(context,i,toggle,
+                Intent toggle = new Intent(context,TodayWidget.class).setAction(TOGGLE).putExtra("token",state.token).putExtra("row",index);
+                if (!state.expired() && !Store.isBreak(row)) cell.setOnClickPendingIntent(R.id.row, PendingIntent.getBroadcast(context,i,toggle,
                     PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_CANCEL_CURRENT));
                 card.addView(R.id.tasks,cell);
             }

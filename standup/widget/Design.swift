@@ -172,7 +172,7 @@ struct RowLayout {
         for group in model.groups.indices {
             for (index, item) in model.groups[group].enumerated() {
                 let day = days[group][index]
-                guard !item.done, item.event?.cancelled != true,
+                guard item.isBreak != true, !item.done, item.event?.cancelled != true,
                       item.event?.differs(from: item.time, day: day) != true,
                       let minutes = TaskClock.minutes(item.time)?.first,
                       let date = formatter.date(from: day + "T12:00:00Z"),
@@ -360,7 +360,7 @@ struct StandupView: View {
             .background(Circle().fill(accent.opacity(today ? 0.1 : 0))).contentShape(Rectangle())
         #if ORGANIZER_WIDGET
         return Link(destination: CaptureTarget(group: group, day: day).url) { plus }
-            .buttonStyle(.plain).accessibilityLabel("Add task to " + title + " " + day)
+            .buttonStyle(.plain).accessibilityLabel("Add task or break to " + title + " " + day)
         #else
         return plus
         #endif
@@ -387,7 +387,10 @@ struct StandupView: View {
         let progress = nested ? "" : family.map { ", \($0.done) of \($0.total) checkpoints complete. Toggle all." } ?? ""
         return HStack(spacing: 5) {
             let check = checkbox(done: item.done, partial: !nested && family?.partial == true, nested: nested)
-            if let destination = item.completionURL {
+            if item.isBreak == true {
+                Image(systemName: "cup.and.saucer").foregroundStyle(palette.muted)
+                    .frame(width: 22, height: 22).accessibilityLabel("Break")
+            } else if let destination = item.completionURL {
                 Link(destination: destination) { check }
                     .buttonStyle(.plain)
                     .accessibilityLabel((item.done ? "Reopen " : "Complete ") + context + item.title + progress)
@@ -402,7 +405,7 @@ struct StandupView: View {
                         .frame(width: wide ? 135 : 70, alignment: .leading).layoutPriority(2)
                 }
                 Text(verbatim: item.title).font(.system(size: nested ? 14 : wide ? Palette.body : 15))
-                    .foregroundStyle(item.done ? accent : palette.ink).minimumScaleFactor(wraps ? 0.92 : 1).layoutPriority(1)
+                    .foregroundStyle(item.isBreak == true ? palette.muted : item.done ? accent : palette.ink).minimumScaleFactor(wraps ? 0.92 : 1).layoutPriority(1)
             }.lineLimit(wraps ? 2 : 1).frame(maxWidth: .infinity, minHeight: 22, alignment: .leading).contentShape(Rectangle())
             if let url = item.editorURL {
                 Link(destination: url) { title }.buttonStyle(.plain).accessibilityLabel("Edit " + context + item.title)

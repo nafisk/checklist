@@ -19,6 +19,14 @@ Check off tasks from a native macOS widget that stays on your desktop after you 
 
 Widget missing? Open the installed app once, then [check the widget registration](standup/README.md#troubleshooting).
 
+## Plan a task or break
+
+Click **+** in the editor or on the Mac widget. Choose **Task** or **Break**. A task can be flexible, have just a start time, or run from start to end. A break needs both times. Leave its name blank to use **Break**. Times use New York time and end on the same day.
+
+Click a time to change it. For an untimed task, open **•••** and choose **Date and time**. A cup marks a break. It has no checkbox and stays on its original day when you start tomorrow.
+
+Update every app that reads your shared file before adding the first break. Older apps can read existing tasks but may reject a list containing breaks.
+
 ## Work with your assistant
 
 Open the project folder in Codex or Claude Code on your Mac. Try this prompt with the [agent guide](docs/agents.md) and [sample list](examples/brief.json).

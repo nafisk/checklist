@@ -6,6 +6,17 @@ import Foundation
             from: Data(contentsOf: URL(fileURLWithPath: "../design/contracts.json")))
         for pair in vectors["clocks"]! { precondition(TaskClock.label(pair[0]) == pair[1]) }
         for pair in vectors["links"]! { precondition((CalendarEvent.canonical(pair[0]) ?? "") == pair[1]) }
+        var agenda = SharedList(date: SharedList.today())
+        try agenda.add("Break", time: "09:30-09:45", isBreak: true)
+        try agenda.add("Break", time: "10:00-10:30")
+        agenda = try SharedList.read(agenda.encoded())
+        precondition(agenda.groups[1][0].isBreak && !agenda.groups[1][1].isBreak)
+        do { try agenda.toggle(agenda.groups[1][0].id); preconditionFailure() } catch ListIssue.invalid {}
+        for bad in ["", "09:00", "11:00-10:00", "11:00-11:00", "23:00-00:15"] {
+            do { try agenda.add("Invalid break", time: bad, isBreak: true); preconditionFailure() } catch ListIssue.invalid {}
+        }
+        try agenda.startLocalDay(now: SharedList.eastern.date(byAdding: .day, value: 1, to: Date())!)
+        precondition(agenda.groups[0].count == 1 && agenda.groups[0][0].isBreak && agenda.groups[1].count == 1)
         let dst = SharedList(date: "2026-03-08")
         _ = try SharedList.read(dst.encoded())
         precondition(SharedList.resolvedDay("Sun",group:2,base:"2026-03-07") == dst.date)

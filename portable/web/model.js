@@ -15,6 +15,7 @@ const Checklist = {
       if (!row || !row.id || !row.title || typeof row.done !== 'boolean' ||
           ![row.id,row.title,row.day,row.time].every(x=>typeof x === 'string') || ids.has(row.id))
         throw Error('Invalid task or duplicate ID.');
+      if (row.kind !== undefined && (row.kind !== 'break' || row.done)) throw Error('Invalid entry type.');
       ids.add(row.id);
     }
     return {base, rows:structuredClone(base.groups)};
@@ -23,7 +24,7 @@ const Checklist = {
     return !!title.trim() && [...title].length <= 500 && !/[\p{Cc}\p{Bidi_Control}\u2028\u2029]/u.test(title);
   },
   snapshot({base,rows}) {
-    return {date:base.date,tasks:rows[1].map(({title,time,done,day})=>({title,time,done,day}))};
+    return {date:base.date,tasks:rows[1].map(({title,time,done,day,kind})=>({title,time,done,day,...(kind?{kind}:{})}))};
   },
   changeCount({base, rows}) {
     return rows[1].filter((row,i)=>!row.id || row.done!==base.groups[1][i].done).length;
@@ -32,12 +33,13 @@ const Checklist = {
     if (base.date !== this.today()) throw Error('This list has expired. Export a fresh base.');
     const {version,selectionID,baseRevision,baseDigest,date} = base;
     const changes = [];
-    rows[1].forEach(({id,title,done,time},i)=>{
+    rows[1].forEach(({id,title,done,time,kind},i)=>{
+      if (kind==='break' && done) throw Error('Breaks cannot be completed.');
       if (id && done === base.groups[1][i].done) return;
       if (id) changes.push({op:'complete',id,done});
       else {
         if (!this.validTitle(title)) throw Error('Enter a single-line title up to 500 characters.');
-        changes.push({op:'add',title,done,time,day:date});
+        changes.push({op:'add',title,done,time,day:date,...(kind?{kind}:{})});
       }
     });
     if (!changes.length || changes.length > 250) throw Error('Make 1–250 changes to Today before saving.');

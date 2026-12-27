@@ -28,7 +28,7 @@ function expired() { return list && list.base.date!==Checklist.today(); }
 function refreshExpiry() {
   if (!list) return;
   const stale=expired();
-  $('title').disabled=stale;
+  for (const field of document.querySelectorAll('form input,form select')) field.disabled=stale;
   document.querySelector('form button').disabled=stale;
   $('save').textContent=stale?'Save snapshot':'Save proposal';
   if (stale) {
@@ -42,13 +42,15 @@ function render() {
   $('desk').hidden = !list;
   $('groups').replaceChildren();
   if (!list) return;
-  $('date').textContent = list.base.date + ' · ' + list.rows[1].filter(x=>x.done).length + ' of ' + list.rows[1].length + ' done';
+  $('date').textContent = list.base.date + ' · ' + list.rows[1].filter(x=>x.done).length + ' of ' + list.rows[1].filter(x=>x.kind!=='break').length + ' done';
   for (const i of [1,0,2]) {
     if (i!==1 && !list.rows[i].length) continue;
     const h = document.createElement('h3');
     h.textContent = ['Earlier · view only','Today','Upcoming · view only'][i];
     $('groups').append(h);
-    for (const row of list.rows[i]) {
+    const minute=row=>clockMinutes(row.time)?.[0]??1440;
+    const rows=i===1?[...list.rows[i]].sort((a,b)=>minute(a)-minute(b)):list.rows[i];
+    for (const row of rows) {
       const label = document.createElement('label');
       const input = document.createElement('input');
       input.type='checkbox'; input.checked=row.done; input.disabled=i!==1;
@@ -63,7 +65,10 @@ function render() {
       const url=calendarURL(row.event?.url);
       const value=eventLabel(row.time,url?row.event:null,$('zone').value==='local',row.effectiveDay??row.day);
       time.textContent = [i===1?'':row.day,value].filter(Boolean).join(' ') || (url?'Calendar':'');
-      label.append(input, row.title, time);
+      if(row.kind==='break'){
+        label.className='pause';
+        label.append('☕︎ ',row.title,time);
+      }else label.append(input, row.title, time);
       const line=document.createElement('div');
       line.className='line';
       line.append(label);
@@ -87,16 +92,32 @@ $('file').onchange=async event=>{
   try {
     const next=Checklist.load(JSON.parse(await file.text()));
     if (dirty && !confirm('Discard unsaved edits?')) return;
-    list=next; dirty=false; $('title').value=''; render();
+    list=next; dirty=false; clearEntry(); render();
   } catch (e) {note(e.message);}
 };
+function showEmptyTimes(){
+  for(const input of document.querySelectorAll('.clockField input'))input.classList.toggle('emptyTime',!input.value);
+}
+document.querySelector('form').addEventListener('input',showEmptyTimes);
+showEmptyTimes();
+function clearEntry(){
+  document.querySelector('form').reset();
+  showEmptyTimes();
+  $('kind').onchange();
+}
+$('kind').onchange=()=>{$('title').placeholder=$('kind').value==='break'?'Break (optional name)':'Add a task for today'};
 document.querySelector('form').onsubmit=event=>{
   event.preventDefault();
-  const title=$('title').value.trim();
+  const pause=$('kind').value==='break';
+  const title=$('title').value.trim()||(pause?'Break':'');
+  const start=$('start').value,end=$('end').value;
+  if(!start&&(pause||end))return note('Choose a start time.');
+  if(pause&&!end)return note('Choose an end time for the break.');
+  if(end&&end<=start)return note('End must be after start.');
   if (expired()) return refreshExpiry();
   if (!Checklist.validTitle(title)) return note('Use a single line of up to 500 characters.');
   if (Checklist.changeCount(list)>=250) return note('Save this batch before adding another task.');
-  list.rows[1].push({title,done:false,time:''}); $('title').value='';dirty=true;render();
+  list.rows[1].push({title,done:false,time:end?start+'-'+end:start,...(pause?{kind:'break'}:{})}); clearEntry();dirty=true;render();
 };
 $('save').onclick=()=>{
   try {
@@ -114,7 +135,7 @@ $('save').onclick=()=>{
 };
 $('clear').onclick=()=>{
   if (dirty && !confirm('Discard unsaved edits?')) return;
-  list=null;dirty=false;$('title').value='';render();note('List closed.');
+  list=null;dirty=false;clearEntry();render();note('List closed.');
 };
 window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=true;}});
 if ('serviceWorker' in navigator && location.protocol==='https:') navigator.serviceWorker.register('sw.js');

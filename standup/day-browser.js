@@ -89,10 +89,13 @@ window.dayBrowser = (function () {
   const scheduled=schedule().filter(item=>item.day===day).map(item=>item.row);
   const recorded=new Set(entries.map(e=>e.task[4]));
   const nested=new Set(entries.flatMap(e=>(e.task[5]||[]).map(s=>s.id)));
-  function row(section,name,done,time,child=false){
+  function row(section,name,done,time,child=false,isBreak=false){
    const line=make('div',section,'pastRow'+(child?' child':''));
-   const box=make('input',line);box.type='checkbox';box.checked=done;box.disabled=true;
-   box.setAttribute('aria-label',done?'Done':'Open');
+   if(isBreak)make('span',line,'breakIcon','☕︎');
+   else{
+    const box=make('input',line);box.type='checkbox';box.checked=done;box.disabled=true;
+    box.setAttribute('aria-label',done?'Done':'Open');
+   }
    make('span',line,'',name);
    if(time)make('small',line,'',time);
    return line;
@@ -101,9 +104,9 @@ window.dayBrowser = (function () {
    if(!items.length)return;
    const section=make('section',page);
    make('small',make('h2',section,'',name),'',right);
-   for(const {task:[text,done,,time,,steps=[]],movedTo,timestamp} of items){
+   for(const {task:[text,done,,time,,steps=[],kind],movedTo,timestamp} of items){
     const tag=movedTo?'→ '+label(asDay(movedTo)):clockLabel(time);
-    const line=row(section,text,done,tag);
+    const line=row(section,text,done,tag,false,kind==='break');
     if(timestamp&&!movedTo)line.title='Completed '+new Date(timestamp).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:'America/New_York'})+' ET';
     for(const step of steps)row(section,step.title,step.done,clockLabel(step.time||''),true);
    }

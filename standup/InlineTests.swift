@@ -127,7 +127,29 @@ final class InlineTests: NSObject, WKNavigationDelegate {
         document.querySelector('#undo').hidden=true;
         document.activeElement.blur();
         week.children[0].click();
-        return document.querySelectorAll('.list .row').length===8;
+        const today=sections[0], capture=today.querySelector('form');
+        today.querySelector('.add').click();
+        const [name,start,end]=capture.querySelectorAll('input');
+        capture.querySelector('select').value='break';
+        start.value='12:45';end.value='12:30';capture.requestSubmit();
+        if(capture.hidden||capture.querySelector('.entryError').hidden)throw Error('Backwards break accepted');
+        end.value='13:00';
+        for(const field of [start,end])field.dispatchEvent(new Event('input',{bubbles:true}));
+        if(capture.querySelector('.emptyTime'))throw Error('Entered time hidden');
+        capture.requestSubmit();
+        if(capture.querySelectorAll('.emptyTime').length!==2)throw Error('Time fields not reset');
+        const pause=today.querySelector('.breakRow');
+        if(!pause||pause.querySelector('input,.addStep,.upNext')||pause.querySelector('.when').textContent!=='12:45 PM–01:00 PM')throw Error('Break controls');
+        pause.querySelector('.when').click();
+        const picker=document.querySelector('.picker'), finish=picker.querySelectorAll('input[type=time]')[1];
+        finish.value='';finish.oninput();
+        if(!picker.querySelector('.apply').disabled)throw Error('Missing end accepted');
+        finish.value='13:05';finish.oninput();picker.querySelector('.apply').click();
+        if(!pause.querySelector('.when').textContent.endsWith('01:05 PM'))throw Error('Break resize');
+        today.querySelector('.add').click();
+        name.value='Draft the agenda';start.value='13:10';end.value='14:00';capture.requestSubmit();
+        if(today.querySelector('.row:last-child .when').textContent!=='01:10 PM–02:00 PM'||today.querySelectorAll('.breakRow').length!==1)throw Error('Timed task');
+        return document.querySelectorAll('.list .row').length===10;
         """
         webView.callAsyncJavaScript(script, arguments: [:], in: nil, in: .page) { result in
             guard (try? result.get() as? Bool) == true else { print(result); exit(1) }

@@ -29,7 +29,7 @@ work="$(mktemp -d)" &&
   open "$out/wide.png"
 ```
 
-The output folder contains a signed local build, a test log and sixteen widget previews. The tests use fictional tasks in a temporary directory. They cover first launch, stale saves, rollover, duplicate clicks, editing and overflow in both widget sizes.
+The output folder contains a signed local build, a test log and seventeen widget previews. The tests use fictional tasks in a temporary directory. They cover first launch, stale saves, rollover, duplicate clicks, editing and overflow in both widget sizes.
 
 For changes across clients, use [verify.sh](../verify.sh) at the repository root. These commands also run the generator drift check, browser model tests and local MCP tests. They need Python 3 and Node 18 or later.
 
@@ -108,7 +108,9 @@ Use `SharedList.read` to validate a saved list. Keep the original bytes until th
 
 The saved file keeps three groups in order (Earlier, Today and Upcoming). The Mac and HTML timelines show a selected date. **Show other dates** reveals the remaining sections. Viewing a date never advances the saved day. The widget fills today first, then future dates, then past tasks. The widget keeps its current page for each size in the disposable snapshot. Changing the saved day, list, Today count or layout resets those pages. A drag changes placement. Moving a top-level task between dated sections opens the calendar for confirmation. Checkpoints move directly to the receiving parent’s date and can be moved back with Undo. Setting a date changes the schedule. Checking a row changes only completion. New dates are YYYY-MM-DD in New York time, or empty for an unscheduled row. Resolve legacy weekdays against the saved date and section before carrying a task across days. A missing date in Upcoming stays unscheduled.
 
-A saved row has five fields, `[title, done, day, time, id]`. Only tasks with checkpoints append a sixth field, an array of `{id, title, done}` objects with an optional `time` string. Checkpoint IDs are unique across the list. A checkpoint inherits its parent’s day and moves with it. Dropping a task onto a parent preserves its ID, time and calendar link. With at least one checkpoint, the parent is complete exactly when every step is checked. This also applies when reading older lists. Changing parent completion sets every step, while a title or schedule edit preserves partial progress. Removing the last step keeps the current parent state. Widget snapshots flatten expanded rows so each checkbox has its own tap target. A collapsed parent carries the completed and total step counts. Only visible rows count toward Today’s page size.
+A saved task starts with `[title, done, day, time, id]`. A break uses `[title, false, day, time, id, [], "break"]`. It needs a same-day range and never counts toward completion or carries forward. A task named “Break” stays a task. Display exports omit the ID in both formats.
+
+Tasks with checkpoints append a sixth field, an array of `{id, title, done}` objects with an optional `time` string. Checkpoint IDs are unique across the list. A checkpoint inherits its parent’s day and moves with it. Dropping a task onto a parent preserves its ID, time and calendar link. With at least one checkpoint, the parent is complete exactly when every step is checked. This also applies when reading older lists. Changing parent completion sets every step, while a title or schedule edit preserves partial progress. Removing the last step keeps the current parent state. Widget snapshots flatten expanded rows so each checkbox has its own tap target. A collapsed parent carries the completed and total step counts. Only visible rows count toward Today’s page size.
 
 Keep private IDs and calendar URLs out of display exports. Unknown top-level keys cause a read error so a future field cannot disappear on save. A broken optional event is skipped without hiding its task.
 

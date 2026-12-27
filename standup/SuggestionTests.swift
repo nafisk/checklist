@@ -43,6 +43,12 @@ func testSuggestions(_ store: ChecklistStore) throws {
     scheduled.events?[meeting.id]?.cancelled = true
     let released = try staged.visible(scheduled, now:now)
     precondition(released[0].item.slots == row.slots)
+    scheduled.groups[1].append(TaskRow(title: "Walk", day: row.day, time: "11:45-12:00", isBreak: true))
+    let adjacent = try staged.visible(scheduled, now: now)
+    precondition(adjacent[0].item.slots == row.slots)
+    scheduled.groups[1][1].time = "11:45-12:15"
+    let duringBreak = try staged.visible(scheduled, now: now)
+    precondition(duringBreak[0].item.slots.isEmpty)
     let stale = try staged.visible(list, now: now.addingTimeInterval(7200))
     precondition(stale[0].item.slots.isEmpty)
     let nextDay = try staged.visible(list, now: now.addingTimeInterval(86400))
@@ -108,5 +114,17 @@ func testSuggestions(_ store: ChecklistStore) throws {
     updated.deleted.append(updated.groups[2].removeFirst().id)
     let suppressed = try ready.visible(updated, now: now)
     precondition(suppressed.isEmpty)
+    let pause = SuggestionRequest.Input(key: "walk", evidence: "gap", title: "Walk", day: row.day,
+                                        why: "Between meetings", slots: ["14:00-14:15"], kind: "break")
+    let pending = SuggestionRequest(base: ready.token(selection, approved, now), items: [pause])
+    _ = try store.stageSuggestions(pending, selection: selection, preview: false, now: now)
+    let breakToken = try store.suggestionQueue(selection).token(selection, approved, now)
+    func acceptPause(_ slot: String) throws -> Data {
+        try store.decide(.init(token: breakToken, action: "add", choices: [.init(index: 0, slot: slot)]),
+                         selection: selection, before: approved, now: now)
+    }
+    rejected { _ = try acceptPause("") }
+    let accepted = try SharedList.read(acceptPause("14:00-14:15"))
+    precondition(accepted.groups[1].last?.isBreak == true)
     print("PASS: suggestions, expiry, carry, duplicate suppression, overlapping slots, dismissal and manual edits")
 }

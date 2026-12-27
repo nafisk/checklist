@@ -26,7 +26,8 @@ enum Brief {
                     }
                 }
                 var fields: [Any] = [row.title, row.done, row.day, time]
-                if !row.checkpoints.isEmpty {
+                if row.isBreak { fields += [[], "break"] }
+                else if !row.checkpoints.isEmpty {
                     fields.append(row.checkpoints.map { step -> [String: Any] in
                         var item: [String: Any] = ["title": step.title, "done": step.done]
                         let raw = step.time ?? ""
@@ -60,10 +61,13 @@ enum Brief {
               groups.count == 3 else { throw InvalidState() }
 
         for row in groups.joined() {
-            guard (4...5).contains(row.count), let title = row[0] as? String, !title.isEmpty,
+            guard (4...6).contains(row.count), let title = row[0] as? String, !title.isEmpty,
                   let done = row[1] as? NSNumber, CFGetTypeID(done) == CFBooleanGetTypeID(),
                   row[2] is String, row[3] is String else { throw InvalidState() }
-            if row.count == 5 {
+            if row.count == 6 {
+                guard row[5] as? String == "break", !done.boolValue, (row[4] as? [Any])?.isEmpty == true,
+                      let time = row[3] as? String, TaskClock.validRange(time) else { throw InvalidState() }
+            } else if row.count == 5 {
                 guard let steps = row[4] as? [[String: Any]] else { throw InvalidState() }
                 for step in steps {
                     guard step.count == 2 || (step.count == 3 && step["time"] is String), let text = step["title"] as? String, !text.isEmpty,

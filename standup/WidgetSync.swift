@@ -137,7 +137,7 @@ func setCompletion(from url:URL) throws {
     var list = try SharedList.read(bytes)
     let snapshot = try Snapshot.filtered(list)
     for (section, rows) in snapshot.groups.enumerated() {
-        if let match = rows.first(where: { $0.token == token && $0.done != completed }),
+        if let match = rows.first(where: { $0.token == token && $0.isBreak != true && $0.done != completed }),
            let index = match.taskIndex {
             if let child = match.checkpointIndex {
                 list.groups[section][index].checkpoints[child].done = completed

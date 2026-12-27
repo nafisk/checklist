@@ -2,6 +2,14 @@
 
 These are captures from passing tests with fictional tasks. Open any image at full size. The tests check task state in code. These images are for visual review.
 
+## Tasks and breaks
+
+The iPhone 18 Pro simulator test adds a 15-minute break and checks that the one open task still counts as **0 of 1 done**. The Mac widget test places a break before a timed task. Only the task has a checkbox and can receive the next appointment highlight.
+
+| iPhone after adding a break | Mac widget |
+|---|---|
+| <img src="iphone-05-break.png" width="255" alt="An open task and a 15-minute break"> | ![Break and task with start and end times](breaks.png) |
+
 ## iPhone and iPad
 
 On an iPhone 17 and an 11-inch iPad Pro simulator running iOS 27.3, the test adds **Review project notes**, completes it, terminates Checklist, then launches it again. The checkmark should still be there. The test switches to Midnight before relaunch and checks that the theme and the checkmark both persist. After reopening the task, it switches back to System and checks that the original light or dark appearance returns.
@@ -27,7 +35,7 @@ The test captures the native dialogs before it simulates approval and restoratio
 
 ## Android and web
 
-On an Android 14 emulator, the test delivers the same widget action twice, then opens the app and checks that the task is still complete. This tests the handler and the app, leaving launcher placement for a manual check. WebKit loads the local page, checks one task, adds another and verifies the proposal. The angle brackets around `<b>Example</b>` should appear as typed.
+On an Android 14 emulator, the test delivers the same widget action twice, then opens the app and checks that the task is still complete. This tests the handler and the app, leaving launcher placement for a manual check. WebKit loads the local page, checks one task, adds another task and a break, then verifies the proposal. The angle brackets around `<b>Example</b>` should appear as typed.
 
 | Android app | Offline web page |
 |---|---|
@@ -94,7 +102,7 @@ Each day has one divider above its heading. This single-column example fits twel
 
 ![Monday through Thursday with one divider above every heading](weekdays.png)
 
-The inline preview uses a fictional Monday. The date strip selects one day at a time. Each suggestion keeps its explanation and suggested time together. The **+** beside **Plan · ET** starts a task for the selected date.
+The inline preview uses a fictional Monday. The date strip selects one day at a time. Each suggestion keeps its explanation and suggested time together. The **+** beside **Plan · ET** opens the task and break form for the selected date. The test rejects an end before the start, adds a break, edits its end and adds a timed task.
 
 ![Inline checklist with bulleted suggestions and separate dates](inline.png)
 

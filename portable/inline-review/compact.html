@@ -61,11 +61,13 @@ header .calendar:hover{text-decoration:underline}
    check.type='checkbox'
    row.querySelector('label').prepend(check)
    const item=items[i],meta=row.querySelector('.suggestionMeta')
+   const pause=item.kind==='break'
+   if(pause&&!item.slots.length)check.disabled=true
    const select=document.createElement('select')
    if(item.slots.length){
     meta.lastElementChild?.remove()
     select.setAttribute('aria-label','Time for '+item.title)
-    for(const slot of [...item.slots,''])select.add(new Option(slot?slot.split('-').map(clockLabel).join('–'):'No time',slot))
+    for(const slot of (pause?item.slots:[...item.slots,'']))select.add(new Option(slot?slot.split('-').map(clockLabel).join('–'):'No time',slot))
     meta.append(select)
    }
    const reason=row.nextElementSibling
@@ -78,7 +80,7 @@ header .calendar:hover{text-decoration:underline}
     toggle.textContent=reason.hidden?'›':'⌄'
     toggle.setAttribute('aria-expanded',String(!reason.hidden))
    }
-   return ()=>check.checked?['Review addition · '+item.title+' · '+item.day+' · '+(select.value||'No time')]:[]
+   return ()=>check.checked?[(pause?'Review break · ':'Review addition · ')+item.title+' · '+item.day+' · '+(select.value||'No time')]:[]
   })
   const update=addDraft(bar,list,'Review',()=>controls.flatMap(read=>read()))
   list.addEventListener('change',update)

@@ -45,6 +45,8 @@ These commands run without opening the editor or saving changes. If a render fai
 
 The three groups are past, today and upcoming, in that order. Each row starts with `[title, done, day, time]`. Use a Boolean for completion, a weekday or ISO date for the day, and an empty string for a missing day or time. All times use New York time. Omit private task IDs, revisions and deletion records.
 
+Use a start time such as `09:00` or a same-day range such as `09:00-10:30`. A break is a separate entry with no checkpoints and a required range. For example, a display row can be `["Lunch", false, "2026-12-21", "12:00-12:30", [], "break"]`. Preserve the final marker and leave breaks out of completion counts and carryover.
+
 A task with checkpoints has a fifth display field. Keep the steps attached to their parent when preparing a brief. Each step can include a `time` string and inherits its parent’s date. Preserve that time when it’s present.
 
 ```json
@@ -67,6 +69,15 @@ Open Checklist once to finish setup. The local CLI can prepare one pending propo
 Use the smallest change that describes the request. On Checklist 2.7 or later, to check a task send only `{"op":"complete","id":"task-1","done":true}`. Use `false` to reopen it. Replace the example ID with the alias from your current MCP draft or the ID from the private CLI base. This preserves the section, date, title, time and calendar link.
 
 Use `add` for a new task and `set` with an existing `id` for a full edit. Both require `title`, Boolean `done`, an absolute YYYY-MM-DD `day` and a `time` string, empty if unknown. The date places the row in Earlier, Today or Upcoming. The app assigns new IDs. Proposals cannot delete tasks.
+
+To add a break, include `"kind":"break"`. Keep that field when using `set` on an existing break. Use `done:false` and an end later than the start. Never send `complete` for a break. Keep the time free when suggesting work.
+
+```json
+[
+  {"op":"add","day":"2026-12-21","title":"Review notes","done":false,"time":"09:00-09:45"},
+  {"op":"add","kind":"break","day":"2026-12-21","title":"Walk","done":false,"time":"09:45-10:00"}
+]
+```
 
 Use 1–250 changes and at most 512,000 bytes per proposal. Keep the agent label within 60 characters, the title within 500 and time within 80. Use single-line text without control characters. For suggestions the limits are 200 for title, 240 for why, and 512 each for key and evidence.
 
@@ -120,4 +131,6 @@ The local calendar importer belongs to the user’s assistant. The public app do
 
 Use `--calendar-base` only for an explicit private transfer. A linked row includes an optional `event` object. Its `url` points to a Google Calendar event, `day` and `time` describe the calendar source in New York, and `cancelled` records a confirmed cancellation. Optional `start` and `end` are Unix seconds. Omit unknown instants. Keep these fields out of proposals. The Mac preserves the source when applying a task edit.
 
-The Mac rechecks offered slots against linked, timed events already saved in the checklist. Refresh availability from the authorized calendar before suggesting slots. Another booking can still arrive after the review. No calendar access is implied by a task link.
+For a suggested break, include `"kind":"break"` and at least one time slot. A break cannot be approved without a valid slot.
+
+The Mac rechecks offered slots against saved task ranges, breaks and linked calendar events. Refresh availability from the authorized calendar before suggesting slots. Another booking can still arrive after the review. No calendar access is implied by a task link.

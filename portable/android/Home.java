@@ -11,6 +11,48 @@ import java.nio.charset.StandardCharsets;
 
 public final class Home extends Activity {
     private EditText input;
+    private Button start, end;
+    private final String[] times = {"", ""};
+
+    private void chooseTime(int index) {
+        String value = times[index];
+        java.time.LocalTime initial = value.isEmpty() ? java.time.LocalTime.now(java.time.ZoneId.of("America/New_York"))
+            : java.time.LocalTime.parse(value);
+        if (index == 1 && value.isEmpty() && !times[0].isEmpty())
+            initial = java.time.LocalTime.parse(times[0]).plusMinutes(15);
+        TimePickerDialog picker = new TimePickerDialog(this, (view,h,m) -> {
+            times[index] = String.format(java.util.Locale.US,"%02d:%02d",h,m);
+            showTimes();
+        }, initial.getHour(),initial.getMinute(),false);
+        picker.setButton(DialogInterface.BUTTON_NEUTRAL,"Clear",(dialog,which)->{ times[index]=""; showTimes(); });
+        picker.show();
+    }
+
+    private void showTimes() {
+        start.setText(times[0].isEmpty() ? "Start · ET" : "Start " + Appearance.clock(times[0]));
+        end.setText(times[1].isEmpty() ? "End · ET" : "End " + Appearance.clock(times[1]));
+    }
+
+    private void addEntry(boolean pause) {
+        if(list == null || list.expired()) return;
+        String title = input.getText().toString().trim();
+        if (pause && title.isEmpty()) title="Break";
+        if (!Store.validTitle(title)) { message("Use one line of up to 500 characters."); return; }
+        if (times[0].isEmpty() && (pause || !times[1].isEmpty())) { message("Choose a start time."); return; }
+        if (pause && times[1].isEmpty()) { message("Choose an end time for the break."); return; }
+        if (!times[1].isEmpty() && times[1].compareTo(times[0])<=0) { message("End must be after start."); return; }
+        String time = times[1].isEmpty() ? times[0] : times[0]+"-"+times[1];
+        try {
+            JSONObject row=new JSONObject().put("title",title).put("done",false).put("time",time);
+            if(pause) row.put("kind","break");
+            list.rows.put(row);
+            list.save(this,list.token);
+            input.setText("");
+            times[0]=times[1]="";
+            showTimes();
+            render();
+        } catch(JSONException e) { failed(); }
+    }
     private Palette palette;
     private Button theme,zone;
     private LinearLayout page;
@@ -64,20 +106,18 @@ public final class Home extends Activity {
         page.addView(settings);
         input = new EditText(this);
         input.setSingleLine();
-        input.setHint("New task");
+        input.setHint("Task or optional break name");
         page.addView(input);
-        page.addView(action("Add task", v -> {
-            String title = input.getText().toString().trim();
-            if(list==null)return;
-            if(!Store.validTitle(title)){ message("Use one line of up to 500 characters."); return; }
-            if (list.expired()) { render(); return; }
-            try {
-                list.rows.put(new JSONObject().put("title",title).put("done",false).put("time",""));
-                list.save(this,list.token);
-                input.setText("");
-                render();
-            } catch(JSONException e) { failed(); }
-        }));
+        LinearLayout range = new LinearLayout(this), actions = new LinearLayout(this);
+        start = action("",v->chooseTime(0));
+        end = action("",v->chooseTime(1));
+        showTimes();
+        range.addView(start,new LinearLayout.LayoutParams(0,-2,1));
+        range.addView(end,new LinearLayout.LayoutParams(0,-2,1));
+        actions.addView(action("Add task",v->addEntry(false)),new LinearLayout.LayoutParams(0,-2,1));
+        actions.addView(action("Add break",v->addEntry(true)),new LinearLayout.LayoutParams(0,-2,1));
+        page.addView(range);
+        page.addView(actions);
         ScrollView scroll = new ScrollView(this);
         rows = new LinearLayout(this);
         rows.setOrientation(LinearLayout.VERTICAL);
@@ -129,9 +169,8 @@ public final class Home extends Activity {
             heading.setText((list.base==null?"Checklist":"Today · Mac copy")+"   "+list.date);
             input.setEnabled(!list.expired());
             if(list.expired()) heading.setText("Mac copy expired. Save a snapshot or open a fresh base.");
-            for(int i=0;i<list.rows.length();i++) {
-                final int index = i;
-                JSONObject item = list.rows.getJSONObject(i);
+            for(int index : list.agenda()) {
+                JSONObject item = list.rows.getJSONObject(index);
                 CheckBox box = new CheckBox(this);
                 box.setTextSize(Palette.body);
                 box.setButtonTintList(android.content.res.ColorStateList.valueOf(palette.accent));
@@ -144,7 +183,13 @@ public final class Home extends Activity {
                 });
                 LinearLayout line=new LinearLayout(this);
                 line.setGravity(android.view.Gravity.CENTER_VERTICAL);
-                line.addView(box,new LinearLayout.LayoutParams(0,-2,1));
+                if (Store.isBreak(item)) {
+                    TextView pause = new TextView(this);
+                    pause.setText("☕  " + item.getString("title"));
+                    pause.setTextSize(Palette.body);
+                    pause.setTextColor(palette.muted);
+                    line.addView(pause,new LinearLayout.LayoutParams(0,-2,1));
+                } else line.addView(box,new LinearLayout.LayoutParams(0,-2,1));
                 TextView time=new TextView(this);
                 time.setTextSize(Palette.detail);time.setTextColor(palette.muted);
                 android.net.Uri event=Appearance.destination(item);

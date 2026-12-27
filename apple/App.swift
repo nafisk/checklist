@@ -22,6 +22,23 @@ struct ChecklistView: View {
 
     @State private var state: MobileState?
     @State private var draft = ""
+    @State private var isBreak = false
+    @State private var timing = 0
+    @State private var start = suggestedStart
+    @State private var end = suggestedStart.addingTimeInterval(900)
+
+    private static var suggestedStart: Date {
+        let now = Date(), calendar = SharedList.eastern
+        let latest = calendar.date(bySettingHour: 23, minute: 44, second: 0, of: now) ?? now
+        return min(now, latest)
+    }
+
+    private var entryTime: String {
+        if isBreak || timing == 2 { return TaskClock.easternTime(start) + "-" + TaskClock.easternTime(end) }
+        return timing == 1 ? TaskClock.easternTime(start) : ""
+    }
+    private var invalidRange: Bool { (isBreak || timing == 2) && !TaskClock.validRange(entryTime) }
+
     @State private var problem: String?
     @State private var refreshGate = RefreshGate()
     private var busy: Bool { refreshGate.busy }
@@ -37,7 +54,13 @@ struct ChecklistView: View {
         }
         do {
             state = try await Task.detached { try action(MobileStore.shared()) }.value
-            if clear { draft = "" }
+            if clear {
+                draft = ""
+                isBreak = false
+                timing = 0
+                start = Self.suggestedStart
+                end = start.addingTimeInterval(900)
+            }
             problem = nil
             WidgetCenter.shared.reloadAllTimelines()
         } catch {
@@ -51,8 +74,10 @@ struct ChecklistView: View {
     }
 
     private func add(_ token: UUID) {
-        let title = draft
-        Task { await update(clear: true) { try $0.edit(token: token) { try $0.add(title) } } }
+        guard !invalidRange else { return }
+        let pause = isBreak, time = entryTime
+        let title = pause && draft.trimmingCharacters(in: .whitespaces).isEmpty ? "Break" : draft
+        Task { await update(clear: true) { try $0.edit(token: token) { try $0.add(title, time: time, isBreak: pause) } } }
     }
 
     private func task(_ row: TaskRow, group: Int, state: MobileState, list: SharedList, parentDay: String? = nil) -> some View {
@@ -61,16 +86,21 @@ struct ChecklistView: View {
         let clock = event?.label(for: row.time, day: day, local: appearance.localEvents) ?? TaskClock.label(row.time)
         let subtitle = [group == 1 ? "" : row.day, clock].filter { !$0.isEmpty }.joined(separator: " ")
         return HStack(spacing: Palette.spacing) {
-            Button {
-                Task { await update { try $0.edit(token: state.token) { try $0.toggle(row.id) } } }
-            } label: {
-                HStack(spacing: Palette.spacing) {
-                    Image(systemName: row.done ? "checkmark.square.fill" : "square")
-                        .font(.title3).foregroundStyle(row.done ? palette.accent : palette.muted)
-                    Text(row.title).foregroundStyle(row.done ? palette.accent : palette.ink)
-                    Spacer(minLength: 0)
-                }.contentShape(Rectangle())
-            }.buttonStyle(.plain).accessibilityLabel(row.title).accessibilityValue(row.done ? "Done" : "Open")
+            if row.isBreak {
+                Label(row.title, systemImage: "cup.and.saucer").foregroundStyle(palette.muted)
+                Spacer(minLength: 0)
+            } else {
+                Button {
+                    Task { await update { try $0.edit(token: state.token) { try $0.toggle(row.id) } } }
+                } label: {
+                    HStack(spacing: Palette.spacing) {
+                        Image(systemName: row.done ? "checkmark.square.fill" : "square")
+                            .font(.title3).foregroundStyle(row.done ? palette.accent : palette.muted)
+                        Text(row.title).foregroundStyle(row.done ? palette.accent : palette.ink)
+                        Spacer(minLength: 0)
+                    }.contentShape(Rectangle())
+                }.buttonStyle(.plain).accessibilityLabel(row.title).accessibilityValue(row.done ? "Done" : "Open")
+            }
             if let event, let url = event.destination {
                 Link(destination: url) {
                     HStack(spacing: 3) {
@@ -94,7 +124,7 @@ struct ChecklistView: View {
                     }
                 }
                 if let state, let list = try? state.list {
-                    let today = list.groups[1]
+                    let today = list.groups[1].filter { !$0.isBreak }
                     let current = list.date == SharedList.today()
                     if !current && state.bookmark == nil && list.date < SharedList.today() {
                         Button("Start today and carry unfinished tasks") {
@@ -102,14 +132,34 @@ struct ChecklistView: View {
                         }
                     }
                     Section {
+                        Picker("Entry type", selection: $isBreak) {
+                            Text("Task").tag(false)
+                            Text("Break").tag(true)
+                        }.pickerStyle(.segmented)
+                        if !isBreak {
+                            Picker("Time", selection: $timing) {
+                                Text("Flexible").tag(0)
+                                Text("Start only").tag(1)
+                                Text("Start and end").tag(2)
+                            }
+                        }
+                        if isBreak || timing > 0 {
+                            DatePicker("Start · ET", selection: $start, displayedComponents: .hourAndMinute)
+                                .environment(\.timeZone, SharedList.eastern.timeZone)
+                        }
+                        if isBreak || timing == 2 {
+                            DatePicker("End · ET", selection: $end, displayedComponents: .hourAndMinute)
+                                .environment(\.timeZone, SharedList.eastern.timeZone)
+                            if invalidRange { Text("End must be after start.").foregroundStyle(.red) }
+                        }
                         HStack {
-                            TextField("Add a task for today", text: $draft)
+                            TextField(isBreak ? "Break (optional name)" : "Add a task for today", text: $draft)
                                 .accessibilityIdentifier("capture")
                                 .onSubmit { add(state.token) }
                             Button { add(state.token) } label: {
                                 Image(systemName: "plus.circle.fill").font(.title2)
-                            }.accessibilityLabel("Add task")
-                                .disabled(draft.trimmingCharacters(in: .whitespaces).isEmpty)
+                            }.accessibilityLabel(isBreak ? "Add break" : "Add task")
+                                .disabled(invalidRange || (!isBreak && draft.trimmingCharacters(in: .whitespaces).isEmpty))
                         }
                     } header: {
                         HStack {
@@ -125,7 +175,7 @@ struct ChecklistView: View {
                         if group == 1 || !list.groups[group].isEmpty {
                             Section(["Earlier", current ? "Today" : "Saved day", "Upcoming"][group]) {
                                 if list.groups[group].isEmpty { Text("No tasks").foregroundStyle(.secondary) }
-                                ForEach(list.groups[group]) { row in
+                                ForEach(group == 1 ? list.agenda : list.groups[group]) { row in
                                     task(row, group: group, state: state, list: list)
                                     ForEach(row.checkpoints) { step in
                                         task(step.displayRow, group: group, state: state, list: list, parentDay: row.day)

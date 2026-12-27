@@ -52,6 +52,11 @@ final class ChecklistUITests: XCTestCase {
         verify("Done", "03-after-relaunch")
         row.tap()
         verify("Open", "04-reopened")
+        app.buttons["Break"].tap()
+        app.buttons["Add break"].tap()
+        XCTAssertTrue(app.staticTexts["Break"].waitForExistence(timeout: 6))
+        XCTAssertTrue(app.staticTexts["0 of 1 done"].exists)
+        verify("Open", "05-break")
         if system == "System (Dark)" { chooseTheme("Daylight", expected: "Daylight") }
         chooseTheme("System", expected: system)
     }
