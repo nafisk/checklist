@@ -1,5 +1,7 @@
 # Use Checklist with an agent
 
+For Google Tasks, use the [personal agent setup and chat approval instructions](google-tasks-agent.md). The rest of this guide covers the existing Mac file workflow.
+
 An agent can read a snapshot, suggest a plan and produce a standalone HTML file. You decide what goes on the saved list. The app doesn’t need to run in the background.
 
 ## Try a fictional brief

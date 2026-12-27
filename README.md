@@ -10,6 +10,8 @@ Check off tasks from a native macOS widget that stays on your desktop after you 
 
 **iPhone or iPad** · [Set up the app and Today widget in Xcode](apple/README.md). You can keep a separate list on the device or [share a private iCloud Drive folder](apple/README.md#use-the-same-list-on-your-mac-and-phone). Let changes sync before editing on another device.
 
+Planning the iPhone version with Google Tasks? Read the [implementation plan](docs/google-tasks-plan.md) or [connect a personal agent](docs/google-tasks-agent.md) to Google Tasks today. The existing app still uses local files or iCloud Drive.
+
 ## Get started
 
 1. Open Checklist and choose **Start on this Mac**. Returning users go straight to their list.
