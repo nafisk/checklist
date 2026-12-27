@@ -25,25 +25,32 @@ final class Appearance {
     }
 
     private static final Pattern CLOCK = Pattern.compile("(\\d{1,2})(?::([0-5]\\d))?\\s*(AM|PM)?");
-    static String clock(String raw) {
+    static int[] minutes(String raw) {
         String[] parts = raw.trim().toUpperCase(Locale.US).split("\\s*[-–—]\\s*",-1);
-        if(parts.length>2)return raw;
+        if(parts.length>2)return null;
         String suffix=null;
         int[] times=new int[parts.length];
         for(int i=parts.length-1;i>=0;i--) {
             Matcher m=CLOCK.matcher(parts[i]);
-            if(!m.matches())return raw;
+            if(!m.matches())return null;
             int hour=Integer.parseInt(m.group(1));
             int minute=m.group(2)==null ? 0 : Integer.parseInt(m.group(2));
             boolean inferred=m.group(3)==null && suffix!=null;
             if(m.group(3)!=null)suffix=m.group(3);
             if(suffix!=null) {
-                if(hour<1 || hour>12)return raw;
+                if(hour<1 || hour>12)return null;
                 hour=hour%12+(suffix.equals("PM")?12:0);
-            } else if(m.group(2)==null || hour>23)return raw;
+            } else if(m.group(2)==null || hour>23)return null;
             times[i]=hour*60+minute;
             if(inferred && times[i]>times[1])times[i]=(times[i]+720)%1440;
         }
+        return times;
+    }
+
+    static String clock(String raw) {
+        int[] times = minutes(raw);
+        if (times == null) return raw;
+        String[] parts = new String[times.length];
         for(int i=0;i<times.length;i++)parts[i]=label(LocalTime.of(times[i]/60,times[i]%60));
         return String.join("–",parts);
     }

@@ -9,7 +9,17 @@ button,input{font:inherit;border:1px solid var(--line);border-radius:11px;paddin
 button,summary,label{cursor:pointer}
 button:hover{border-color:var(--blue)}
 form button,#save{color:white;background:#006bc0}
+form{flex-wrap:wrap}
 #title{flex:1;min-width:0}
+.times{display:flex;gap:10px;align-items:center;flex:1 1 100%;min-width:0}
+.times label{font-size:.85rem;flex-direction:column;gap:3px;align-items:start;min-width:0}
+.clockField{display:grid;min-width:0}
+.clockField>input{grid-area:1/1}
+.clockField:has(>input.emptyTime:not(:focus))::after{content:"Set time";pointer-events:none;grid-area:1/1;display:grid;place-items:center;border:1px solid var(--border);border-radius:6px;color:var(--muted-foreground);font-size:13px}
+.clockField>input.emptyTime:not(:focus){opacity:0}
+.times input{box-sizing:border-box;width:100%;min-width:0;padding:6px}
+.times button{align-self:end;margin-bottom:8px}
+.line .pause{color:var(--muted-foreground);cursor:default}
 label{padding:8px 0;overflow-wrap:anywhere}
 input[type=checkbox]{width:21px;height:21px;flex-shrink:0;accent-color:var(--blue)}
 label:has(:checked){color:var(--blue)}

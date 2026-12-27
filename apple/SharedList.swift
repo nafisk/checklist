@@ -31,6 +31,7 @@ struct TaskRow: Codable, Identifiable, Equatable, Sendable {
     private(set) var done: Bool
     var day: String
     var time: String
+    let isBreak: Bool
     var checkpoints = [Checkpoint]() {
         didSet { syncParent() }
     }
@@ -41,7 +42,7 @@ struct TaskRow: Codable, Identifiable, Equatable, Sendable {
     }
 
     mutating func setDone(_ value: Bool) {
-        guard done != value else { return }
+        guard !isBreak, done != value else { return }
         done = value
         if !checkpoints.isEmpty {
             checkpoints = checkpoints.map { step in
@@ -52,7 +53,8 @@ struct TaskRow: Codable, Identifiable, Equatable, Sendable {
         }
     }
 
-    init(title: String, day: String, done: Bool = false, time: String = "", id: String = UUID().uuidString) {
+    init(title: String, day: String, done: Bool = false, time: String = "", id: String = UUID().uuidString, isBreak: Bool = false) {
+        self.isBreak = isBreak
         self.id = id
         self.title = title
         self.day = day
@@ -68,6 +70,11 @@ struct TaskRow: Codable, Identifiable, Equatable, Sendable {
         time = try row.decode(String.self)
         id = try row.decode(String.self)
         if !row.isAtEnd { checkpoints = try row.decode([Checkpoint].self) }
+        isBreak = !row.isAtEnd
+        if isBreak {
+            guard try row.decode(String.self) == "break", !done, checkpoints.isEmpty,
+                  TaskClock.validRange(time) else { throw ListIssue.invalid }
+        }
         guard checkpoints.allSatisfy({ !$0.id.isEmpty && !$0.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }),
               row.isAtEnd, !title.isEmpty, !id.isEmpty else { throw ListIssue.invalid }
         // Earlier versions saved the parent and children independently.
@@ -81,7 +88,8 @@ struct TaskRow: Codable, Identifiable, Equatable, Sendable {
         try row.encode(day)
         try row.encode(time)
         try row.encode(id)
-        if !checkpoints.isEmpty { try row.encode(checkpoints) }
+        if !checkpoints.isEmpty || isBreak { try row.encode(checkpoints) }
+        if isBreak { try row.encode("break") }
     }
 }
 
@@ -131,6 +139,10 @@ struct SharedList: Codable, Sendable {
         return f.string(from: now)
     }
 
+    var agenda: [TaskRow] {
+        groups[1].sorted { (TaskClock.minutes($0.time)?.first ?? 1440) < (TaskClock.minutes($1.time)?.first ?? 1440) }
+    }
+
     var activeIDs: [String] { groups.joined().flatMap { [$0.id] + $0.checkpoints.map(\.id) } }
 
     static func read(_ data: Data) throws -> Self {
@@ -150,7 +162,7 @@ struct SharedList: Codable, Sendable {
               list.groups.count == 3, list.revision >= 0, list.revision < Int.max,
               Set(ids).count == ids.count else { throw ListIssue.invalid }
         if let entries = sources as? [String: Any] {
-            let current = Set(list.activeIDs)
+            let current = Set(list.activeIDs).subtracting(list.groups.joined().filter(\.isBreak).map(\.id))
             var events = [String: CalendarEvent]()
             for (id, source) in entries where current.contains(id) {
                 guard let object = source as? [String: Any],
@@ -164,7 +176,9 @@ struct SharedList: Codable, Sendable {
         return list
     }
 
-    mutating func add(_ title: String) throws {
+    mutating func add(_ title: String, time: String = "", isBreak: Bool = false) throws {
+        guard TaskClock.validRange(time) || (!isBreak && (time.isEmpty || TaskClock.minutes(time)?.count == 1))
+        else { throw ListIssue.invalid }
         let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, trimmed.count <= 500,
               !trimmed.unicodeScalars.contains(where: {
@@ -174,7 +188,7 @@ struct SharedList: Codable, Sendable {
             guard groups.joined().isEmpty else { throw ListIssue.rollover }
             date = Self.today()
         }
-        groups[1].append(TaskRow(title: trimmed, day: date))
+        groups[1].append(TaskRow(title: trimmed, day: date, time: time, isBreak: isBreak))
     }
 
     mutating func startLocalDay(now: Date = Date()) throws {
@@ -187,7 +201,7 @@ struct SharedList: Codable, Sendable {
                 if !row.day.isEmpty { row.day = day }
                 if day > today || (day.isEmpty && section == 2) {
                     updated[2].append(row)
-                } else if day == today || !row.done {
+                } else if day == today || (!row.done && !row.isBreak) {
                     row.day = today
                     updated[1].append(row)
                 } else {
@@ -204,6 +218,7 @@ struct SharedList: Codable, Sendable {
         for i in groups.indices {
             for j in groups[i].indices {
                 if groups[i][j].id == id {
+                    guard !groups[i][j].isBreak else { throw ListIssue.invalid }
                     groups[i][j].setDone(!groups[i][j].done)
                     return
                 }
@@ -339,6 +354,16 @@ struct CalendarEvent: Codable, Equatable, Sendable {
 }
 
 enum TaskClock {
+    static func easternTime(_ date: Date) -> String {
+        let cal = SharedList.eastern
+        return String(format: "%02d:%02d", cal.component(.hour, from: date), cal.component(.minute, from: date))
+    }
+
+    static func validRange(_ raw: String) -> Bool {
+        guard let ends = minutes(raw), ends.count == 2 else { return false }
+        return ends[0] < ends[1]
+    }
+
     static func minutes(_ raw: String) -> [Int]? {
         let parts = raw.uppercased().components(separatedBy: CharacterSet(charactersIn: "-–—"))
             .map { $0.trimmingCharacters(in: .whitespaces) }

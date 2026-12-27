@@ -33,6 +33,7 @@ struct Proposal {
             try tasks.map { task -> [String: Any] in
                 var row: [String: Any] = ["id": task.id, "title": task.title, "done": task.done,
                                           "day": task.day, "time": task.time]
+                if task.isBreak { row["kind"] = "break" }
                 if includeEvents, let event = list.events?[task.id] {
                     row["event"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(event))
                     row["effectiveDay"] = SharedList.resolvedDay(task.day, group: section, base: list.date)
@@ -73,6 +74,7 @@ struct Proposal {
         else { throw ProposalError.stale }
         agent = try Self.text(input["agent"], limit: 60)
         let ids = Set(list.groups.joined().map(\.id))
+        let breaks = Set(list.groups.joined().filter(\.isBreak).map(\.id))
         var modified = [String: TaskRow]()
         var completions = [String: Bool]()
         var additions = [TaskRow]()
@@ -84,14 +86,16 @@ struct Proposal {
             // A checkbox never supplies a replacement date, section, title or event.
             if edit["op"] as? String == "complete" {
                 guard Set(edit.keys) == ["op", "id", "done"], let id = edit["id"] as? String,
-                      ids.contains(id), completions[id] == nil, modified[id] == nil,
+                      ids.contains(id), !breaks.contains(id), completions[id] == nil, modified[id] == nil,
                       let done = edit["done"] as? NSNumber, CFGetTypeID(done) == CFBooleanGetTypeID()
                 else { throw ProposalError.invalid }
                 completions[id] = done.boolValue
                 continue
             }
             let adding = edit["op"] as? String == "add"
-            let fields: Set<String> = ["op","title","done","day","time"]
+            let isBreak = edit["kind"] as? String == "break"
+            var fields: Set<String> = ["op","title","done","day","time"]
+            if isBreak { fields.insert("kind") }
             guard adding || edit["op"] as? String == "set",
                   Set(edit.keys) == (adding ? fields : fields.union(["id"])),
                   let done = edit["done"] as? NSNumber, CFGetTypeID(done) == CFBooleanGetTypeID(),
@@ -100,12 +104,17 @@ struct Proposal {
             else { throw ProposalError.invalid }
             let title = try Self.text(edit["title"], limit: 500)
             let time = try Self.text(edit["time"], limit: 80, allowEmpty: true)
+            if isBreak {
+                guard !done.boolValue, TaskClock.validRange(time) else { throw ProposalError.invalid }
+            } else if let ends = TaskClock.minutes(time), ends.count == 2, ends[1] <= ends[0] {
+                throw ProposalError.invalid
+            }
             if adding {
-                additions.append(TaskRow(title: title, day: day, done: done.boolValue, time: time))
+                additions.append(TaskRow(title: title, day: day, done: done.boolValue, time: time, isBreak: isBreak))
             } else {
-                guard let id = edit["id"] as? String, ids.contains(id),
+                guard let id = edit["id"] as? String, ids.contains(id), breaks.contains(id) == isBreak,
                       modified[id] == nil, completions[id] == nil else { throw ProposalError.invalid }
-                modified[id] = TaskRow(title: title, day: day, done: done.boolValue, time: time, id: id)
+                modified[id] = TaskRow(title: title, day: day, done: done.boolValue, time: time, id: id, isBreak: isBreak)
             }
         }
         guard list.date == date || modified.count == ids.count else { throw ProposalError.rollover }
@@ -145,7 +154,7 @@ func differences(_ before: Data, _ after: Data) throws -> [String] {
         list.groups.enumerated().flatMap { index, group in
             group.flatMap { row -> [(String, [String])] in
                 let section = ["Earlier", "Today", "Upcoming"][index]
-                let task = (row.id, [section, row.done ? "Done" : "Open", "“" + row.title + "”", row.day, row.time])
+                let task = (row.id, [section, row.isBreak ? "Break" : row.done ? "Done" : "Open", "“" + row.title + "”", row.day, row.time])
                 return [task] + row.checkpoints.map { step in
                     (step.id, ["Checkpoint · " + row.title, step.done ? "Done" : "Open", "“" + step.title + "”", row.day, step.time ?? ""])
                 }

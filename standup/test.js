@@ -171,6 +171,12 @@ for(const [raw,begin,end] of [['11–12 AM','23:00','00:00'],['2','',''],['0 AM'
 data.previewDate='2026-12-19';updateDay();
 check(layoutPicker.value==='single','timeline is the default');
 const oldGroups=state().groups;
+const pause=['Lunch',false,date,'12:00-12:30','lunch',[],'break'];
+loadRows([[],[pause],[]]);updateDay();applyLayout();
+check(JSON.stringify(state().groups[1])===JSON.stringify([pause]),'preserve break type and range');
+check(!lists[1].querySelector('input,.upNext,.addStep'),'break has no task actions');
+const breakPlan=rollPlan(state(),'2026-12-20');
+check(!breakPlan[0].reviewable&&breakPlan[0].destination===0,'past breaks stay in history');
 const dayRows=[['Errands',false,'','','float'],['Review',false,'','5 PM','late'],['Call',false,'','8 AM','early'],['Lunch',false,'','12 PM','noon']];
 loadRows([[],dayRows,[]]);updateDay();applyLayout();
 const [floating,late,early,noon]=lists[1].children;

@@ -26,6 +26,8 @@ final class Store {
         return new Store(new JSONObject().put("token","empty").put("date",today()).put("rows",new JSONArray()));
     }
 
+    static boolean isBreak(JSONObject row) { return "break".equals(row.optString("kind")); }
+
     static boolean validTitle(String value) {
         return !value.trim().isEmpty() && value.codePointCount(0,value.length())<=500 &&
             value.codePoints().noneMatch(c -> Character.isISOControl(c) || c==0x061c || c==0x200e || c==0x200f
@@ -56,7 +58,7 @@ final class Store {
                 if(url==null)item.remove("event");
                 else item.getJSONObject("event").put("url",url.toString());
                 original.put(new JSONObject(item,new String[]{"id","done"}));
-                rows.put(new JSONObject(item,new String[]{"id","day","title","time","done","event","effectiveDay"}));
+                rows.put(new JSONObject(item,new String[]{"id","day","title","time","done","kind","kind","event","effectiveDay"}));
             }
         }
         return new Store(new JSONObject().put("base",base).put("rows",rows)
@@ -72,11 +74,25 @@ final class Store {
         TodayWidget.refresh(context);
     }
 
+    // Keep proposal and widget identities in file order. Only sort the displayed indices.
+    List<Integer> agenda() throws JSONException {
+        List<Integer> order = new ArrayList<>();
+        int[] starts = new int[rows.length()];
+        for (int i=0; i<rows.length(); i++) {
+            int[] time = Appearance.minutes(rows.getJSONObject(i).optString("time"));
+            starts[i] = time == null ? 1440 : time[0];
+            order.add(i);
+        }
+        order.sort(Comparator.comparingInt(i -> starts[i]));
+        return order;
+    }
+
     boolean expired() { return base != null && !date.equals(today()); }
 
     void toggle(Context context, int i) throws JSONException {
         if (expired()) throw new JSONException("Expired");
         JSONObject row = rows.getJSONObject(i);
+        if (isBreak(row)) throw new JSONException("Breaks cannot be completed");
         row.put("done", !row.getBoolean("done"));
         save(context, token);
     }
@@ -85,7 +101,7 @@ final class Store {
         if (base==null || expired()) {
             JSONArray tasks = new JSONArray();
             for(int i=0;i<rows.length();i++)
-                tasks.put(new JSONObject(rows.getJSONObject(i),new String[]{"id","day","title","time","done"}));
+                tasks.put(new JSONObject(rows.getJSONObject(i),new String[]{"id","day","title","time","done","kind"}));
             return new JSONObject().put("date", base==null?today():date).put("tasks", tasks);
         }
         JSONObject draft = new JSONObject(base, new String[]{"version","selectionID","baseRevision","baseDigest","date"});
@@ -96,7 +112,7 @@ final class Store {
             boolean add = i>=original.length();
             if(!add && original.getJSONObject(i).getBoolean("done")==row.getBoolean("done")) continue;
             if(add) {
-                JSONObject change = new JSONObject(row,new String[]{"title","time","done"});
+                JSONObject change = new JSONObject(row,new String[]{"title","time","done","kind"});
                 changes.put(change.put("day",date).put("op","add"));
             } else {
                 changes.put(new JSONObject(row,new String[]{"id","done"}).put("op","complete"));

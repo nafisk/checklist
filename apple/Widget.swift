@@ -38,7 +38,7 @@ struct ChecklistCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 9) {
             if let state = entry.state, let list = try? state.list {
-                let tasks = list.groups[1]
+                let tasks = list.agenda
                 let rows = tasks.flatMap { [$0] + $0.checkpoints.map(\.displayRow) }
                 let parents = Set(tasks.map(\.id))
                 let limit = max(1,(family == .systemSmall ? 2 : family == .systemMedium ? 3 : 8) / (textSize >= .xxLarge ? 2 : 1))
@@ -49,16 +49,27 @@ struct ChecklistCard: View {
                 Rectangle().fill(palette.line).frame(height: 1)
                 ForEach(rows.prefix(limit)) { row in
                     HStack(spacing: 7) {
-                        let icon = Image(systemName: row.done ? "checkmark.square.fill" : "square")
-                            .foregroundStyle(row.done ? palette.accent : palette.muted)
-                        Group {
-                            if entry.cached {
-                                Button(intent: SharedCompletion(row.id, token: state.token)) { icon }
-                            } else {
-                                Button(intent: CompleteItem(row.id, token: state.token)) { icon }
+                        if row.isBreak {
+                            Image(systemName: "cup.and.saucer").foregroundStyle(palette.muted).accessibilityLabel("Break")
+                        } else {
+                            let icon = Image(systemName: row.done ? "checkmark.square.fill" : "square")
+                                .foregroundStyle(row.done ? palette.accent : palette.muted)
+                            Group {
+                                if entry.cached {
+                                    Button(intent: SharedCompletion(row.id, token: state.token)) { icon }
+                                } else {
+                                    Button(intent: CompleteItem(row.id, token: state.token)) { icon }
+                                }
+                            }.buttonStyle(.plain).accessibilityLabel(row.done ? "Reopen " + row.title : "Complete " + row.title)
+                        }
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(row.title).lineLimit(1).foregroundStyle(row.isBreak ? palette.muted : row.done ? palette.accent : palette.ink)
+                            if family == .systemSmall, !row.time.isEmpty {
+                                let event = list.events?[row.id]
+                                let time = event?.label(for: row.time, day: list.date, local: entry.appearance.localEvents) ?? TaskClock.label(row.time)
+                                Text(time).font(.caption2).foregroundStyle(palette.muted).lineLimit(1).minimumScaleFactor(0.75)
                             }
-                        }.buttonStyle(.plain).accessibilityLabel(row.done ? "Reopen " + row.title : "Complete " + row.title)
-                        Text(row.title).lineLimit(1).foregroundStyle(row.done ? palette.accent : palette.ink)
+                        }
                         Spacer(minLength: 0)
                         if family != .systemSmall {
                             let event = list.events?[row.id]

@@ -89,7 +89,14 @@ public class WidgetTest extends Instrumentation {
             JSONObject snapshot = expired.export().getJSONArray("tasks").getJSONObject(0);
             if(snapshot.has("event") || !snapshot.getString("title").equals(task.getString("title")))
                 throw new AssertionError("Expired snapshot");
+            imported.rows.put(new JSONObject().put("kind","break").put("title","Walk")
+                .put("time","13:30-13:45").put("done",false));
+            if (imported.agenda().get(0)!=1) throw new AssertionError("Wrong break order");
+            if (!Store.isBreak(imported.export().getJSONArray("changes").getJSONObject(0)))
+                throw new AssertionError("Missing break");
             imported.save(c, Store.read(c).token);
+            try { Store.read(c).toggle(c,1); throw new AssertionError("Completed a break"); }
+            catch(JSONException expected) {}
             TodayWidget w = new TodayWidget();
             Intent click = new Intent(c,TodayWidget.class).setAction(TodayWidget.TOGGLE).putExtra("token",Store.read(c).token).putExtra("row",0);
             w.onReceive(c,click);

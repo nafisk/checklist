@@ -29,7 +29,7 @@ def describe(name):
     schema = {"type": "object", "properties": {}, "additionalProperties": False}
     if name in {"checklist_validate", "checklist_propose"}:
         schema.update(properties={"proposal": {"type": "object", "description":
-            "Copy draft from checklist_base and add agent and changes. Use complete with only id and Boolean done to check a task. Use add or set with title, done, ISO day and time, plus id for set."}}, required=["proposal"])
+            "Copy draft from checklist_base and add agent and changes. Use complete with only id and Boolean done to check a task. Use add or set with title, done, ISO day and time, plus id for set. Use HH:MM-HH:MM in New York time for ranges. For a break include kind 'break', done false and an increasing same-day range. Never complete a break."}}, required=["proposal"])
     return {"name": name, "description": TOOLS[name][1], "inputSchema": schema}
 
 

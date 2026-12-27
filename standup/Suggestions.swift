@@ -16,6 +16,9 @@ struct Suggestion: Codable {
     let title, day, why: String
     var slots: [String]  // ET, HH:mm-HH:mm. A slot is advice, never a calendar write.
 
+    var kind: String? = nil
+    var isBreak: Bool { kind == "break" }
+
     var normalized: String {
         Self.normalize(title)
     }
@@ -60,6 +63,7 @@ struct SuggestionRequest: Decodable {
     struct Input: Decodable {
         let key, evidence, title, day, why: String
         let slots: [String]
+        var kind: String? = nil
     }
     let base: String
     let items: [Input]
@@ -120,12 +124,13 @@ struct SuggestionQueue: Codable {
         lastDismissed = nil
         let rows = Array(saved.groups.joined())
         var keys = Set(saved.deleted + saved.activeIDs)
-        var titles = Set(rows.flatMap { [$0.title] + $0.checkpoints.map(\.title) }.map(Suggestion.normalize))
+        var titles = Set(rows.filter { !$0.isBreak }.flatMap { [$0.title] + $0.checkpoints.map(\.title) }.map(Suggestion.normalize))
         for input in request.items {
-            let item = Suggestion(title: input.title, day: input.day, why: input.why, slots: input.slots)
+            let item = Suggestion(title: input.title, day: input.day, why: input.why, slots: input.slots, kind: input.kind)
             let f = Suggestion.clock()
             f.dateFormat = "yyyy-MM-dd"
-            guard valid(input.key, 512), valid(input.evidence, 512), valid(input.title, 200),
+            guard input.kind == nil || (item.isBreak && !item.slots.isEmpty),
+                  valid(input.key, 512), valid(input.evidence, 512), valid(input.title, 200),
                   valid(input.why, 240), !item.normalized.isEmpty, input.day.count == 10,
                   let day = f.date(from: input.day), f.string(from: day) == input.day,
                   (today...horizon).contains(input.day), input.slots.count <= 3 else { throw ProposalError.invalid }
@@ -135,9 +140,9 @@ struct SuggestionQueue: Codable {
             let history = seen[evidence] ?? Seen(first: today, intended: input.day)
             // An unchanged flexible suggestion gets at most one extra morning. A future action can resurface on its date.
             guard entries.count < 3, !history.dismissed, history.first >= yesterday || history.intended == today,
-                  !keys.contains(id), !titles.contains(item.normalized) else { continue }
+                  !keys.contains(id), item.isBreak || !titles.contains(item.normalized) else { continue }
             keys.insert(id)
-            titles.insert(item.normalized)
+            if !item.isBreak { titles.insert(item.normalized) }
             seen[evidence] = history
             entries.append(Entry(id: id, evidence: evidence, item: item))
         }
@@ -153,14 +158,28 @@ struct SuggestionQueue: Codable {
         guard date == Proposal.today(now), list.date == date else { return [] }
         let rows = Array(list.groups.joined())
         let ids = Set(list.deleted + list.activeIDs)
-        let titles = Set(rows.flatMap { [$0.title] + $0.checkpoints.map(\.title) }.map(Suggestion.normalize))
-        let booked = (list.events ?? [:]).values.compactMap { event -> DateInterval? in
+        let titles = Set(rows.filter { !$0.isBreak }.flatMap { [$0.title] + $0.checkpoints.map(\.title) }.map(Suggestion.normalize))
+        var booked = (list.events ?? [:]).values.compactMap { event -> DateInterval? in
             guard !event.cancelled, let start = event.start, let end = event.end else { return nil }
             return DateInterval(start: Date(timeIntervalSince1970: Double(start)), end: Date(timeIntervalSince1970: Double(end)))
         }
+        // A scheduled range reserves the slot even without a linked calendar event.
+        let clock = Suggestion.clock()
+        for (group, tasks) in list.groups.enumerated() {
+            for row in tasks where list.events?[row.id] == nil {
+                guard let ends = TaskClock.minutes(row.time), ends.count == 2, ends[0] < ends[1] else { continue }
+                let day = SharedList.resolvedDay(row.day, group: group, base: list.date)
+                func instant(_ minute: Int) -> Date? {
+                    clock.date(from: day + String(format: " %02d:%02d", minute / 60, minute % 60))
+                }
+                if let start = instant(ends[0]), let end = instant(ends[1]), start < end {
+                    booked.append(DateInterval(start: start, end: end))
+                }
+            }
+        }
         var result = [Entry]()
         for var entry in entries {
-            guard !ids.contains(entry.id), !titles.contains(entry.item.normalized),
+            guard !ids.contains(entry.id), entry.item.isBreak || !titles.contains(entry.item.normalized),
                   seen[entry.evidence]?.dismissed == false else { continue }
             entry.item.slots = try entry.item.slots.filter {
                 let slot = try entry.item.interval($0)
@@ -255,6 +274,7 @@ extension ChecklistStore {
             var chosen = [DateInterval]()
             for choice in choices {
                 let entry = items[choice.index]
+                if entry.item.isBreak && choice.slot.isEmpty { throw SuggestionError.expired }
                 var time = ""
                 if !choice.slot.isEmpty {
                     guard entry.item.slots.contains(choice.slot) else { throw SuggestionError.expired }
@@ -264,7 +284,7 @@ extension ChecklistStore {
                     time = Suggestion.label(interval)
                 }
                 updated.groups[entry.item.day == list.date ? 1 : 2].append(
-                    TaskRow(title: entry.item.title, day: entry.item.day, time: time, id: entry.id))
+                    TaskRow(title: entry.item.title, day: entry.item.day, time: time, id: entry.id, isBreak: entry.item.isBreak))
             }
             updated.revision += 1
             let bytes = try updated.encoded()

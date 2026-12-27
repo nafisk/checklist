@@ -49,12 +49,17 @@ extension Notification.Name {
 struct CaptureTask: AppIntent {
     static let title: LocalizedStringResource = "Add to Checklist"
     @Parameter(title: "Task") var task: String
+    @Parameter(title: "Break", default: false) var isBreak: Bool
+    @Parameter(title: "Start", kind: .time) var start: Date?
+    @Parameter(title: "End", kind: .time) var end: Date?
     func perform() async throws -> some IntentResult {
         let store = try MobileStore.shared()
         let current = try store.read()
         _ = try store.edit(token: current.token) { list in
             if current.bookmark == nil && list.date < SharedList.today() { try list.startLocalDay() }
-            try list.add(task)
+            guard start != nil || end == nil else { throw ListIssue.invalid }
+            let time = [start,end].compactMap { $0 }.map(TaskClock.easternTime).joined(separator: "-")
+            try list.add(task, time: time, isBreak: isBreak)
         }
         WidgetCenter.shared.reloadAllTimelines()
         await MainActor.run { NotificationCenter.default.post(name: .sharedListUpdated, object: nil) }

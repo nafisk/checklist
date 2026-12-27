@@ -45,6 +45,22 @@ footer{font-size:12px;color:var(--muted-foreground);margin-top:6px;justify-conte
 button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;padding:0}
 button:focus-visible{outline:2px solid var(--ring);outline-offset:1px}
 form[hidden]{display:none}
+main form{flex-wrap:wrap}
+main form select{font:inherit;font-size:14px;color:var(--foreground);background:var(--secondary);border:1px solid var(--border);border-radius:6px;padding:6px}
+main form input[type=text]{flex:1 1 55%}
+.entryTimes{display:flex;gap:8px;align-items:center;flex:1 1 100%;color:var(--muted-foreground);font-size:12px}
+.entryTimes label{display:flex;flex-wrap:wrap;gap:5px;align-items:center;min-width:0}
+.clockField{display:grid;min-width:0}
+.clockField>input{grid-area:1/1}
+.clockField:has(>input.emptyTime:not(:focus))::after{content:"Set time";pointer-events:none;grid-area:1/1;display:grid;place-items:center;border:1px solid var(--border);border-radius:6px;color:var(--muted-foreground);font-size:13px}
+.clockField>input.emptyTime:not(:focus){opacity:0}
+.entryTimes .clockField{max-width:120px;flex:1}
+.entryTimes input{max-width:120px;width:100%;box-sizing:border-box}
+.entryError{color:var(--muted-foreground);font-size:13px;flex-basis:100%}
+.breakRow .name,.breakIcon{color:var(--muted-foreground)}
+.breakIcon{flex:none;width:16px;grid-area:1/2;line-height:1}
+.breakRow .name:after{content:attr(data-duration);font-size:.85em}
+@media(max-width:520px){.entryTimes label{flex:1}.entryTimes{flex-wrap:wrap}.entryTimes .clockField{flex-basis:100%}}
 form{display:flex;align-items:center;gap:7px;padding:3px 1px 2px 22px;min-width:0}
 form input{flex:1;min-width:0;border:1px solid var(--border);background:var(--background);border-radius:6px;font:inherit;font-size:14px;color:var(--foreground);padding:6px 8px}
 form button{font-size:13px;padding:6px;border-radius:5px}
@@ -644,7 +660,7 @@ function applyLayout(){
   section.classList.toggle('current',current);
   if(!current&&!section.hidden)other=true;
   const rows=orderedRows(list);
-  let previous='',upcoming=null,timed=0;
+  let previous='',upcoming=null,timed=0,breaks=0;
   for(const row of rows){
    const time=minuteOf(row);
    row.style.order=time;
@@ -655,6 +671,7 @@ function applyLayout(){
    previous=part;
    const task=row.querySelector('.taskLine');
    task.classList.remove('upNext');
+   if(row.classList.contains('breakRow')){breaks++;continue}
    if(time===1440)continue;
    timed++;
    if(!current||day!==today||upcoming||time<minutes||task.querySelector('input[type=checkbox]').checked)continue;
@@ -666,8 +683,8 @@ function applyLayout(){
   if(upcoming)upcoming.querySelector('.taskLine').classList.add('upNext');
   if(current){
    const summary=section.querySelector('.planSummary');
-   const flexible=rows.length-timed;
-   summary.textContent=rows.length?[timed?timed+' scheduled':'',flexible?flexible+' flexible':''].filter(Boolean).join(' · '):'No tasks yet';
+   const flexible=rows.length-timed-breaks;
+   summary.textContent=rows.length?[timed?timed+' scheduled':'',flexible?flexible+' flexible':'',breaks?breaks+(breaks===1?' break':' breaks'):''].filter(Boolean).join(' · '):'No tasks yet';
    section.querySelector('h2 small').textContent=main.classList.contains('expanded')?shortDate(asDay(day)):'Plan · ET';
   }
  }
@@ -718,10 +735,11 @@ function savedStep(step){
          done:step.querySelector('input[type=checkbox]').checked,...(step.dataset.time?{time:step.dataset.time}:{})};
 }
 function savedRow(row){
- const fields=[row.querySelector('.name').textContent,row.querySelector('[type=checkbox]').checked,
+ const fields=[row.querySelector('.name').textContent,row.querySelector('[type=checkbox]')?.checked??false,
   row.querySelector('.day').dataset.value,row.querySelector('.when').dataset.raw,row.dataset.id];
  const steps=Array.from(row.querySelectorAll('.checkpoint[data-id]'),savedStep);
- if(steps.length)fields.push(steps);
+ if(row.classList.contains('breakRow'))fields.push([],'break');
+ else if(steps.length)fields.push(steps);
  return fields;
 }
 function state(){
@@ -849,7 +867,7 @@ function resolveChanges(disk){
  const nextOrder=new Map([...local].filter(stable).map(([id],i)=>[id,i]));
  const chosen=[];
  beginReview('Review unsaved changes','The saved list stays intact unless you select an edit below. Unchecked edits will be discarded when you confirm.');
- const describe=x=>x ? [x.row[0],x.row[1]?'done':'open',x.row[2],x.row[3],...(x.row[5]||[]).map(step=>(step.done?'☑ ':'☐ ')+step.title),['Past','Today','Upcoming'][x.i]+' #'+(x.j+1)].filter(Boolean).join(' · ') : 'Removed';
+ const describe=x=>x ? [x.row[0],x.row[6]==='break'?'break':x.row[1]?'done':'open',x.row[2],x.row[3],...(x.row[5]||[]).map(step=>(step.done?'☑ ':'☐ ')+step.title),['Past','Today','Upcoming'][x.i]+' #'+(x.j+1)].filter(Boolean).join(' · ') : 'Removed';
  for(const id of new Set([...old.keys(),...local.keys()])){
   const before=old.get(id), after=local.get(id), current=remote.get(id);
   const sameLink=JSON.stringify(mine.events?.[id])===JSON.stringify(baseline.events?.[id]);
@@ -912,7 +930,7 @@ function updateDay(){
  const middle=lists[1].parentElement;
  const heading=(stale?'Saved day':'Today')+' · '+fmt(0,{weekday:'long'});
  middle.querySelector('h2').firstChild.textContent=heading;
- middle.querySelector('.add').setAttribute('aria-label','Add task to '+heading);
+ middle.querySelector('.add').setAttribute('aria-label','Add task or break to '+heading);
  refreshSections();
 }
 function rollPlan(current,target){
@@ -922,7 +940,7 @@ function rollPlan(current,target){
   // Resolve weekday-only appointments against the old brief before changing the date.
   if(row[2] && !exact(row[2]))row[2]=initialDay(row[2],group)||row[2];
   const scheduled=exact(row[2])?row[2]:'';
-  const reviewable=!row[1]&&(scheduled?scheduled<target:group!==2);
+  const reviewable=row[6]!=='break'&&!row[1]&&(scheduled?scheduled<target:group!==2);
   const destination=scheduled?(scheduled<target?0:scheduled===target?1:2):(group===2?2:0);
   const choice=reviewable ? (scheduled||row[3]?'keep':'carry') : 'keep';
   plans.push({row,destination,choice,reviewable,group});
@@ -1022,10 +1040,11 @@ function refreshSections(){
   list.parentElement.hidden=group!==1&&list.dataset.day!==activeDate()&&!list.children.length&&list.parentElement.querySelector('form').hidden;
   const title=list.parentElement.querySelector('h2').firstChild.textContent;
   const add=list.parentElement.querySelector('.add');
-  add.title='Add task to '+title+(day?' · '+shortDate(asDay(day)):'');
+  add.title='Add task or break to '+title+(day?' · '+shortDate(asDay(day)):'');
   add.setAttribute('aria-label',add.title);
   if(group===2)list.parentElement.querySelector('h2 small').textContent=day?shortDate(asDay(day)):'';
-  list.parentElement.querySelector('form input').setAttribute('aria-label','New task for '+title);
+  const form=list.parentElement.querySelector('form');
+  form.querySelector('input').setAttribute('aria-label',form.querySelector('.entryKind').value==='break'?'Break name':'New task for '+title);
   for(const button of list.querySelectorAll('.day')){
    const raw=button.dataset.value;
    button.hidden=!raw||(day!==''&&initialDay(raw,group)===day);
@@ -1063,7 +1082,7 @@ function storedTime(t){
  return (+h%12||12)+(m==='00'?'':':'+m)+(+h<12?' AM':' PM');
 }
 let activePicker=null,preferredMode='Calendar';
-function schedulePicker(host,weekday,previous,group,apply,close,mode=preferredMode,existingURL){
+function schedulePicker(host,weekday,previous,group,apply,close,mode=preferredMode,existingURL,isBreak=false){
  const picker=make('div',host,'picker');
  picker.setAttribute('role','dialog');picker.setAttribute('aria-label','Set task date and time');
  let selected=initialDay(weekday,group);
@@ -1078,15 +1097,15 @@ function schedulePicker(host,weekday,previous,group,apply,close,mode=preferredMo
  const datesBox=make('div',picker,'datesBox');
  const slots=make('div',picker,'slots');
  for(const t of ['09:00','12:00','15:00','18:00']){
-  const choice=button(slots,clockLabel(t),()=>{from.value=t;until.value='';refresh()});
+  const choice=button(slots,clockLabel(t),()=>{from.value=t;until.value=isBreak?t.replace(':00',':15'):'';refresh()});
   choice.dataset.time=t;
  }
  const times=make('div',picker,'times');
  function timeInput(caption,value){
-  const field=make('input',make('label',times,'',caption));
+  const field=make('input',make('span',make('label',times,'',caption),'clockField'));
   field.type='time';field.value=value;field.oninput=refresh;return field;
  }
- const from=timeInput('Start · ET',parsed),until=timeInput('End · optional',end);
+ const from=timeInput('Start · ET',parsed),until=timeInput(isBreak?'End · ET':'End · optional',end);
  const link=make('input',picker,'eventURL');
  link.type='url';link.maxLength=2048;link.autocomplete='off';link.spellcheck=false;
  link.placeholder='Google Calendar event link (optional)';
@@ -1095,7 +1114,7 @@ function schedulePicker(host,weekday,previous,group,apply,close,mode=preferredMo
  link.value=existingURL||'';link.oninput=refresh;
  const note=make('div',picker,'note');note.setAttribute('role','status');
  const foot=make('div',picker,'foot');
- button(foot,'Clear',()=>apply('','',''),'clear');
+ if(!isBreak)button(foot,'Clear',()=>apply('','',''),'clear');
  button(foot,'Cancel',()=>close(true));
  const save=button(foot,'Set',()=>{
   if(!refresh())return;
@@ -1106,10 +1125,10 @@ function schedulePicker(host,weekday,previous,group,apply,close,mode=preferredMo
  },'apply');
  let reposition=()=>{};
  function refresh(){
+  for(const input of [from,until])input.classList.toggle('emptyTime',!input.value&&!input.validity.badInput);
   const error=from.validity.badInput||until.validity.badInput?'Finish entering the time.':
     link.value.trim()&&!calendarURL(link.value.trim())?'Use a Google Calendar event URL.':
-    !selected?'Choose a day.':until.value&&!from.value?'Choose a start time.':
-    until.value&&until.value<=from.value?'End must be after start.':'';
+    !selected?'Choose a day.':rangeError(from.value,until.value,isBreak);
   note.classList.toggle('invalid',!!error);
   note.textContent=error||shortDate(asDay(selected))+(previous&&!parsed&&!from.value?' · Keep '+previous:'')+' · Checklist only';
   save.disabled=!!error;
@@ -1186,7 +1205,7 @@ function openPicker(anchor,row,commit,targetDay,proposal){
   }
   commit(day,time);
   changed();expose(row.parentElement);row.scrollIntoView({block:'nearest'});anchor.focus({preventScroll:true});
- },close,targetDay?'Calendar':preferredMode,bridge?oldLink:undefined);
+ },close,targetDay?'Calendar':preferredMode,bridge&&!row.classList.contains('breakRow')?oldLink:undefined,row.classList.contains('breakRow'));
  if(proposal!==undefined){
   const [from,until]=picker.querySelectorAll('input[type=time]');
   const times=clockMinutes(oldTime);
@@ -1222,6 +1241,7 @@ function openPicker(anchor,row,commit,targetDay,proposal){
 const newID=()=>Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-');
 // Only committed checkpoints participate. An empty draft must not reopen a task.
 function syncChecks(row,fromParent=false){
+ if(row.classList.contains('breakRow'))return;
  const parent=row.querySelector('.taskLine input[type=checkbox]');
  const steps=[...row.querySelectorAll('.checkpoint[data-id] input[type=checkbox]')];
  if(fromParent)steps.forEach(box=>box.checked=parent.checked);
@@ -1317,24 +1337,34 @@ function checkpoint(parent,value){
  }else edit();
  return step;
 }
-function addRow(list,[name,done,day='',time='',id,steps=[]]){
+function addRow(list,[name,done,day='',time='',id,steps=[],kind]){
   // Public display rows omit IDs and may contain a list of checkpoints in slot five.
-  if(Array.isArray(id)){steps=id;id=null}
+  if(Array.isArray(id)){kind=steps;steps=id;id=null}
+  const isBreak=kind==='break';
   delete list.dataset.visited;
   const row=make('div',list,'row'),line=make('div',row,'taskLine');
   if(groupOf(list)===2)futureRows.push(row);
   row.dataset.id=id||newID();
   id=row.dataset.id;
   const grip=moveHandle(line);
-  const box=make('input',line);box.type='checkbox';box.checked=!!done;
+  if(isBreak){
+   row.classList.add('breakRow');
+   const icon=make('span',line,'breakIcon','☕︎');
+   icon.setAttribute('role','img');icon.setAttribute('aria-label','Break');
+   grip.title='Drag to move or reschedule break';
+  }else{
+   const box=make('input',line);box.type='checkbox';box.checked=!!done;
+  }
   const dow=make('button',line,'day'), label=make('span',line,'name');
   const fold=make('button',line,'fold'),when=make('button',line,'when');
+  fold.hidden=isBreak;
   fold.onclick=()=>setFold(row,!collapsed.has(id));
   const {trigger,panel:actions}=moreMenu(make('div',line,'actions'),'Actions for '+name);
   dow.dataset.value=day||'';
   const children=make('div',row,'checkpoints');
   for(const step of steps)checkpoint(children,step);
   const addStep=action(actions,'addStep','M5 4v10h6m5-4v8m-4-4h8');
+  if(isBreak)addStep.remove();
   addStep.onclick=()=>{setFold(row,false);checkpoint(children)};
   const calendar=action(actions,'calendar','M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2M7 3v4m10-4v4M3 10h18M8 15h2m4 0h2');
   row.scheduleFor=(target,proposal)=>openPicker(trigger,row,(day,time)=>update(label.textContent,day,time),target,proposal);
@@ -1348,6 +1378,10 @@ function addRow(list,[name,done,day='',time='',id,steps=[]]){
    dow.dataset.value=weekday;dow.textContent=displayDay(weekday);dow.hidden=!weekday||initialDay(weekday,groupOf(row.parentElement))===row.parentElement.dataset.day;
    if(when.dataset.raw!==timing)delete when.sortMinute;
    when.dataset.raw=timing;
+   if(isBreak){
+    const [start,end]=clockMinutes(timing)||[];
+    label.dataset.duration=end>start?' · '+(end-start)+' min':'';
+   }
    dow.title=when.title=calendar.title='Set date and time for '+title+(weekday?' · '+weekday:'');
    const event=bridge&&Object.hasOwn(events,id)?events[id]:null;
    const linked=calendarURL(event?.url);
@@ -1382,7 +1416,7 @@ function addRow(list,[name,done,day='',time='',id,steps=[]]){
    row.classList.add('editing');
    const input=document.createElement('input');
    input.className='task';input.type='text';input.value=label.textContent;
-   input.setAttribute('aria-label','Task title');input.autocomplete='off';
+   input.setAttribute('aria-label',isBreak?'Break name':'Task title');input.autocomplete='off';
    input.maxLength=Math.max(300,input.value.length);
    label.hidden=true;label.after(input);
    edit.title='Save title';edit.setAttribute('aria-label',edit.title);
@@ -1426,25 +1460,49 @@ undo.onclick=()=>{
  undo.hidden=!removals.length;changed();announce(row.classList.contains('row')?'Restored task':'Restored checkpoint');
 };
 const announce=message=>document.querySelector('.sr').textContent=message;
+function rangeError(from,until,isBreak){
+ if(!from&&(until||isBreak))return 'Choose a start time.';
+ if(isBreak&&!until)return 'Choose an end time for the break.';
+ return until&&until<=from?'End must be after start.':'';
+}
 function addSection(i,title,stamp,day=''){
  const group=make('section',main,['past','today','future'][i]),h=make('h2',group,'',title);
  make('span',h,'planSummary');
  make('small',h,'',stamp);
  const add=make('button',h,'add','+');
- add.title='Add task to '+title+(day?' · '+stamp:'');add.setAttribute('aria-label',add.title);
+ add.title='Add task or break to '+title+(day?' · '+stamp:'');add.setAttribute('aria-label',add.title);
  add.setAttribute('aria-expanded','false');
  const list=make('div',group,'list');
  list.dataset.group=i;list.dataset.day=day;
  const form=make('form',group);
  form.hidden=true;form.id='entry-'+(day||i);
  add.setAttribute('aria-controls',form.id);
+ const kind=make('select',form,'entryKind');
+ kind.setAttribute('aria-label','Entry type');
+ make('option',kind,'','Task').value='task';
+ make('option',kind,'','Break').value='break';
  const field=make('input',form);
  field.type='text';field.maxLength=200;field.autocomplete='off';
  field.placeholder='New task';field.setAttribute('aria-label','New task for '+title);
- const submit=make('button',form,'save','Add');submit.type='submit';
- const cancel=make('button',form,'cancel','Cancel');cancel.type='button';
+ const times=make('div',form,'entryTimes');
+ function clock(caption){
+  const input=make('input',make('span',make('label',times,'',caption),'clockField'),'emptyTime');
+  input.type='time';
+  input.oninput=()=>input.classList.toggle('emptyTime',!input.value&&!input.validity.badInput);
+  return input;
+ }
+ const from=clock('Start · ET'),until=clock('End · ET');
+ const submit=make('button',times,'save','Add');submit.type='submit';
+ const cancel=make('button',times,'cancel','Cancel');cancel.type='button';
+ const error=make('span',form,'entryError');error.setAttribute('role','alert');error.hidden=true;
+ form.oninput=()=>{error.hidden=true};
+ kind.onchange=()=>{
+  field.placeholder=kind.value==='break'?'Break (optional name)':'New task';
+  field.setAttribute('aria-label',kind.value==='break'?'Break name':'New task for '+title);
+  field.focus();
+ };
  const close=()=>{
-  form.hidden=true;field.value='';
+  form.hidden=true;form.reset();from.oninput();until.oninput();error.hidden=true;
   field.placeholder='New task';submit.textContent='Add';
   add.setAttribute('aria-expanded','false');add.focus();
   refreshSections();applyLayout();
@@ -1457,9 +1515,13 @@ function addSection(i,title,stamp,day=''){
  form.onkeydown=e=>{if(e.key==='Escape'&&!e.isComposing)close()};
  form.onsubmit=e=>{
   e.preventDefault();
-  const name=field.value.trim();
+  const isBreak=kind.value==='break';
+  const name=field.value.trim()||(isBreak?'Break':'');
   if(!name){field.focus();return}
-  const row=addRow(list,[name,false,day]);
+  const message=rangeError(from.value,until.value,isBreak);
+  if(message){error.textContent=message;error.hidden=false;(from.value?until:from).focus();return}
+  const time=storedTime(from.value)+(until.value?' – '+storedTime(until.value):'');
+  const row=addRow(list,[name,false,day,time,undefined,[],kind.value]);
   close();changed();announce('Added '+name+' to '+h.firstChild.textContent);
   row.scrollIntoView({block:'nearest'});
  };
@@ -1543,6 +1605,7 @@ function moveFeedback(text,reverse){
  if(reverse)make('button',moveNote,'','Undo').onclick=reverse;
 }
 function nestTask(row,target,before=null){
+ if(row.matches('.breakRow')||target.matches('.breakRow')){moveFeedback('Breaks stay separate from tasks.');return}
  if(row===target||!row.isConnected||!target.isConnected)return;
  if(row.querySelector('.checkpoint')){
   moveFeedback('A task with checkpoints must stay at the top level.');return;
@@ -1565,6 +1628,7 @@ function focusHandle(item){
  item.scrollIntoView({block:'nearest'});
 }
 function moveCheckpoint(step,target,before){
+ if(target.matches('.breakRow')){moveFeedback('Breaks cannot hold checkpoints.');return}
  const owner=step.closest('.row'),next=step.nextElementSibling;
  if(owner===target&&(before===step||before===next))return;
  const destination=target.querySelector('.checkpoints');
@@ -1630,12 +1694,13 @@ function dropAt(d,x,y){
  const rect=row.getBoundingClientRect(),line=row.querySelector('.taskLine').getBoundingClientRect();
  const child=element.closest('.checkpoint');
  // An indented line means a checkpoint. The left gutter always targets top-level tasks.
- if(child&&x>=child.getBoundingClientRect().left&&row!==d.source){
+ const canNest=!d.row.matches('.breakRow')&&!row.matches('.breakRow');
+ if(canNest&&child&&x>=child.getBoundingClientRect().left&&row!==d.source){
   const r=child.getBoundingClientRect(),above=y<r.top+r.height/2;
   showInsertion(r,above?r.top:r.bottom,'Checkpoint · '+label);
   return {parent:row,before:above?child:child.nextElementSibling};
  }
- if(row!==d.source&&(!d.step||x>=rect.left+20)&&Math.abs(y-line.top-line.height/2)<=line.height*.32){
+ if(canNest&&row!==d.source&&(!d.step||x>=rect.left+20)&&Math.abs(y-line.top-line.height/2)<=line.height*.32){
   row.classList.add('dropTarget');
   return {parent:row,before:null};
  }
@@ -1838,15 +1903,20 @@ function renderSuggestions({items,token}){
   const label=make('label',row);
   const check=bridge?make('input',label):null;
   if(check){check.type='checkbox';check.onchange=count}
-  make('span',label,'',item.title);
+  const pause=item.kind==='break';
+  make('span',label,'',pause?'Break · '+item.title:item.title);
   const meta=make('div',row,'suggestionMeta');
   if(item.day!==date)make('small',meta,'',shortDate(asDay(item.day)));
   const format=slot=>slot.split('-').map(clockLabel).join('–');
   let select=null;
   if(bridge&&item.slots.length){
    select=make('select',meta);select.setAttribute('aria-label','Suggested time ET for '+item.title);
-   for(const slot of [...item.slots,''])make('option',select,'',slot?format(slot):'No time').value=slot;
+   for(const slot of (pause?item.slots:[...item.slots,'']))make('option',select,'',slot?format(slot):'No time').value=slot;
   }else if(item.slots.length)make('small',meta,'',format(item.slots[0]));
+  if(pause&&!item.slots.length){
+   if(check)check.disabled=true;
+   make('small',meta,'','No available time');
+  }
   const why=make('div',point,'suggestionReason',item.why);
   if(bridge){
    why.hidden=true;
@@ -1858,13 +1928,13 @@ function renderSuggestions({items,token}){
    const dismiss=make('button',panel,'dismiss','Dismiss suggestion');
    dismiss.setAttribute('aria-label','Dismiss '+item.title);
    dismiss.onclick=()=>decide('dismiss',[{index,slot:''}]);
-   const key=JSON.stringify([item.title,item.day,item.why]);
+   const key=JSON.stringify([item.title,item.day,item.why,item.kind]);
    const draft=prior.get(key);
    if(draft){
     const slot=draft.select?.value||'';
-    const valid=!slot||item.slots.includes(slot);
+    const valid=(!pause&&!slot)||item.slots.includes(slot);
     check.checked=draft.check.checked&&valid;
-    if(select)select.value=valid?slot:'';
+    if(select)select.value=valid?slot:pause?item.slots[0]:'';
     if(!valid&&draft.check.checked)feedback.textContent='A time expired. Review the suggestion again.';
     if(!draft.why.hidden)info.click();
    }

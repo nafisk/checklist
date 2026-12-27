@@ -8,7 +8,8 @@ from compact import compact
 page = (Path(__file__).resolve().parents[2] / 'assets/standup.html').read_text()
 sample = dict(date='2026-12-25',previewDate='2026-12-25',
               groups=[[],[['Confirm the reservation',False,'Fri','9 AM']],[]],
-              suggestions=[dict(day='2026-12-25',title='Send the agenda',why='Review tomorrow',slots=['09:30-09:45'])])
+              suggestions=[dict(day='2026-12-25',title='Send the agenda',why='Review tomorrow',slots=['09:30-09:45']),
+                           dict(day='2026-12-25',title='Walk',kind='break',why='Free slot',slots=['09:45-10:00'])])
 page = page.replace('{"date":null,"groups":[[],[],[]]}',json.dumps(sample))
 notes = """<aside>Pending review<br>Change · New start time
 Decision · Use the later slot?
@@ -35,7 +36,11 @@ print(result.replace('</body>', """<script>
  get('.reviewTitle button').click()
  expect(get('.reviewTitle').parentElement.querySelector('.reviewDraft').textContent.includes('Yes · Use the later slot?'),'reply')
  get('.suggestionLine input').click()
+ const pause=document.querySelectorAll('.suggestionLine')[1]
+ expect(pause.querySelector('select').options.length===1,'break requires a range')
+ pause.querySelector('input').click()
  get('.suggestionBar .pick').click()
+ expect(get('.suggested .reviewDraft').textContent.includes('Review break · Walk'),'break draft')
  expect(get('.suggested .reviewDraft').textContent.includes('Send the agenda'),'suggestion')
  expect(document.querySelectorAll('.list .row').length===1,'unchanged saved rows')
  expect(document.documentElement.scrollWidth<=innerWidth,'overflow')

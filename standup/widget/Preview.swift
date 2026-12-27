@@ -51,6 +51,13 @@ enum Preview {
         func layout(_ groups:[[Snapshot.Item]], wide: Bool = false) -> RowLayout {
             RowLayout(Snapshot(date:"2026-12-19",groups:groups),height:height-24,now:now,wide:wide)
         }
+        var breakList = SharedList(date: "2026-12-19")
+        breakList.groups[1] = [TaskRow(title: "Break", day: breakList.date, time: "09:15-09:30", isBreak: true),
+                            TaskRow(title: "Review notes", day: breakList.date, time: "09:30-10:00")]
+        var schedule = try Snapshot.filtered(breakList)
+        schedule.groups[1][0].actionID = UUID()
+        precondition(schedule.groups[1][0].completionURL == nil && schedule.groups[1][0].editorURL != nil)
+        precondition(schedule.total == 1 && layout(schedule.groups).next == [1,1])
         let checked=Snapshot.Item("Done",true)
         let open=Snapshot.Item("Open")
         let ten=Array(repeating:open,count:10)
@@ -211,7 +218,7 @@ enum Preview {
         weekdays.appearance = Appearance(layout: .single)
         weekdays.suggestionCount = 2
         let monday = ISO8601DateFormatter().date(from: "2026-12-21T19:00:00Z")!
-        for (name,width,model) in [("weekdays",704,weekdays), ("collapsed",344,compact), ("paired",704,paired), ("checkpoints",704,nested), ("single",704,one), ("grouped",704,grouped), ("midnight",704,midnight), ("daylight",704,daylight), ("wide",704,sample), ("large",344,sample),
+        for (name,width,model) in [("breaks",344,schedule), ("weekdays",704,weekdays), ("collapsed",344,compact), ("paired",704,paired), ("checkpoints",704,nested), ("single",704,one), ("grouped",704,grouped), ("midnight",704,midnight), ("daylight",704,daylight), ("wide",704,sample), ("large",344,sample),
                                    ("wide-busy",704,busy), ("large-busy",344,busy),
                                    ("wide-past",704,pastClipped), ("large-past",344,pastClipped),
                                    ("wide-today",704,todayClipped), ("large-today",344,todayClipped)] {

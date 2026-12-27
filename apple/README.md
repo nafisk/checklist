@@ -13,6 +13,8 @@ This uses iCloud Drive file sync. It needs a downloaded file and access to its f
 
 If the cache is unreadable, explicitly select the shared folder again or restore an existing on-device copy. Checklist preserves the damaged cache before recovery and never invents a missing backup.
 
+Choose **Task** for flexible, start-only or timed work. Choose **Break** for a start and end without a checkbox. A blank break name defaults to **Break**. The **Add to Checklist** shortcut also accepts start and end times and a **Break** switch. Update the Mac and mobile apps before sharing lists with breaks.
+
 For a standalone list, skip the folder picker. Day labels use New York time for compatibility. Review a previous nonempty day on the Mac before adding to a shared list.
 
 ## Appearance and calendar

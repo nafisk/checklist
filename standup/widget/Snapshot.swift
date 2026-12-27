@@ -10,6 +10,7 @@ struct Snapshot: Codable {
         let done: Bool
         let day: String
         let time: String
+        var isBreak: Bool?
         var event: CalendarEvent?
         var effectiveDay: String?
         // Positions are used only on a freshly generated snapshot after matching a tap token.
@@ -28,7 +29,8 @@ struct Snapshot: Codable {
             actionID.flatMap { URL(string: "nafis-standup://edit/" + $0.uuidString) }
         }
         var completionURL: URL? {
-            actionID.flatMap {URL(string:"nafis-standup://check/"+$0.uuidString)}
+            guard isBreak != true else { return nil }
+            return actionID.flatMap {URL(string:"nafis-standup://check/"+$0.uuidString)}
         }
         init(_ title: String, _ done: Bool=false, _ day: String="", _ time: String="") {
             self.title=title;self.done=done;self.day=day;self.time=time
@@ -59,7 +61,7 @@ struct Snapshot: Codable {
     var selectionID: UUID?
     let date: String
     var groups: [[Item]]
-    var total: Int {groups.joined().count}
+    var total: Int {groups.joined().filter { $0.isBreak != true }.count}
     var done: Int {groups.joined().filter(\.done).count}
     static let sample = Snapshot(date: "2026-12-19", groups: [
         [
@@ -111,6 +113,7 @@ struct Snapshot: Codable {
                     return Data(SHA256.hash(data: try encoder.encode(key))).base64EncodedString()
                 }
                 var item = Item(row.title, row.done, row.day, row.time)
+                if row.isBreak { item.isBreak = true }
                 item.taskIndex = index
                 item.event = list.events?[row.id]
                 if item.event != nil {

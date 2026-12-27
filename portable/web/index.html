@@ -18,7 +18,15 @@
 <p id="note" role="status">Open a private Checklist base exported from your Mac.</p>
 <section id="desk" hidden>
 <h2 id="date"></h2>
-<form><input id="title" required maxlength="500" placeholder="Add a task for today" aria-label="New task"><button>Add</button></form>
+<form>
+<select id="kind" aria-label="Entry type"><option value="task">Task</option><option value="break">Break</option></select>
+<input id="title" maxlength="500" placeholder="Add a task for today" aria-label="Entry title">
+<div class="times">
+<label>Start · ET<span class="clockField"><input id="start" type="time"></span></label>
+<label>End · ET<span class="clockField"><input id="end" type="time"></span></label>
+<button>Add</button>
+</div>
+</form>
 <div id="groups"></div>
 <footer><button id="save">Save proposal</button><button id="clear">Close list</button></footer>
 </section>

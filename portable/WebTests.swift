@@ -38,11 +38,16 @@ final class BrowserTest: NSObject, WKNavigationDelegate {
         if(document.documentElement.dataset.theme!=='Midnight'||groups.querySelectorAll('a').length!==1||
            !groups.querySelector('a').textContent.includes('02:00 PM'))throw Error('Bad theme or calendar link');
         if (groups.querySelector('b') || !groups.textContent.includes(literal.title)) throw Error('Expected literal text');
-        document.querySelector('#groups input').click();
+        [...groups.querySelectorAll('label')].find(e=>e.textContent.includes(item.title)).querySelector('input').click();
         document.querySelector('#title').value='Groceries';
         document.querySelector('form').requestSubmit();
+        document.querySelector('#kind').value='break';
+        document.querySelector('#start').value='12:40';
+        document.querySelector('#end').value='13:00';
+        document.querySelector('form').requestSubmit();
         let draft = Checklist.proposal(list);
-        return draft.changes.length===2 && draft.changes[0].done &&
+        return draft.changes.length===3 && draft.changes[2].kind==='break' &&
+            draft.changes[2].time==='12:40-13:00' && groups.querySelector('.pause') && !groups.querySelector('.pause input') && draft.changes[0].done &&
             draft.changes[1].title==='Groceries' && !document.querySelector('#desk').hidden;
         """
         webView.callAsyncJavaScript(script, arguments: [:], in: nil, in: .page) { result in
