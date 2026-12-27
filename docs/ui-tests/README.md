@@ -13,6 +13,12 @@ On an iPhone 17 and an 11-inch iPad Pro simulator running iOS 27.3, the test add
 
 ## Mac
 
+The picker test opens the calendar, jumps to February 29, 2008, and crosses a year boundary with the day arrows. It checks that **Today** returns to the same tasks and revision. The saved day shows nested tasks and two moves recorded in the test archive.
+
+| Choose a date | Browse a saved day |
+|---|---|
+| ![Calendar open in the Mac editor](calendar.png) | ![Completed tasks and new dates for moved tasks](past-day.png) |
+
 The test captures the native dialogs before it simulates approval and restoration. The duplicate titles test that each row gets a different ID.
 
 | Review a proposal | Preview a restore |
@@ -58,37 +64,43 @@ The WebKit test checks that each idea has just one checkbox, hides and restores 
 
 ![Suggested tasks in the Mac editor](suggestions.png)
 
-The widget uses the same fictional tasks. **Suggested · 3** counts recommendations available to review. **Add 2** in the editor reflects the two currently selected. The date where the second column starts can differ because the editor expands the review controls.
+The widget uses the same fictional tasks. **Suggested · 3** counts recommendations available to review. **Add 2** in the editor reflects the two currently selected. The editor expands the review controls below the flexible tasks.
 
 ![Widget with the same tasks and a link to review three suggestions](paired.png)
 
-## Column choices
+## Timeline and Grouped
 
-Use **View → Layout** in the Mac app. The test changes the layout from the app menu, checks the widget snapshot and verifies that the task file stays byte-for-byte identical.
+Both layouts use one column. Choose **View → Layout** in the Mac app or use the gear. The test changes the layout from the app menu, checks the widget snapshot and verifies that the task file stays byte-for-byte identical.
 
 ![Extra Large widget in one column](single.png)
 
+![Grouped widget with morning, afternoon and evening headings](grouped.png)
+
 ## Checkpoints
 
-The widget shows a dash for a partially completed task, two indented steps and a link to review suggestions. The tests verify page and column boundaries, and check that clicking a title distinguishes two steps with identical names. In WebKit, the tests drag one task onto another, reorder steps, transfer a step to a different parent, undo the move and promote a checkpoint back to a task. They also verify that nesting preserves the time and calendar link. The tests check sibling taps, repeated taps, automatic parent completion, reopening, bulk toggling, editing, undo and export without IDs.
+The widget shows a dash for a partially completed task, two indented steps and a link to review suggestions. The tests verify page and time group boundaries, and check that clicking a title distinguishes two steps with identical names. In WebKit, the tests drag one task onto another, reorder steps, transfer a step to a different parent, undo the move and promote a checkpoint back to a task. They also verify that nesting preserves the time and calendar link. The tests check sibling taps, repeated taps, automatic parent completion, reopening, bulk toggling, editing, undo and export without IDs.
 
 ![Two indented checkboxes under a scheduled task](checkpoints.png)
 
 ### Collapsing a parent and reading a long appointment
 
-The Large widget shows a collapsed task with one of two steps complete. The first range stays within the afternoon. The second crosses noon. The tests verify that collapsing leaves the saved list untouched, that a hidden step still follows its parent’s checkbox, and that wrapping a title never costs a visible Today row.
+The Large widget shows a collapsed task with one of two steps complete. The first range crosses noon. The second stays within the afternoon. The tests verify that collapsing leaves the saved list untouched, that a hidden step still follows its parent’s checkbox, and that wrapping a title never costs a visible Today row.
 
 ![Collapsed parent and two long tasks with calendar ranges](collapsed.png)
 
 ## Daily sections
 
-The inline preview uses a fictional Monday. Tuesday appears twice because the two groups are a week apart. Each suggestion keeps its explanation and suggested time together. The **+** beside a date starts a task for that date.
+Each day has one divider above its heading. This single-column example fits twelve rows into a height that gives each row a fractional position. The tests sample the rendered pixels across every heading at both 1× and 2× to catch missing or doubled lines.
+
+![Monday through Thursday with one divider above every heading](weekdays.png)
+
+The inline preview uses a fictional Monday. The date strip selects one day at a time. Each suggestion keeps its explanation and suggested time together. The **+** beside **Plan · ET** starts a task for the selected date.
 
 ![Inline checklist with bulleted suggestions and separate dates](inline.png)
 
-The Extra Large desktop widget has 24 tasks for today in this example. The first page fits 22. Click **+2 more ›** to see the remaining two. The layout tests follow every page and check that each task appears exactly once.
+The Extra Large desktop widget has 24 tasks for today in this example. The first page fits 11 tasks and the Flexible heading. Click **+13 more** to advance. The layout tests follow every page and check that each task appears exactly once.
 
-![Extra Large widget with two columns under Today](wide-today.png)
+![Extra Large widget with timed tasks above Flexible and a page control](wide-today.png)
 
 ## Widget themes
 

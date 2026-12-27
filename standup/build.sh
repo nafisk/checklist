@@ -5,14 +5,14 @@ cd "$(dirname "$0")"
 dest="${1:?Supply a new app bundle path}"
 test ! -e "$dest" || { echo 'Destination exists' >&2; exit 1; }
 mkdir -p "$dest/Contents/MacOS" "$dest/Contents/Resources"
-cp ../assets/standup.html "$dest/Contents/Resources/"
+cp ../assets/standup.html day-browser.js "$dest/Contents/Resources/"
 cat > "$dest/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0"><dict>
 <key>CFBundleName</key><string>Checklist</string>
 <key>CFBundleIdentifier</key><string>local.nafis.organizer.standup</string>
-<key>CFBundleShortVersionString</key><string>2.13.0</string>
-<key>CFBundleVersion</key><string>30</string>
+<key>CFBundleShortVersionString</key><string>2.15.0</string>
+<key>CFBundleVersion</key><string>33</string>
 <key>CFBundleURLTypes</key><array><dict>
 <key>CFBundleURLName</key><string>local.nafis.organizer.capture</string>
 <key>CFBundleURLSchemes</key><array><string>nafis-standup</string></array>

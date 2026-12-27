@@ -9,11 +9,11 @@ const titleAccent=getComputedStyle(document.querySelector('h1 span')).color;
 check(['rgb(0, 154, 255)','rgb(0, 105, 180)'].includes(titleAccent),'Finder Blue date');
 check(!document.querySelector('#progress'),'no progress badge');
 const sections=[...main.querySelectorAll('section:not([hidden])')];
-check(sections.length&&sections.every(section=>getComputedStyle(section).borderTopWidth==='1px' &&
+check(sections.length&&sections.every(section=>getComputedStyle(section.matches('.current')?section.querySelector('h2'):section)[section.matches('.current')?'borderBottomWidth':'borderTopWidth']==='1px' &&
  getComputedStyle(section.querySelector('h2'),'::after').content==='none'),'one divider above every date');
 if (revisionOnLoad) {
  check(data.deleted.includes('old') && data.groups[0].length===0,'delete persisted');
- check(preferences.layout==='double'&&root.classList.contains('columns'),'column preference restored after reload');
+ check(preferences.layout==='grouped'&&layoutPicker.value==='grouped','column preference restored after reload');
  const task=data.groups[2][0];
  const sunday=dayLists.get('2026-12-20');
  check(data.events?.[task[4]]?.url.endsWith('eid=example') && sunday.querySelector('.when').classList.contains('linked'),'calendar link survived save');
@@ -169,7 +169,21 @@ for(const [raw,begin,end] of [['11–12 AM','23:00','00:00'],['2','',''],['0 AM'
  else check(result===raw,'date-only change');picker.remove();
 }
 data.previewDate='2026-12-19';updateDay();
-check(!document.querySelector('#layout'),'only the app menu controls layout');
+check(layoutPicker.value==='single','timeline is the default');
+const oldGroups=state().groups;
+const dayRows=[['Errands',false,'','','float'],['Review',false,'','5 PM','late'],['Call',false,'','8 AM','early'],['Lunch',false,'','12 PM','noon']];
+loadRows([[],dayRows,[]]);updateDay();applyLayout();
+const [floating,late,early,noon]=lists[1].children;
+const y=row=>row.getBoundingClientRect().top;
+check(y(early)<y(noon)&&y(noon)<y(late)&&y(late)<y(floating),'chronological timeline then flexible');
+check(!early.dataset.band&&floating.dataset.band==='Flexible','no time-of-day headers on timeline');
+layoutPicker.value='grouped';await layoutPicker.onchange();
+check(early.dataset.band==='Morning'&&noon.dataset.band==='Afternoon'&&late.dataset.band==='Evening','group boundaries');
+moveBeside(floating,early,true);
+check(document.querySelector('.picker input[type=time]').value==='07:45','proposed time for drop');
+activePicker(true);
+check(JSON.stringify(state().groups[1])===JSON.stringify(dayRows)&&revision===0,'display and cancelled time change do not reorder or save');
+loadRows(oldGroups);updateDay();applyLayout();
 const original=state();
 const mixed={...original,groups:[original.groups[0],[['Plan the day',false,'','','today']],[
  ['Call',false,'Tue','','t1'],['Brunch',false,'Sun','','su'],['Review',true,'2026-12-22','','t2'],['No date',false,'','','any']
@@ -178,12 +192,49 @@ loadRows(mixed.groups);updateDay();applyLayout();
 check(JSON.stringify(state())===JSON.stringify(mixed),'display dates preserve interleaved input order');
 await checklistHost.setLayout('single');
 check(!root.classList.contains('columns')&&getComputedStyle(main).columnCount!=='2','one column');
-await checklistHost.setLayout('double');
-check(getComputedStyle(main).columnCount==='2'&&revision===0,'two columns without changing tasks');
+await checklistHost.setLayout('grouped');
+check(getComputedStyle(main).columnCount!=='2'&&revision===0,'grouping keeps one column');
+check(visibleLists().length===1&&strip.children.length===8,'selected day only');
+otherDates.click();
 check(JSON.stringify(state())===JSON.stringify(mixed),'changing layout preserves all groups and dates');
 check(visibleLists().map(l=>l.parentElement.querySelector('h2').firstChild.textContent).join()==='Today · Saturday,Sunday,Tuesday,No date,Yesterday','daily headings in editor');
+otherDates.click();
+// Browsing never changes the saved day.
+const nav=document.querySelector('.dayControls'),page=document.querySelector('.dayPage');
+const browse=document.querySelector('.browseCalendar');
+check(nav&&page.hidden&&browse.hidden,'date picker installed only in editor');
+await nav.querySelector('[title="Previous day"]').onclick();
+check(page.textContent.includes('Example')&&page.textContent.includes('Scheduled')&&
+ !page.textContent.includes('Completed')&&page.querySelector('input').disabled,'scheduled rows do not invent completion dates');
+await nav.querySelector('[title="Next day"]').onclick();
+check(page.hidden&&!root.classList.contains('browsing'),'step back to the live list');
+await dayBrowser.visit('2026-12-17');
+check(page.querySelectorAll('.pastRow').length===8&&page.querySelectorAll('.child').length===2&&
+ page.textContent.includes('Moved forward')&&page.textContent.includes('→ Dec 22')&&
+ page.querySelector('.pastRow').title.includes('5:00'),'saved completion times, grouped steps and moved tasks');
+await bridge.postMessage({action:'captureFixture',screen:'history'});
+await dayBrowser.visit('2026-12-22');
+check(page.hidden&&visibleLists()[0]===dayLists.get('2026-12-22')&&visibleLists()[0].children.length===2,'browse scheduled Tuesday');
+document.querySelector('h1 button').click();
+check(!browse.hidden&&browse.querySelector('[data-day="2026-12-22"].marked'),'calendar marks scheduled dates');
+browse.querySelector('.jumpYear').click();
+const yearField=browse.querySelector('input');
+yearField.value='2008';yearField.form.requestSubmit();
+browse.querySelector('.periods button:nth-child(2)').click();
+await browse.querySelector('[data-day="2008-02-29"]').onclick();
+check(page.textContent.includes('No history')&&document.querySelector('h1').textContent.includes('2008'),'typed year and leap day');
+await nav.querySelector('[title="Next day"]').onclick();
+check(document.querySelector('h1').textContent.includes('March 1'),'leap day to March');
+await dayBrowser.visit('2026-12-31');
+await nav.querySelector('[title="Next day"]').onclick();
+check(document.querySelector('h1').textContent.includes('January 1, 2027'),'step into a new year');
+await nav.querySelector('.stepDays button:nth-child(2)').onclick();
+check(page.hidden&&revision===0&&JSON.stringify(state())===JSON.stringify(mixed),'Today without edits');
 const tuesday=dayLists.get('2026-12-22');
 check(tuesday.children.length===2,'relative and explicit weekdays share a section');
+await checklistHost.reveal('t2');
+check(activeDate()==='2026-12-22'&&tuesday.offsetWidth&&tuesday.lastElementChild.classList.contains('widgetFocus'),'widget opens matching date and row');
+await dayBrowser.visit(date);
 move(tuesday.firstElementChild,dayLists.get('2026-12-20'),null);
 check(document.querySelector('.picker [data-date="2026-12-20"][aria-pressed=true]')&&revision===0,'drag across scheduled days asks first');
 activePicker(true);
@@ -193,11 +244,12 @@ check(document.querySelector('.picker [data-date="2026-12-19"][aria-pressed=true
 activePicker(true);
 loadRows([[],Array.from({length:6},(_,i)=>['Row '+i,false,'','','number-'+i]),[]]);updateDay();applyLayout();
 const ordered=[...lists[1].children].map(el=>el.getBoundingClientRect());
-check(ordered[0].left===ordered[2].left&&ordered[3].left>ordered[0].left&&ordered[1].top>ordered[0].top,'two columns read down then across');
+check(ordered[0].left===ordered[2].left&&ordered[3].left===ordered[0].left&&ordered[3].top>ordered[2].top,'single column reads down');
 loadRows([[],[['Review the project timeline with the team and confirm next steps',false,'','3:15 PM–5 PM','long',[
  {id:'range-step',title:'Share the updated timeline and collect notes',done:false,time:'11:30 AM–12:30 PM'}]]],mixed.groups[2]]);
 updateDay();applyLayout();
 const long=lists[1].firstElementChild;
+long.style.width='336px';
 for(const [title,time] of [['.name','.when'],['.stepTitle','.stepTime']]){
  const text=long.querySelector(title).getBoundingClientRect(),chip=long.querySelector(time).getBoundingClientRect();
  check(chip.top>=text.bottom-1&&chip.right<=long.getBoundingClientRect().right+1,'range fits below title '+title);
@@ -231,8 +283,9 @@ await refreshSuggestions();
 check(revision===0 && suggested.querySelector('.accept').textContent==='Add 2','refresh retains selections without a save');
 await checklistHost.setLayout('single');
 check(suggested.querySelector('.accept').textContent==='Add 2'&&suggested.querySelectorAll('select')[1].value==='','switch preserves selections');
-await checklistHost.setLayout('double');
-// Match the two-column widget fixture so the screenshots can be compared directly.
+await checklistHost.setLayout('grouped');
+await checklistHost.setLayout('single');
+// Match the widget fixture so the screenshots can be compared directly.
 loadRows([mixed.groups[0],[
  ['Plan the day',false,'','10 AM','today',[
   {id:'notes',title:'Review notes',done:true},{id:'dates',title:'Confirm dates',done:false}]],
@@ -242,6 +295,11 @@ updateDay();applyLayout();
 document.activeElement.blur();
 for(const animation of document.getAnimations())animation.finish();
 await bridge.postMessage({action:'captureFixture'});
+nav.querySelector('[title="Choose a date"]').click();
+check(!browse.hidden&&browse.getBoundingClientRect().bottom<=innerHeight,'calendar fits editor');
+await bridge.postMessage({action:'captureFixture',screen:'calendar'});
+document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));
+check(browse.hidden,'Escape closes calendar');
 loadRows(original.groups);updateDay();applyLayout();
 for(let i=0;i<2;i++){
  lists[0].querySelector('input[type=checkbox]').click();
@@ -269,19 +327,20 @@ const dated=dayLists.get('2026-12-22').parentElement.querySelector('form');
 check(!dated.hidden && !dated.parentElement.hidden,'weekday plus opens a dated draft');
 dated.querySelector('input').value='Keep draft';
 await checklistHost.setLayout('single');
-await checklistHost.setLayout('double');
+await checklistHost.setLayout('grouped');
 check(dated.querySelector('input').value==='Keep draft'&&revision===4,'draft survives layout changes');
 quickCapture(2,'2026-12-23');
 check(dated.querySelector('input').value==='Keep draft','another widget click preserves the draft date');
 dayLists.get('2026-12-23').parentElement.querySelector('.cancel').click();
 dated.querySelector('.cancel').click();
-check(dated.parentElement.hidden,'cancel hides the empty day');
+check(!dated.parentElement.hidden&&activeDate()==='2026-12-22','cancel stays on selected date');
 quickCapture(1);
 const capture=lists[1].parentElement.querySelector('form');
 check(!capture.hidden,'quick capture opens Today');
 capture.querySelector('input').value='Unsaved';
 check(!await prepareQuit(),'unfinished add blocks quit');resumeEditor();
 capture.querySelector('.cancel').click();
+if(!main.classList.contains('expanded'))otherDates.click();
 const example=lists[0].firstElementChild;
 example.querySelector('.edit').click();
 example.querySelector('.task').value='Renamed';

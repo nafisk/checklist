@@ -27,12 +27,12 @@ struct RowLayout {
         let group: Int
         let day: String
         var indices: [Int]
+        var title: String? = nil
     }
 
     static let header: CGFloat = 36
     static var eastern: Calendar { SharedList.eastern }
-    let columns: [[Section]]
-    var spansToday: Bool { columns.count == 2 && columns[1].first?.group == 1 }
+    let sections: [Section]
     let step: CGFloat
     static let extraLine: CGFloat = 15
     let wrapping: Set<[Int]>
@@ -56,68 +56,53 @@ struct RowLayout {
     var showSuggestions: Bool { !stale && suggestionCount > 0 }
     let suggestionCount: Int
 
-    // There is room to shift a page break only if that won't add another page.
-    static func pageOffsets(_ rows: [Snapshot.Item], size: Int) -> [Int] {
-        var offsets = [0]
-        while let first = offsets.last, first + size < rows.count {
-            var end = first + size
-            if let index = rows[end].checkpointIndex {
-                let parent = end - index - 1
-                let pagesLeft = (rows.count - end + size - 1) / size
-                let fits = parent > first && (parent + size >= rows.count ||
-                    rows[parent + size].checkpointIndex != size - 1)
-                if fits && rows.count - parent <= pagesLeft * size { end = parent }
-            }
-            offsets.append(end)
-        }
-        return offsets
-    }
-
-    // Each heading costs one row. Never strand a heading at the bottom of a column.
-    private static func take(_ sections: inout [Section], capacity: Int) -> [Section] {
-        var column = [Section]()
+    // Group a parent and its visible checkpoints before sorting. Indices always refer
+    // to the original snapshot, including on a continuation page.
+    private static func agenda(_ rows: [Snapshot.Item], grouped: Bool, day: String, capacity: Int) -> [[Section]] {
+        let parents = rows.indices.filter { rows[$0].checkpointIndex == nil }
+        let families = parents.enumerated().map { position, index in
+            let end = position + 1 < parents.count ? parents[position + 1] : rows.count
+            return (minutes: TaskClock.minutes(rows[index].time)?.first ?? 1440, range: index..<end)
+        }.sorted { $0.minutes < $1.minutes }
+        var pages = [[Section]]()
+        var page = [Section]()
         var room = capacity
-        while var section = sections.first, room >= (section.indices.isEmpty ? 1 : 2) {
-            let count = min(section.indices.count, room - 1)
-            if count == section.indices.count {
-                sections.removeFirst()
-            } else {
-                sections[0].indices.removeFirst(count)
-                section.indices = Array(section.indices.prefix(count))
+        for family in families {
+            let title: String? = switch family.minutes {
+            case 1440: "Flexible"
+            case _ where !grouped: nil
+            case ..<720: "Morning"
+            case ..<1020: "Afternoon"
+            default: "Evening"
             }
-            column.append(section)
-            room -= count + 1
-        }
-        return column
-    }
-
-    private static func height(_ column: [Section]) -> Int {
-        column.reduce(0) { $0 + 1 + $1.indices.count }
-    }
-
-    // Maximize visible tasks, then avoid splitting a day, then balance the columns.
-    private static func fit(_ sections: [Section], capacity: Int, twoColumns: Bool, forceSplit: Bool, model: Snapshot) -> [[Section]] {
-        var remaining = sections
-        let first = take(&remaining, capacity: capacity)
-        guard twoColumns, !remaining.isEmpty || forceSplit else { return [first] }
-        var best = [[Section]]()
-        var bestScore = (-1, -1, -1, Int.min, -1)
-        for limit in 1...capacity {
-            var rest = sections
-            let left = take(&rest, capacity: limit)
-            guard let end = left.last else { continue }
-            let right = take(&rest, capacity: capacity)
-            guard !right.isEmpty else { continue }
-            let split = end.group == right.first?.group && end.day == right.first?.day
-            let count = height(left) + height(right) - left.count - right.count
-            let childFirst = right[0].indices.first.map { model.groups[right[0].group][$0].checkpointIndex != nil } ?? false
-            let score = (count, childFirst ? 0 : 1, split ? 0 : 1, -abs(height(left) - height(right)), height(left))
-            if score > bestScore {
-                bestScore = score
-                best = [left, right]
+            let heading = title == nil ? 0 : 1
+            let cost = family.range.count + (page.last?.title == title ? 0 : heading)
+            if cost > room && family.range.count + heading <= capacity && !page.isEmpty {
+                pages.append(page)
+                page = []
+                room = capacity
+            }
+            for index in family.range {
+                if room < 1 + (page.last?.title == title ? 0 : heading) {
+                    pages.append(page)
+                    page = []
+                    room = capacity
+                }
+                if page.isEmpty || page.last?.title != title {
+                    page.append(Section(group: 1, day: day, indices: [], title: title))
+                    room -= heading
+                }
+                page[page.count - 1].indices.append(index)
+                room -= 1
             }
         }
-        return best.isEmpty ? [first] : best
+        if page.isEmpty { page = [Section(group: 1, day: day, indices: [], title: "No tasks")] }
+        pages.append(page)
+        return pages
+    }
+
+    private static func height(_ sections: [Section]) -> Int {
+        sections.reduce(0) { $0 + ($1.title == nil && $1.group == 1 ? 0 : 1) + $1.indices.count }
     }
 
     init(_ model: Snapshot, height: CGFloat, now: Date, wide: Bool = false, width: CGFloat? = nil) {
@@ -153,19 +138,23 @@ struct RowLayout {
         let yesterday = SharedList.today(base.addingTimeInterval(-86400))
         let room = height - Self.header
         let capacity = max(2, Int(room / 23))
-        let preference = model.appearance?.layout ?? .auto
-        let twoColumns = wide && preference != .single
-        let pageSize = (capacity - 1) * (twoColumns ? 2 : 1)
+        let pages = Self.agenda(today, grouped: model.appearance?.layout == .grouped, day: model.date, capacity: capacity)
         let offset = model.pageStarts?[wide ? "wide" : "large"] ?? 0
-        let offsets = Self.pageOffsets(today, size: pageSize)
-        let index = today.indices.contains(offset) ? offsets.lastIndex(where: { $0 <= offset }) ?? 0 : 0
+        var consumed = 0
+        var index = 0
+        while index + 1 < pages.count && offset < today.count {
+            let count = pages[index].reduce(0) { $0 + $1.indices.count }
+            if consumed + count > offset { break }
+            consumed += count
+            index += 1
+        }
         page = index + 1
-        pageCount = offsets.count
-        let end = page == pageCount ? today.count : offsets[page]
+        pageCount = pages.count
+        var result = pages[index]
+        let end = consumed + result.reduce(0) { $0 + $1.indices.count }
         pageURL = model.pageURL(wide: wide, start: page == pageCount ? 0 : end)
-        let slice = Array(offsets[index]..<end)
         remainingToday = today.count - end
-        var sections = [Section(group: 1, day: model.date, indices: slice)]
+        var sections = [Section]()
         // A family moved to the next page can leave a gap. Don't fill it with later dates.
         if remainingToday == 0 {
             let future = Dictionary(grouping: days[2].indices) { days[2][$0] }
@@ -196,63 +185,59 @@ struct RowLayout {
         next = upcoming.map { [$0.group, $0.index] }
         nextDate = upcoming?.time
 
-        var result = Self.fit(sections, capacity: capacity, twoColumns: twoColumns, forceSplit: preference == .double, model: model)
-        // Prefer open work and upcoming appointments only when the final day is cut off.
-        if let last = result.last?.last, let full = sections.first(where: { $0.group == last.group && $0.day == last.day }) {
-            let group = last.group
-            let count = result.flatMap { $0 }.filter { $0.group == group && $0.day == last.day }.reduce(0) { $0 + $1.indices.count }
-            // Keep nested rows attached to their parent when a date is clipped.
-            if count < full.indices.count && !full.indices.contains(where: { model.groups[group][$0].checkpointIndex != nil }) {
-                let ranked = full.indices.sorted { a, b in
-                    let rows = model.groups[group]
+        var free = capacity - Self.height(result)
+        for var section in sections {
+            guard free >= 2 else { break }
+            let group = section.group
+            let rows = model.groups[group]
+            if section.indices.count >= free && !section.indices.contains(where: { rows[$0].checkpointIndex != nil }) {
+                section.indices.sort { a, b in
                     if rows[a].done != rows[b].done { return !rows[a].done }
                     return (appointments[group][a] ?? .distantFuture) < (appointments[group][b] ?? .distantFuture)
                 }
-                var offset = 0
-                for i in result.indices {
-                    guard let j = result[i].indices.last, result[i][j].group == group, result[i][j].day == last.day else { continue }
-                    let n = result[i][j].indices.count
-                    result[i][j].indices = Array(ranked[offset..<(offset + n)])
-                    offset += n
-                }
             }
+            section.indices = Array(section.indices.prefix(free - 1))
+            result.append(section)
+            free -= section.indices.count + 1
         }
-        columns = result
-        // Allocate spare height only after fitting the agenda. Long titles never displace a task.
-        let fullWidth = wide && result.count == 1
-        let columnWidth = ((width ?? (wide ? 668 : 308)) - (result.count == 2 ? 22 : 0)) / CGFloat(result.count)
+        let fullWidth = wide
+        let columnWidth = width ?? (wide ? 668 : 308)
         var wrapping = Set<[Int]>()
-        var spacing: CGFloat = 30
-        for column in result {
-            let units = CGFloat(Self.height(column))
-            var spare = room - units * 23
-            var extra: CGFloat = 0
-            for section in column {
-                for index in section.indices where spare >= Self.extraLine {
-                    let item = model.groups[section.group][index]
-                    let nested = item.checkpointIndex != nil
-                    let font = NSFont.systemFont(ofSize: nested ? 14 : fullWidth ? Palette.body : 15)
-                    let titleWidth = (item.title as NSString).size(withAttributes: [.font: font]).width
-                    var available = columnWidth - 27 - (nested ? 27 : 0)
-                    if families[section.group][index] != nil { available -= item.foldedTotal == nil ? 27 : 50 }
-                    let label = item.timeLabel(local: model.appearance?.localEvents == true)
-                    if !label.isEmpty {
-                        let chip = fullWidth ? label : compactRange(label)
-                        let detail = NSFont.monospacedDigitSystemFont(ofSize: fullWidth ? Palette.detail : 12, weight: .regular)
-                        available -= (chip as NSString).size(withAttributes: [.font: detail]).width + 16
-                        if fullWidth && next == [section.group, index] { available -= 44 }
+        var units = CGFloat(Self.height(result))
+        var spare = room - units * 23
+        var extra: CGFloat = 0
+        for section in result {
+            for index in section.indices {
+                if spare < Self.extraLine && (section.group != 1 || result.last?.group != 0) { break }
+                let item = model.groups[section.group][index]
+                let nested = item.checkpointIndex != nil
+                let font = NSFont.systemFont(ofSize: nested ? 14 : fullWidth ? Palette.body : 15)
+                let titleWidth = (item.title as NSString).size(withAttributes: [.font: font]).width
+                var available = columnWidth - 27 - (nested ? 27 : 0)
+                if families[section.group][index] != nil { available -= item.foldedTotal == nil ? 27 : 50 }
+                let label = item.timeLabel(local: model.appearance?.localEvents == true)
+                if !label.isEmpty {
+                    let chip = fullWidth ? label : compactRange(label)
+                    let detail = NSFont.monospacedDigitSystemFont(ofSize: fullWidth ? Palette.detail : 12, weight: .regular)
+                    available -= (chip as NSString).size(withAttributes: [.font: detail]).width + 16
+                    if fullWidth && next == [section.group, index] { available -= 44 }
+                }
+                if titleWidth > available {
+                    // A long title today takes priority over a clipped past section.
+                    if spare < Self.extraLine {
+                        result.removeLast()
+                        units = CGFloat(Self.height(result))
+                        spare = room - units * 23 - extra
                     }
-                    if titleWidth > available {
-                        wrapping.insert([section.group, index])
-                        spare -= Self.extraLine
-                        extra += Self.extraLine
-                    }
+                    wrapping.insert([section.group, index])
+                    spare -= Self.extraLine
+                    extra += Self.extraLine
                 }
             }
-            spacing = min(spacing, (room - extra) / units)
         }
+        self.sections = result
         self.wrapping = wrapping
-        step = spacing
+        step = min(30, (room - extra) / units)
     }
 }
 
@@ -276,6 +261,15 @@ struct StandupView: View {
                         if layout.stale {
                             Text("Review day").font(.system(size: 12)).foregroundStyle(palette.muted)
                         }
+                        if layout.showSuggestions {
+                            Link(destination: Snapshot.suggestionsURL) {
+                                Text("Suggested · \(layout.suggestionCount)")
+                                    .font(.system(size: 11, weight: .semibold)).foregroundStyle(accent)
+                                    .padding(.horizontal, 6).padding(.vertical, 2)
+                                    .background(accent.opacity(0.1), in: RoundedRectangle(cornerRadius: 5))
+                                    .frame(height: 22).contentShape(Rectangle())
+                            }.buttonStyle(.plain).accessibilityLabel("Review \(layout.suggestionCount) suggestions")
+                        }
                         if layout.pageCount > 1 {
                             let pager = HStack(spacing: 3) {
                                 Text(layout.pageLabel)
@@ -292,17 +286,9 @@ struct StandupView: View {
                             pager
                             #endif
                         }
+                        capture(group: 1, day: model.date, title: "Today")
                     }.font(.system(size: wide ? 23 : 18)).lineLimit(1).minimumScaleFactor(0.72).frame(height: RowLayout.header)
-                    .overlay(alignment: .bottom) { divider }
-                    if layout.spansToday {
-                        heading(layout.columns[0][0], layout).frame(height: layout.step)
-                    }
-                    HStack(alignment: .top, spacing: 22) {
-                        ForEach(layout.columns.indices, id: \.self) { column in
-                            dayColumn(layout.columns[column], layout, model, wide: wide && layout.columns.count == 1)
-                                .frame(width: (bounds.size.width - (layout.columns.count == 2 ? 22 : 0)) / CGFloat(layout.columns.count))
-                        }
-                    }
+                    dayColumn(layout.sections, layout, model, wide: wide)
                 }.privacySensitive()
             }
             .padding(.horizontal, 18)
@@ -312,20 +298,13 @@ struct StandupView: View {
         } else { Text("Open Checklist to refresh.").font(.subheadline).foregroundStyle(.secondary).padding() }
     }
 
-    private var divider: some View {
-        Rectangle().fill(palette.line).frame(height: 0.5)
-    }
-
     private func dayColumn(_ sections: [RowLayout.Section], _ layout: RowLayout, _ model: Snapshot, wide: Bool) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(sections.indices, id: \.self) { index in
                 let section = sections[index]
                 let group = section.group
-                if group != 1 || !layout.spansToday {
-                    heading(section, layout).frame(height: layout.step)
-                        .overlay(alignment: .top) {
-                            if index > 0 { divider }
-                        }
+                if group != 1 || section.title != nil {
+                    heading(section, layout)
                 }
                 ForEach(section.indices, id: \.self) { row in
                     let item = model.groups[group][row]
@@ -338,6 +317,9 @@ struct StandupView: View {
                     task(item, note: note, wide: wide, isNext: layout.next == [group, row],
                          family: family, continuing: continuing, wraps: wraps)
                         .frame(height: layout.step + (wraps ? RowLayout.extraLine : 0))
+                        .overlay(alignment: .top) {
+                            if section.title == nil && group == 1 && section.indices.first == row { divider }
+                        }
                 }
             }
         }
@@ -352,38 +334,36 @@ struct StandupView: View {
         let date = ISO8601DateFormatter().date(from: section.day + "T12:00:00Z")
         let weekday = date.map { label($0, "EEEE") } ?? "No date"
         let today = section.group == 1
-        let title = today ? (layout.stale ? "Saved day" : "Today") + " · " + weekday
-            : section.group == 0 ? (date == nil || layout.stale ? "Earlier" : "Yesterday") : weekday
+        let title = section.title ?? (section.group == 0 ? (date == nil || layout.stale ? "Earlier" : "Yesterday") : weekday)
         return HStack(spacing: 6) {
-            if today {
-                Circle().fill(accent).frame(width: 6, height: 6)
-                    .background(Circle().fill(accent.opacity(0.16)).padding(-3))
-            }
-            Text(title).fontWeight(.semibold).foregroundStyle(today ? palette.ink : palette.muted).layoutPriority(1)
-            if today && layout.showSuggestions {
-                Link(destination: Snapshot.suggestionsURL) {
-                    Text("Suggested · \(layout.suggestionCount)")
-                        .font(.system(size: 11, weight: .semibold)).foregroundStyle(accent)
-                        .padding(.horizontal, 6).padding(.vertical, 2)
-                        .background(accent.opacity(0.1), in: RoundedRectangle(cornerRadius: 5))
-                        .frame(height: 22).contentShape(Rectangle())
-                }.buttonStyle(.plain).accessibilityLabel("Review \(layout.suggestionCount) suggestions")
-            } else if section.indices.isEmpty { Text("No tasks").foregroundStyle(palette.muted) }
+            Text(title).fontWeight(.semibold).foregroundStyle(palette.muted)
             Spacer(minLength: 2)
-            if let date {
-                Text(label(date, "MMM d")).font(.system(size: 12)).foregroundStyle(palette.muted).fixedSize()
+            if !today {
+                if let date { Text(label(date, "MMM d")).font(.system(size: 12)).foregroundStyle(palette.muted) }
+                capture(group: section.group, day: section.day, title: title)
             }
-            let plus = Image(systemName: "plus").font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(today ? accent : palette.muted)
-                .frame(width: 22, height: 22)
-                .background(Circle().fill(accent.opacity(today ? 0.1 : 0))).contentShape(Rectangle())
-            #if ORGANIZER_WIDGET
-            Link(destination: CaptureTarget(group: section.group, day: section.day).url) { plus }
-                .buttonStyle(.plain).accessibilityLabel("Add task to " + title + " " + section.day)
-            #else
-            plus
-            #endif
-        }.font(.system(size: 13)).lineLimit(1).minimumScaleFactor(0.85).offset(y: 1)
+        }.font(.system(size: 13)).lineLimit(1).minimumScaleFactor(0.85)
+        .frame(height: layout.step)
+        .overlay(alignment: .top) { divider }
+    }
+
+    private var divider: some View {
+        Rectangle().fill(palette.ink.opacity(0.20)).frame(height: 1)
+            .allowsHitTesting(false).accessibilityHidden(true)
+    }
+
+    private func capture(group: Int, day: String, title: String) -> some View {
+        let today = group == 1
+        let plus = Image(systemName: "plus").font(.system(size: 11, weight: .semibold))
+            .foregroundStyle(today ? accent : palette.muted)
+            .frame(width: 22, height: 22)
+            .background(Circle().fill(accent.opacity(today ? 0.1 : 0))).contentShape(Rectangle())
+        #if ORGANIZER_WIDGET
+        return Link(destination: CaptureTarget(group: group, day: day).url) { plus }
+            .buttonStyle(.plain).accessibilityLabel("Add task to " + title + " " + day)
+        #else
+        return plus
+        #endif
     }
 
     private func checkbox(done: Bool, partial: Bool, nested: Bool) -> some View {

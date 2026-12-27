@@ -225,20 +225,29 @@ footer{flex-wrap:wrap;gap:var(--check-spacing)}
 #later{color:var(--standup-accent);font-weight:550}
 .suggested{border-radius:var(--check-radius)}
 @media(min-width:561px){.local .row .name{font-size:var(--check-body)}.local .when{font-size:var(--check-detail)}}
-/* Keep day headers and their controls together when flowing down two columns. */
-@media(min-width:640px){
- .columns main{column-count:2;column-gap:26px}
- .columns section,.columns .row{break-inside:avoid}
- .columns .taskLine{gap:6px}
- .columns .row .name{font-size:15px}
- .columns .when{font-size:12px}
- .columns main.solo .today{column-span:all}
- .columns main.solo .today .list{column-count:2;column-gap:26px;column-fill:balance}
- .columns main.solo .today .list:empty{display:block}
- .columns main form{padding-left:0}
- .columns .suggestionBar{flex-wrap:wrap}
-}
-
+#week{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:5px;margin:12px 0 8px}
+#week button{font-size:12px;color:var(--muted-foreground);border-radius:9px;padding:5px 0}
+#week strong{display:block;font-size:17px;color:var(--foreground);font-weight:550}
+#week button:hover{background:var(--secondary)}
+#week button[aria-pressed=true]{background:color-mix(in srgb,var(--standup-accent) 11%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--standup-accent) 36%,transparent)}
+#week button[aria-pressed=true],#week button[aria-pressed=true] strong{color:var(--standup-accent)}
+main:not(.expanded) section:not(.current),.browsing #otherDates{display:none}
+#otherDates{font-size:13px;color:var(--standup-accent);padding:7px 0}
+.planSummary{display:none}
+main:not(.expanded) .current{border-top:none;padding-top:0}
+main:not(.expanded) .current h2{font-size:0;gap:0;border-bottom:1px solid var(--border);padding-bottom:8px;margin-bottom:6px}
+main:not(.expanded) .current h2:before{display:none}
+main:not(.expanded) .current .planSummary{display:block;font-size:13px;font-weight:450;color:var(--muted-foreground)}
+main:not(.expanded) .current h2 small{font-size:12px;margin-right:10px}
+.current .add{color:var(--standup-accent);background:color-mix(in srgb,var(--standup-accent) 10%,transparent)}
+.list{display:flex;flex-direction:column}
+.list>.row[data-band]:before{content:attr(data-band);display:block;color:var(--soft);font-weight:600;font-size:13px;margin:7px 0 3px;padding-top:8px;border-top:1px solid var(--border)}
+.list>.row[data-first]:before{border:0;margin-top:0;padding-top:0}
+.taskLine.upNext{background:color-mix(in srgb,var(--standup-accent) 8%,transparent);box-shadow:inset 2px 0 var(--standup-accent);border-radius:5px}
+.upNext .when{background:color-mix(in srgb,var(--standup-accent) 13%,transparent);color:var(--standup-accent);font-weight:600}
+.upNext .when:before{content:"Next · "}
+.suggestionBar{flex-wrap:wrap}
+@media(max-width:500px){#week{gap:2px}#week button{font-size:11px}#week strong{font-size:15px}.local body{padding-inline:10px}}
 h2 button.add{order:2;border:0;background:transparent;color:var(--muted-foreground)}
 .today h2 button.add,h2 button.add:hover{color:var(--standup-accent);background:color-mix(in srgb,var(--standup-accent) 9%,transparent)}
 h2 small{white-space:nowrap;margin-left:auto}
@@ -328,6 +337,53 @@ html[data-theme="Midnight"]{color-scheme:dark;--background:#101D30;--foreground:
 html[data-theme="Daylight"]{color-scheme:light;--background:#FCFDFF;--foreground:#192332;--muted-foreground:#556375;--border:#D7DFE9;--secondary:#EDF2F8;--standup-accent:#0069B4;}
 @media(prefers-color-scheme:light){html[data-theme="System"]{color-scheme:light;--background:#FCFDFF;--foreground:#192332;--muted-foreground:#556375;--border:#D7DFE9;--secondary:#EDF2F8;--standup-accent:#0069B4;}}
 /* end palette */
+/* Mac date navigation. The live DOM stays intact while a read-only page is shown. */
+.editor header{align-items:center}
+.editor h1 button{font:inherit;letter-spacing:inherit;text-align:left}
+.editor h1 button:after{content:"";display:inline-block;width:6px;height:6px;border:solid var(--muted-foreground);border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin:0 4px 5px 10px}
+.dayControls,.stepDays,.browseTop,.browseBottom,.dayFoot{display:flex;align-items:center}
+.dayControls{gap:8px;margin-left:auto}
+.stepDays,.dayControls>button{font-size:13px;font-weight:500;border:1px solid var(--border);border-radius:8px;overflow:hidden;background:var(--secondary)}
+.dayControls button,.browseCalendar button{display:grid;place-items:center;min-width:29px;height:29px}
+.dayControls>button{width:33px;height:31px}
+.stepDays button+button{border-left:1px solid var(--border)}
+.stepDays button:nth-child(2){padding-inline:12px}
+.dayControls button:hover,.browseCalendar button:hover{background:color-mix(in srgb,var(--foreground) 9%,transparent)}
+.dayControls button[aria-expanded=true]{color:var(--standup-accent);background:color-mix(in srgb,var(--standup-accent) 14%,transparent)}
+.browseCalendar{position:fixed;z-index:36;width:min(296px,calc(100vw - 16px));max-height:calc(100vh - 16px);overflow:auto;
+ padding:12px 14px;border:1px solid color-mix(in srgb,var(--foreground) 22%,transparent);border-radius:14px;
+ background:color-mix(in srgb,var(--secondary) 94%,var(--foreground));box-shadow:0 8px 35px #0004;font-size:13px}
+.browseCalendar button{border-radius:7px}
+.browseCalendar button:disabled{opacity:.4;cursor:default}
+.browseTop{font-size:15px;font-weight:600;gap:4px;margin-bottom:7px}
+.browseTop button{padding-inline:3px}
+.browseTop button:nth-last-child(2){margin-left:auto}
+.browseCalendar .month{justify-items:center;row-gap:4px}
+.browseCalendar .month button{position:relative;border-radius:50%;width:30px;height:30px}
+.browseCalendar .outside{color:var(--muted-foreground);opacity:.65}
+.browseCalendar .marked:after,.browseBottom span:before{content:"";width:4px;height:4px;border-radius:50%;background:var(--standup-accent)}
+.browseCalendar .marked:after{position:absolute;bottom:1px}
+.browseCalendar [aria-pressed=true]{background:var(--standup-accent)!important;color:var(--background);font-weight:650}
+.browseCalendar [aria-pressed=true]:after{background:currentColor;bottom:2px}
+.browseBottom,.dayFoot{margin-top:12px;padding-top:7px;border-top:1px solid var(--border);justify-content:space-between;font-size:12px;color:var(--muted-foreground)}
+.browseBottom span:before{display:inline-block;margin:0 5px 2px 0}
+.browseBottom button,.browseTop .jumpYear,.dayPage button,.typeYear button{color:var(--standup-accent)}
+.periods{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.periods button{height:37px;background:color-mix(in srgb,var(--foreground) 5%,transparent)}
+.browseCalendar .typeYear{padding:9px 0 0}
+.browsing :is(main,footer,#proposal,#daybar){display:none}
+.dayPage section{padding:12px 0}
+.dayPage h2{color:var(--foreground)}
+.pastRow{display:flex;gap:10px;align-items:center;padding:5px 4px 5px 8px;min-height:32px;font-size:15px}
+.pastRow input{opacity:1;cursor:default}
+.pastRow span{overflow-wrap:anywhere}
+.pastRow small{margin-left:auto;padding:2px 7px;border-radius:5px;background:var(--secondary);font-size:12px;color:var(--muted-foreground)}
+.pastRow.child{margin-left:26px;font-size:14px;min-height:28px}
+.pastRow.child input{width:14px;height:14px}
+.emptyDay{text-align:center;padding-block:50px;border-top:1px solid var(--border);color:var(--muted-foreground)}
+.dayPage button{padding:4px}
+@media(max-width:540px){.editor header{flex-wrap:nowrap}.editor h1{font-size:17px}.editor h1 span{display:inline-block}.stepDays button:nth-child(2){padding-inline:7px}.dayControls{gap:4px}.dayControls button{min-width:25px}.editor h1 button:after{display:none}}
+
 </style></head>
 <body>
 <header><h1></h1></header>
@@ -335,7 +391,9 @@ html[data-theme="Daylight"]{color-scheme:light;--background:#FCFDFF;--foreground
 <button id="proposal" hidden style="color:var(--standup-accent);font-weight:600;margin:10px 0">Review proposed changes →</button>
 <div hidden id="daybar"><span></span> <button></button></div>
 <dialog id="review"></dialog>
+<nav id="week" aria-label="Choose day"></nav>
 <main></main>
+<button id="otherDates" hidden></button>
 <footer>
 <span id="moveNote" role="status" hidden></span><button id="undo" hidden>Undo delete</button><button hidden id="undoDay">Undo day</button><button hidden id="retry">Retry save</button>
 <span id="status" role="status"></span>
@@ -344,6 +402,7 @@ html[data-theme="Daylight"]{color-scheme:light;--background:#FCFDFF;--foreground
 <path d="M10 2h4l.7 2.6 1.9.8L19 4l2.6 3-1.3 2.3.7 1.8 2 .7v3l-2.6.6-.9 1.9 1.1 2-2.9 2.4-2.1-1.3-1.7.6-.6 2H10l-.7-2.5-1.9-.8-2.3 1.1-2.4-2.9L4 15.7l-.7-1.9L1 13v-3l2.7-.7.7-1.8-1-2L6.1 3l2.1 1.4L10 4z"/><circle cx="12" cy="12" r="3.6"/></svg></button>
 </footer>
 <div id="appearance" class="popup" hidden>
+<label>Layout<select id="timelineMode"><option value="single">Timeline</option><option value="grouped">Grouped</option></select></label>
 <label>Theme<select id="theme" aria-label="Theme"><option>System</option><option>Graphite</option><option>Midnight</option><option>Daylight</option></select></label>
 <label>Event times<select id="zone" aria-label="Calendar times"><option value="et">Eastern</option><option value="local">Device time</option></select></label>
 <label>Show suggestions<input type="checkbox" id="showSuggestions"></label>
@@ -474,7 +533,7 @@ const statusLine=document.getElementById('status');
 if(bridge||!getComputedStyle(document.documentElement).getPropertyValue('--font-sans').trim())document.documentElement.classList.add('local');
 statusLine.textContent=bridge?'':'Preview only · Edit in Checklist to save';
 const root=document.documentElement,theme=document.querySelector('#theme'),zone=document.querySelector('#zone');
-let events=data.events||{},preferences={theme:root.dataset.mode,localEvents:root.dataset.localEvents==='true',layout:root.dataset.layout,hideSuggestions:root.dataset.hideSuggestions==='true'};
+let events=data.events||{},preferences={theme:root.dataset.mode,localEvents:root.dataset.localEvents==='true',layout:root.dataset.layout==='grouped'?'grouped':'single',hideSuggestions:root.dataset.hideSuggestions==='true'};
 const collapsed=new Set(data.collapsedParents||[]);
 let foldRevision=0;
 function paintDisclosure(row){
@@ -512,17 +571,120 @@ async function refreshFolds(){
  main.querySelectorAll('.list > .row').forEach(paintDisclosure);
  applyLayout();
 }
+// Display order is local. The save queue still reads the original list and stable IDs.
+const strip=document.querySelector('#week'),otherDates=document.querySelector('#otherDates');
+let selectedDate=null;
+const activeDate=()=>selectedDate||date;
+const minuteOf=row=>{
+ const when=row.querySelector('.when');
+ return when.sortMinute??clockMinutes(when.dataset.raw)?.[0]??1440;
+};
+const orderedRows=list=>Array.from(list.children,row=>({row,minute:minuteOf(row)}))
+ .sort((a,b)=>a.minute-b.minute).map(entry=>entry.row);
+function bandFor(minutes){
+ if(minutes===1440)return 'Flexible';
+ if(preferences.layout!=='grouped')return '';
+ if(minutes<720)return 'Morning';
+ return minutes<1020?'Afternoon':'Evening';
+}
+function drawWeek(day){
+ const today=todayET(),anchor=bridge?today:date;
+ const first=day>=anchor&&day<=iso(offset(asDay(anchor),7))?anchor:day;
+ if(strip.dataset.first!==first||strip.dataset.today!==today){
+  strip.dataset.first=first;strip.dataset.today=today;
+  strip.replaceChildren();
+  for(let i=0;i<8;i++){
+   const when=offset(asDay(first),i),key=iso(when);
+   if(!exact(key))break;
+   const label=key===today?'Today':when.toLocaleDateString('en-US',{weekday:'short',timeZone:'UTC'});
+   const b=make('button',strip,'',label);
+   make('strong',b,'',when.getUTCDate().toString());
+   b.dataset.key=key;
+   b.setAttribute('aria-label',when.toLocaleDateString('en-US',{dateStyle:'full',timeZone:'UTC'}));
+   b.onclick=()=>window.dayBrowser?dayBrowser.visit(key):selectPreview(key);
+  }
+ }
+ for(const b of strip.children)b.setAttribute('aria-pressed',String(b.dataset.key===day));
+}
+function selectPreview(day){
+ if(drafts()){moveFeedback('Finish the current edit before switching dates.');return}
+ showDate(day);
+ const d=asDay(day),title=document.querySelector('h1');
+ title.textContent=d.toLocaleDateString('en-US',{weekday:'long',timeZone:'UTC'})+', ';
+ make('span',title,'',d.toLocaleDateString('en-US',{month:'long',day:'numeric',timeZone:'UTC'}));
+}
+function showDate(day){
+ selectedDate=day===date?null:day;
+ main.classList.remove('expanded');
+ if(selectedDate&&!dayLists.has(selectedDate))futureList(selectedDate).dataset.visited='empty';
+ for(const [key,list] of dayLists){
+  if(key!==day&&list.dataset.visited==='empty'&&list.parentElement.querySelector('form').hidden){
+   list.parentElement.remove();dayLists.delete(key);
+  }
+ }
+ refreshSections();applyLayout();
+}
+function expose(list){
+ if(!list.parentElement.classList.contains('current')){
+  main.classList.add('expanded');applyLayout();
+ }
+}
+otherDates.onclick=()=>{
+ if(main.classList.contains('expanded')&&drafts()){announce('Finish the current edit first.');return}
+ main.classList.toggle('expanded');applyLayout();
+};
 function applyLayout(){
- const shown=visibleLists();
- const units=shown.reduce((size,list)=>size+list.children.length+list.querySelectorAll('.checkpoints:not([hidden]) .checkpoint').length+1,0);
- root.classList.toggle('columns',preferences.layout==='double'||(preferences.layout==='auto'&&units>12));
- main.classList.toggle('solo',shown.length===1);
+ const day=activeDate(),today=todayET();
+ if(!root.classList.contains('browsing'))drawWeek(day);
+ const now=new Intl.DateTimeFormat('en-GB',{timeZone:'America/New_York',hour:'2-digit',minute:'2-digit'}).format(new Date());
+ const minutes=clockMinutes(now)?.[0]??0;
+ let other=false;
+ for(const list of main.querySelectorAll('.list')){
+  const section=list.parentElement,current=list.dataset.day===day&&list!==lists[0];
+  section.classList.toggle('current',current);
+  if(!current&&!section.hidden)other=true;
+  const rows=orderedRows(list);
+  let previous='',upcoming=null,timed=0;
+  for(const row of rows){
+   const time=minuteOf(row);
+   row.style.order=time;
+   row.toggleAttribute('data-first',row===rows[0]);
+   const part=bandFor(time);
+   if(part&&part!==previous)row.dataset.band=part;
+   else delete row.dataset.band;
+   previous=part;
+   const task=row.querySelector('.taskLine');
+   task.classList.remove('upNext');
+   if(time===1440)continue;
+   timed++;
+   if(!current||day!==today||upcoming||time<minutes||task.querySelector('input[type=checkbox]').checked)continue;
+   const event=Object.hasOwn(events,row.dataset.id)?events[row.dataset.id]:null;
+   if(!bridge&&/Canceled|Check event/.test(task.querySelector('.when').dataset.raw))continue;
+   if(event&&(event.cancelled||event.day!==day||clockLabel(event.time||'')!==clockLabel(task.querySelector('.when').dataset.raw)))continue;
+   upcoming=row;
+  }
+  if(upcoming)upcoming.querySelector('.taskLine').classList.add('upNext');
+  if(current){
+   const summary=section.querySelector('.planSummary');
+   const flexible=rows.length-timed;
+   summary.textContent=rows.length?[timed?timed+' scheduled':'',flexible?flexible+' flexible':''].filter(Boolean).join(' · '):'No tasks yet';
+   section.querySelector('h2 small').textContent=main.classList.contains('expanded')?shortDate(asDay(day)):'Plan · ET';
+  }
+ }
+ otherDates.hidden=!other;
+ const expanded=main.classList.contains('expanded');
+ otherDates.textContent=expanded?'Show selected day only':'Show other dates';
+ otherDates.setAttribute('aria-expanded',String(expanded));
 }
 const gear=document.getElementById('settings'),showSuggestions=document.getElementById('showSuggestions');
 root.classList.toggle('editor',!!bridge);
-gear.hidden=!bridge;
+const layoutPicker=document.querySelector('#timelineMode');
+layoutPicker.onchange=()=>saveAppearance(layoutPicker.value);
+gear.hidden=false;
+zone.parentElement.hidden=!bridge;
 bindMenu(gear,document.getElementById('appearance'));
 function paint(){
+ layoutPicker.value=preferences.layout;
  showSuggestions.checked=!preferences.hideSuggestions;
  const section=main.querySelector('.suggested');
  if(section)section.hidden=preferences.hideSuggestions||!section.childElementCount;
@@ -535,14 +697,14 @@ let preferenceSave=Promise.resolve();
 async function saveAppearance(layout){
  if(theme.disabled||closing)return;
  const value={theme:theme.value,localEvents:zone.value==='local',layout,hideSuggestions:!showSuggestions.checked};
- if(!bridge){preferences=value;applyLayout();return}
- showSuggestions.disabled=theme.disabled=zone.disabled=true;
+ if(!bridge){preferences=value;paint();applyLayout();return}
+ layoutPicker.disabled=showSuggestions.disabled=theme.disabled=zone.disabled=true;
  try{
   preferenceSave=bridge.postMessage({action:'appearance',json:JSON.stringify(value)});
   await preferenceSave;
   preferences=value;
  }catch{warn('Appearance could not be saved.')}
- finally{paint();applyLayout();showSuggestions.disabled=theme.disabled=zone.disabled=false}
+ finally{paint();applyLayout();layoutPicker.disabled=showSuggestions.disabled=theme.disabled=zone.disabled=false}
 }
 showSuggestions.onchange=theme.onchange=zone.onchange=()=>saveAppearance(preferences.layout);
 let revision=data.revision||0, pending=Promise.resolve(), serial=0;
@@ -627,6 +789,7 @@ function showList(next){
  removals.length=0;undo.hidden=true;
  loadRows(next.groups);
  saved();updateDay();applyLayout();refreshSuggestions();
+ window.dayBrowser?.refresh();
 }
 async function checkExternal(manual=false){
  if(!bridge||checking||closing||review.open||drag)return;
@@ -835,7 +998,7 @@ undoDay.onclick=async()=>{
 const lists=[];
 const dayLists=new Map();
 const groupOf=list=>Number(list.dataset.group);
-const visibleLists=()=>Array.from(main.querySelectorAll('section:not([hidden]) > .list'));
+const visibleLists=()=>Array.from(main.querySelectorAll('section:not([hidden]) > .list')).filter(list=>main.classList.contains('expanded')||list.parentElement.classList.contains('current'));
 function futureList(day){
  if(!day)return lists[2];
  if(!dayLists.has(day)){
@@ -856,11 +1019,12 @@ function refreshSections(){
  for(const list of main.querySelectorAll('.list')){
   const group=groupOf(list);
   const day=group===1?date:group===0?(earlier?'':iso(offset(start,-1))):list.dataset.day;
-  list.parentElement.hidden=group!==1&&!list.children.length&&list.parentElement.querySelector('form').hidden;
+  list.parentElement.hidden=group!==1&&list.dataset.day!==activeDate()&&!list.children.length&&list.parentElement.querySelector('form').hidden;
   const title=list.parentElement.querySelector('h2').firstChild.textContent;
   const add=list.parentElement.querySelector('.add');
   add.title='Add task to '+title+(day?' · '+shortDate(asDay(day)):'');
   add.setAttribute('aria-label',add.title);
+  if(group===2)list.parentElement.querySelector('h2 small').textContent=day?shortDate(asDay(day)):'';
   list.parentElement.querySelector('form input').setAttribute('aria-label','New task for '+title);
   for(const button of list.querySelectorAll('.day')){
    const raw=button.dataset.value;
@@ -1000,7 +1164,7 @@ function schedulePicker(host,weekday,previous,group,apply,close,mode=preferredMo
  };
  return {picker,onSize:fn=>{reposition=fn;fn()}};
 }
-function openPicker(anchor,row,commit,targetDay){
+function openPicker(anchor,row,commit,targetDay,proposal){
  if(row.classList.contains('scheduling')){activePicker?.(true);return}
  activePicker?.();
  const prev=row.querySelector('.day').dataset.value;
@@ -1021,8 +1185,17 @@ function openPicker(anchor,row,commit,targetDay){
    if(row.parentElement!==destination)placeRow(row,destination,null);
   }
   commit(day,time);
-  changed();row.scrollIntoView({block:'nearest'});anchor.focus({preventScroll:true});
+  changed();expose(row.parentElement);row.scrollIntoView({block:'nearest'});anchor.focus({preventScroll:true});
  },close,targetDay?'Calendar':preferredMode,bridge?oldLink:undefined);
+ if(proposal!==undefined){
+  const [from,until]=picker.querySelectorAll('input[type=time]');
+  const times=clockMinutes(oldTime);
+  const duration=times?.length===2?times[1]-times[0]:0;
+  const value=n=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
+  from.value=proposal===null?'':value(proposal);
+  until.value=duration>0&&proposal!==null&&proposal+duration<1440?value(proposal+duration):'';
+  from.oninput();
+ }
  row.classList.add('scheduling');
  function position(){
   picker.style.maxHeight=Math.max(100,innerHeight-16)+'px';
@@ -1147,6 +1320,7 @@ function checkpoint(parent,value){
 function addRow(list,[name,done,day='',time='',id,steps=[]]){
   // Public display rows omit IDs and may contain a list of checkpoints in slot five.
   if(Array.isArray(id)){steps=id;id=null}
+  delete list.dataset.visited;
   const row=make('div',list,'row'),line=make('div',row,'taskLine');
   if(groupOf(list)===2)futureRows.push(row);
   row.dataset.id=id||newID();
@@ -1163,7 +1337,7 @@ function addRow(list,[name,done,day='',time='',id,steps=[]]){
   const addStep=action(actions,'addStep','M5 4v10h6m5-4v8m-4-4h8');
   addStep.onclick=()=>{setFold(row,false);checkpoint(children)};
   const calendar=action(actions,'calendar','M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2M7 3v4m10-4v4M3 10h18M8 15h2m4 0h2');
-  row.scheduleFor=target=>openPicker(trigger,row,(day,time)=>update(label.textContent,day,time),target);
+  row.scheduleFor=(target,proposal)=>openPicker(trigger,row,(day,time)=>update(label.textContent,day,time),target,proposal);
   calendar.onclick=dow.onclick=when.onclick=()=>row.scheduleFor();
   const edit=action(actions,'edit','M15 5l4 4M4 16L17 3a2.83 2.83 0 014 4L8 20l-5 1z');
   const remove=action(actions,'remove','M3 6h18M9 6V3h6v3M5 6l1 14q0 1 2 1h8q2 0 2-1l1-14M10 10v7m4-7v7');
@@ -1172,6 +1346,7 @@ function addRow(list,[name,done,day='',time='',id,steps=[]]){
    trigger.title='Actions for '+title;trigger.setAttribute('aria-label',trigger.title);
    label.textContent=title;syncChecks(row);
    dow.dataset.value=weekday;dow.textContent=displayDay(weekday);dow.hidden=!weekday||initialDay(weekday,groupOf(row.parentElement))===row.parentElement.dataset.day;
+   if(when.dataset.raw!==timing)delete when.sortMinute;
    when.dataset.raw=timing;
    dow.title=when.title=calendar.title='Set date and time for '+title+(weekday?' · '+weekday:'');
    const event=bridge&&Object.hasOwn(events,id)?events[id]:null;
@@ -1253,6 +1428,7 @@ undo.onclick=()=>{
 const announce=message=>document.querySelector('.sr').textContent=message;
 function addSection(i,title,stamp,day=''){
  const group=make('section',main,['past','today','future'][i]),h=make('h2',group,'',title);
+ make('span',h,'planSummary');
  make('small',h,'',stamp);
  const add=make('button',h,'add','+');
  add.title='Add task to '+title+(day?' · '+stamp:'');add.setAttribute('aria-label',add.title);
@@ -1302,7 +1478,11 @@ function loadRows(groups){
  }
  lists[0].dataset.day=iso(offset(start,-1));lists[1].dataset.day=date;
  groups.forEach((rows,i)=>{
-  for(const row of rows)addRow(i===2?futureList(initialDay(row[2]||'',i)):lists[i],row);
+  rows.forEach((row,index)=>{
+   const item=addRow(i===2?futureList(initialDay(row[2]||'',i)):lists[i],row);
+   const hint=data.easternMinutes?.[i+'/'+index];
+   if(!bridge&&Number.isInteger(hint)&&hint>=0&&hint<1440)item.querySelector('.when').sortMinute=hint;
+  });
  });
 }
 loadRows(data.groups);
@@ -1313,6 +1493,7 @@ main.addEventListener('change',e=>{
  changed();
 });
 function placeRow(row,list,before){
+ delete list.dataset.visited;
  if(groupOf(list)===2){
   const old=futureRows.indexOf(row);
   if(old>=0)futureRows.splice(old,1);
@@ -1322,6 +1503,20 @@ function placeRow(row,list,before){
   futureRows.splice(index,0,row);
  }
  list.insertBefore(row,before);
+}
+// Ordering within equal times is manual. Crossing a clock boundary needs an explicit edit.
+function moveBeside(row,target,above){
+ const list=target.parentElement;
+ if(row.parentElement===list&&minuteOf(target)!==minuteOf(row)){
+  if(Object.hasOwn(events,row.dataset.id)){
+   moveFeedback('Use Date and time to change a calendar-linked task.');return;
+  }
+  const targetTime=minuteOf(target);
+  const when=targetTime===1440?null:Math.max(0,Math.min(1439,targetTime+(above?-15:15)));
+  row.scheduleFor(list.dataset.day||undefined,when);
+  return;
+ }
+ move(row,list,above?target:target.nextElementSibling);
 }
 function move(row,list,before){
  if(row===before||(row.parentElement===list&&before===row.nextElementSibling))return;
@@ -1340,7 +1535,7 @@ function move(row,list,before){
  }
  placeRow(row,list,before);
  row.setDay(list===lists[2]?'':oldDay);
- changed();
+ changed();expose(list);
  moveFeedback('Task moved.',()=>{placeRow(row,original,next);row.setDay(oldDay);changed();focusHandle(row)});
 }
 function moveFeedback(text,reverse){
@@ -1447,7 +1642,7 @@ function dropAt(d,x,y){
  if(row===d.source)return null;
  const above=y<line.top+line.height/2;
  showInsertion(rect,above?rect.top:rect.bottom,(d.step?'Make a task · ':'Move · ')+label);
- return {list,before:above?row:row.nextElementSibling};
+ return {list,before:above?row:row.nextElementSibling,target:row,above};
 }
 function scrollDrag(d,x,y){
  if(d.frame)cancelAnimationFrame(d.frame);
@@ -1496,6 +1691,7 @@ function finish(commit){
     if(d.step)moveCheckpoint(d.step,parent,before);
     else nestTask(d.row,parent,before);
    }else if(d.step)promoteCheckpoint(d.step,d.row,list,before);
+   else if(d.drop.target)moveBeside(d.row,d.drop.target,d.drop.above);
    else move(d.row,list,before);
   }
   refreshSections();applyLayout();
@@ -1512,27 +1708,29 @@ document.addEventListener('keydown',e=>{
  e.preventDefault();
  const row=handle.closest('.row'),step=handle.closest('.checkpoint');
  const down=e.key==='ArrowDown';
+ const siblings=orderedRows(row.parentElement),index=siblings.indexOf(row);
+ const adjacent=siblings[index+(down?1:-1)];
  if(step){
   if(e.key==='ArrowLeft'){promoteCheckpoint(step,row);return}
   if(e.key==='ArrowRight')return;
   const near=down?step.nextElementSibling:step.previousElementSibling;
   if(near)moveCheckpoint(step,row,down?near.nextElementSibling:near);
   else{
-   const neighbor=down?row.nextElementSibling:row.previousElementSibling;
+   const neighbor=adjacent;
    if(neighbor)moveCheckpoint(step,neighbor,down?neighbor.querySelector('.checkpoint'):null);
   }
   return;
  }
  if(e.key==='ArrowRight'){
-  if(row.previousElementSibling)nestTask(row,row.previousElementSibling);
+  if(adjacent)nestTask(row,adjacent);
   return;
  }
  if(e.key==='ArrowLeft')return;
  const targets=visibleLists(),list=row.parentElement,i=targets.indexOf(list);
- const near=down?row.nextElementSibling:row.previousElementSibling;
- let target=near?list:targets[i+(down?1:-1)];
- if(!near&&list===lists[1]&&down&&(!target||target===lists[0]))target=lists[2];
- if(target)move(row,target,near?(down?near.nextElementSibling:near):(down?target.firstElementChild:null));
+ if(adjacent){moveBeside(row,adjacent,!down);if(!activePicker)handle.focus();return}
+ let target=targets[i+(down?1:-1)];
+ if(main.classList.contains('expanded')&&list===lists[1]&&down&&(!target||target===lists[0]))target=lists[2];
+ if(target)move(row,target,down?target.firstElementChild:null);
  if(!activePicker)handle.focus();
 });
 function quickCapture(index,day=''){
@@ -1542,7 +1740,9 @@ function quickCapture(index,day=''){
   announce('Start today before capturing a new task for today.');return;
  }
  if(day&&(index!==2||!exact(day)||day<=date)){announce('Review the list date before adding this task.');return}
+ if(!drafts())window.dayBrowser?.live(day||date);
  const section=(day?futureList(day):lists[index]).parentElement;
+ expose(section.querySelector('.list'));
  const field=section.querySelector('form input');
  section.querySelector('.add').click();
  field.scrollIntoView({block:'center'});
@@ -1696,6 +1896,9 @@ async function reveal(id){
  if(id===null)await refreshSuggestions();
  const item=id===null?suggested:[...main.querySelectorAll('.list [data-id]')].find(el=>el.dataset.id===id);
  if(!item||item.hidden)return;
+ const list=id===null?lists[1]:item.closest('.list');
+ window.dayBrowser?.live(groupOf(list)===2&&list.dataset.day?list.dataset.day:date);
+ expose(list);
  if(item.classList.contains('checkpoint'))setFold(item.closest('.row'),false);
  item.scrollIntoView({block:'center'});
  item.querySelector(id===null?'input':'.grip')?.focus({preventScroll:true});
@@ -1721,5 +1924,5 @@ window.checklistHost = {
 };
 if(bridge)baseline=state();
 updateDay();applyLayout();
-if(bridge)setInterval(()=>{updateDay();refreshSuggestions()},60000);
+setInterval(()=>{updateDay();applyLayout();if(bridge)refreshSuggestions()},60000);
 </script></body></html>
