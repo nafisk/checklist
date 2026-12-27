@@ -2,7 +2,7 @@
 
 Check off tasks from a native macOS widget that stays on your desktop after you quit the editor. Share an HTML copy of your day with your AI assistant and choose which suggestions to add.
 
-[![Extra Large Mac widget with today’s tasks on the left, a project review at 11 AM, and upcoming appointments on the right](design/widget.png)](design/widget.png)
+[![Extra Large Mac widget with a project review at 11 AM, flexible tasks and upcoming appointments](design/widget.png)](design/widget.png)
 
 ## Installation
 
@@ -13,7 +13,7 @@ Check off tasks from a native macOS widget that stays on your desktop after you 
 ## Get started
 
 1. Open Checklist and choose **Start on this Mac**. Returning users go straight to their list.
-2. Under **Today**, type `Review the project timeline` and press <kbd>Return</kbd>. If the field is closed, click **+** beside Today.
+2. In the new task field, type `Review the project timeline` and press <kbd>Return</kbd>. If the field is closed, click **+** beside **Plan · ET**.
 3. Right-click the desktop, choose **Edit Widgets**, and search for **Checklist**. Add **Large** or **Extra Large**.
 4. Quit the editor with <kbd>⌘Q</kbd>. Click the square beside the task on your widget. Reopen Checklist a few seconds later to see the same checkmark.
 
@@ -64,7 +64,7 @@ Checklist uses New York time to group tasks by day. On Monday, for example, clic
 
 Use **‹** and **›** beside **Today** to move one day at a time. Click the date or calendar to choose a day. Click the year to type a distant year, then pick a month and day. Dots mark days with scheduled tasks or saved activity. **Today** returns to the current day.
 
-Other days open read-only. **Completed** shows tasks checked off on this Mac that day. **Moved forward** shows where unfinished tasks went. **Scheduled** uses dates from the current list, so you can still find older tasks even when the day you checked them off is unknown. Hover over a completion to see when it was recorded.
+Choose a future day to add or edit its tasks. Select **Show other dates** to see the full list, including undated tasks. Past dates open as read-only history. **Completed** shows tasks checked off on this Mac that day. **Moved forward** shows where unfinished tasks went. **Scheduled** uses dates from the current list, so you can still find older tasks even when the day you checked them off is unknown. Hover over a completion to see when it was recorded.
 
 Daily history starts with this version. It stays on this Mac for the selected list, even if you delete a completed task. Edits made elsewhere can change the schedule but do not create a local completion record. See [local storage](standup/README.md#daily-history) for backups and removal.
 
@@ -89,7 +89,9 @@ Manual times use Eastern time. For events with exact timestamps, choose **Event 
 
 ### Choose a layout
 
-Use **View → Layout** for **Auto**, **One Column** or **Two Columns**. The Extra Large widget follows this setting. Large widgets and narrow editor windows use one column.
+**Timeline** shows a single column sorted by start time. Tasks without a start time follow under **Flexible**. Checkpoints stay with their parent. Drag between tasks at different times to review a proposed time, then click **Set** or **Cancel**.
+
+Prefer time-of-day headings? Choose **Grouped** under the gear’s **Layout** setting or **View → Layout** on Mac. The editor, both Mac widget sizes and new HTML copies use that choice. Switching layouts in an HTML copy lasts until reload.
 
 ### Appearance
 
