@@ -75,7 +75,7 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
 
     private func addLayoutMenu(to menu: NSMenu) {
         let choices: [(String, ChecklistLayout)] = [
-            ("Auto", .auto), ("One Column", .single), ("Two Columns", .double)
+            ("Timeline", .single), ("Grouped", .grouped)
         ]
         for (name, layout) in choices {
             let item = layoutMenu.addItem(withTitle: name, action: #selector(chooseLayout(_:)), keyEquivalent: "")
@@ -669,7 +669,7 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
 
     private func applyAppearance(_ prefs: Appearance) {
         for item in layoutMenu.items {
-            item.state = item.representedObject as? String == (prefs.layout ?? .auto).rawValue ? .on : .off
+            item.state = item.representedObject as? String == prefs.displayLayout.rawValue ? .on : .off
         }
         switch prefs.theme {
         case .system: window.appearance = nil
@@ -826,10 +826,10 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
     private func testWidget(_ sample:Snapshot) async throws {
         guard testing,let url=sample.groups[1].first?.completionURL else {throw InvalidState()}
         let unchanged = try store.read(selection)
-        guard sample.appearance?.layout == .double, Appearance.load(in: store.support).layout == .double
+        guard sample.appearance?.layout == .grouped, Appearance.load(in: store.support).layout == .grouped
         else { throw InvalidState() }
-        guard layoutMenu.items.count == 3, layoutMenu.items[2].state == .on else { throw InvalidState() }
-        chooseLayout(layoutMenu.items[1])
+        guard layoutMenu.items.count == 2, layoutMenu.items[1].state == .on else { throw InvalidState() }
+        chooseLayout(layoutMenu.items[0])
         let saved: Bool = await withCheckedContinuation { continuation in
             view.callAsyncJavaScript("await preferenceSave; return preferences.layout === 'single'",
                                      arguments: [:], in: nil, in: .page) { result in
@@ -839,7 +839,7 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
         guard saved else { throw InvalidState() }
         await widgetUpdate?.value
         let single = try JSONDecoder().decode(Snapshot.self, from: Data(contentsOf: widgetFile))
-        guard single.appearance?.layout == .single, layoutMenu.items[1].state == .on,
+        guard single.appearance?.layout == .single, layoutMenu.items[0].state == .on,
               try store.read(selection) == unchanged else { throw InvalidState() }
         print("PASS: widget follows the app menu without changing tasks")
         let before=try checked(unchanged)

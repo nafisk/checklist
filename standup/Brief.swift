@@ -12,12 +12,18 @@ enum Brief {
 
     private static func project(_ saved: Data, appearance: Appearance?) throws -> Data {
         let list = try SharedList.read(saved)
+        // A device-time label or a cancellation isn't a sortable Eastern clock.
+        // Only HTML needs these display hints. Keep the task JSON contract intact.
+        var easternMinutes = [String: Int]()
         let groups: [[[Any]]] = list.groups.enumerated().map { section, group in
-            group.map { row -> [Any] in
+            group.enumerated().map { index, row -> [Any] in
                 var time = row.time
                 if let appearance, let event = list.events?[row.id] {
                     let day = SharedList.resolvedDay(row.day, group: section, base: list.date)
                     time = event.label(for: row.time, day: day, local: appearance.localEvents)
+                    if let minute = TaskClock.minutes(row.time)?.first, TaskClock.minutes(time)?.first != minute {
+                        easternMinutes["\(section)/\(index)"] = minute
+                    }
                 }
                 var fields: [Any] = [row.title, row.done, row.day, time]
                 if !row.checkpoints.isEmpty {
@@ -34,7 +40,7 @@ enum Brief {
                 return fields
             }
         }
-        return try encode(date: list.date, groups: groups)
+        return try encode(date: list.date, groups: groups, easternMinutes: easternMinutes)
     }
 
     static func displayData(fromInput input: Data) throws -> Data {
@@ -45,7 +51,7 @@ enum Brief {
         return try encode(date: date, groups: groups)
     }
 
-    private static func encode(date: String, groups: [[[Any]]]) throws -> Data {
+    private static func encode(date: String, groups: [[[Any]]], easternMinutes: [String: Int] = [:]) throws -> Data {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.timeZone = TimeZone(secondsFromGMT: 0)
@@ -66,14 +72,16 @@ enum Brief {
                 }
             }
         }
-        return try JSONSerialization.data(withJSONObject: ["date": date, "groups": groups], options: [.sortedKeys])
+        var display: [String: Any] = ["date": date, "groups": groups]
+        if !easternMinutes.isEmpty { display["easternMinutes"] = easternMinutes }
+        return try JSONSerialization.data(withJSONObject: display, options: [.sortedKeys])
     }
 
     static func html(with json: Data, appearance: Appearance = Appearance(), bundle: Bundle = .main) throws -> String {
         guard let url = bundle.url(forResource: "standup", withExtension: "html") else { throw InvalidState() }
         let template = try String(contentsOf: url, encoding: .utf8)
             .replacingOccurrences(of: #"data-mode="System""#, with: "data-mode=\""+appearance.theme.rawValue+"\"", options: .literal, range: nil)
-            .replacingOccurrences(of: #"data-layout="auto""#, with: "data-layout=\""+(appearance.layout ?? .auto).rawValue+"\"")
+            .replacingOccurrences(of: #"data-layout="auto""#, with: "data-layout=\""+appearance.displayLayout.rawValue+"\"")
             .replacingOccurrences(of: #"data-hide-suggestions="false""#, with: "data-hide-suggestions=\""+String(appearance.hideSuggestions == true)+"\"")
             .replacingOccurrences(of: #"data-local-events="false""#, with: "data-local-events=\""+String(appearance.localEvents)+"\"")
         let placeholder = #"{"date":null,"groups":[[],[],[]]}"#

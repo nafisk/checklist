@@ -14,7 +14,7 @@ window.dayBrowser = (function () {
  picker.setAttribute('role','dialog');
  picker.setAttribute('aria-label','Choose a date');
  let selected=null, request=0, monthStart, opener;
- const shown=()=>selected||date;
+ const shown=()=>selected||activeDate();
  const format=(d,options)=>d.toLocaleDateString('en-US',{...options,timeZone:'UTC'});
  const longDay=d=>format(d,{dateStyle:'full'});
  const label=d=>format(d,{month:'short',day:'numeric',...(d.getUTCFullYear()!==asDay(shown()).getUTCFullYear()?{year:'numeric'}:{})});
@@ -35,6 +35,7 @@ window.dayBrowser = (function () {
  const calendar=icon(controls,'Choose a date','M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2M7 3v4M17 3v4M3 10h18M7 14h1m3 0h1m3 0h1m-9 3h1m3 0h1',toggle);
  calendar.setAttribute('aria-expanded','false');
  function heading(){
+  drawWeek(shown());
   const d=asDay(shown());
   title.replaceChildren();
   const b=button(title,format(d,{weekday:'long'})+', ',toggle);
@@ -49,15 +50,14 @@ window.dayBrowser = (function () {
    day:initialDay(row[2],group),row
   })));
  }
- function live(){
+ function live(day=date){
   close();request++;selected=null;
   root.classList.remove('browsing');
-  page.hidden=true;page.replaceChildren();heading();
+  page.hidden=true;page.replaceChildren();showDate(day);heading();
  }
  async function visit(day){
   if(!exact(day)||!within(asDay(day))||closing||review.open)return;
   close();closeMenu();
-  if(day===date){live();return}
   if(drafts()||failed||deciding){
    const input=main.querySelector('input.task,form:not([hidden]) input');
    if(input){
@@ -67,6 +67,7 @@ window.dayBrowser = (function () {
    }else announce('Finish the current edit before browsing dates.');
    return;
   }
+  if(day>=date){live(day);return}
   const ticket=++request;
   selected=day;heading();root.classList.add('browsing');
   page.hidden=false;page.textContent='Loading…';
@@ -80,7 +81,7 @@ window.dayBrowser = (function () {
    if(ticket!==request)return;
    page.textContent='Could not read history for this day. ';
    button(page,'Try again',()=>visit(day));
-   button(page,'Return to checklist',live);
+   button(page,'Return to checklist',()=>live());
   }
  }
  function render(day,entries){
@@ -113,7 +114,7 @@ window.dayBrowser = (function () {
   if(!page.childElementCount)make('p',page,'emptyDay',day<todayET()?'No history saved for this day.':'Nothing scheduled for this day.');
   const foot=make('div',page,'dayFoot');
   make('span',foot,'',day<todayET()?'Read-only history · Scheduled times in ET':'Read-only schedule · ET');
-  button(foot,date===todayET()?'Back to today':'Back to saved list',live);
+  button(foot,date===todayET()?'Back to today':'Back to saved list',()=>live());
  }
  function close(focus=false){
   if(!opener)return;
@@ -206,5 +207,5 @@ window.dayBrowser = (function () {
   }
  });
  heading();
- return {live,visit,refresh:()=>selected?visit(selected):heading()};
+ return {live,visit,refresh:()=>selected?visit(selected):live(activeDate()<date?date:activeDate())};
 })();

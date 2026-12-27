@@ -14,12 +14,14 @@ enum ChecklistTheme: String, CaseIterable, Codable, Sendable {
 }
 
 enum ChecklistLayout: String, Codable, Sendable {
-    case auto, single, double
+    // Keep reading the previous column choices as a single timeline.
+    case auto, single, double, grouped
 }
 
 struct Appearance: Codable, Sendable {
     // Missing in older settings and in snapshots from before the Mac layout picker.
     var layout: ChecklistLayout? = nil
+    var displayLayout: ChecklistLayout { layout == .grouped ? .grouped : .single }
     var theme: ChecklistTheme = .system
     var localEvents = false
     var hideSuggestions: Bool? = nil

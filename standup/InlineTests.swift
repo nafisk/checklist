@@ -28,8 +28,8 @@ final class InlineTests: NSObject, WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         let script = """
-        await checklistHost.setLayout('double');
-        if(getComputedStyle(document.querySelector('main')).columnCount!=='2')throw Error('Two columns');
+        await checklistHost.setLayout('grouped');
+        if(!document.querySelector('.today [data-band="Afternoon"]'))throw Error('Grouped view');
         await checklistHost.setLayout('single');
         if(getComputedStyle(document.querySelector('main')).columnCount==='2')throw Error('Single column');
         const sections=[...document.querySelectorAll('section:not([hidden])')];
@@ -39,6 +39,12 @@ final class InlineTests: NSObject, WKNavigationDelegate {
         if(document.querySelectorAll('.suggestionItems li .suggestionReason').length!==2)throw Error('Bullet grouping');
         if(getComputedStyle(document.querySelector('.suggestionItems li'),'::before').content==='none')throw Error('Missing preview bullet');
         if(parseFloat(getComputedStyle(document.querySelector('header')).borderBottomWidth)!==0)throw Error('Extra rule');
+        const week=document.querySelector('#week');
+        if(week.children.length!==8||sections[1].offsetWidth)throw Error('Single day');
+        week.children[1].click();
+        if(!sections[1].offsetWidth||sections[0].offsetWidth)throw Error('Preview selection');
+        week.children[0].click();
+        document.querySelector('#otherDates').click();
         for(const section of sections){
           const add=section.querySelector('.add'), date=section.querySelector('small');
           if(add.getBoundingClientRect().left<date.getBoundingClientRect().right)throw Error('Capture position');
@@ -65,6 +71,10 @@ final class InlineTests: NSObject, WKNavigationDelegate {
         }
         const [firstTask,otherTask]=sections[0].querySelectorAll('.row');
         const reverse=()=>document.querySelector('#moveNote button').click();
+        drag(otherTask,firstTask.querySelector('.taskLine'),.05);
+        if(document.querySelector('.picker input[type=time]')?.value!=='12:15')throw Error('Proposed drop time');
+        document.querySelector('.picker .foot button:nth-child(2)').click();
+        if(otherTask.querySelector('.when').dataset.raw!=='')throw Error('Cancelled time edit');
         drag(steps[1],steps[0],.2);
         if(firstTask.querySelector('.checkpoint')!==steps[1])throw Error('Reorder checkpoints');
         reverse();
@@ -84,6 +94,8 @@ final class InlineTests: NSObject, WKNavigationDelegate {
         reverse();key('ArrowLeft');
         if(steps[0].isConnected)throw Error('Promote by keyboard');
         reverse();
+        document.querySelector('#otherDates').click();
+        week.children[1].click();
         const section=sections[1], form=section.querySelector('form');
         const [destination,source]=section.querySelectorAll('.row');
         const grip=source.querySelector('.grip'), rect=destination.querySelector('.taskLine').getBoundingClientRect();
@@ -114,6 +126,7 @@ final class InlineTests: NSObject, WKNavigationDelegate {
         entry.querySelector('.remove').click();
         document.querySelector('#undo').hidden=true;
         document.activeElement.blur();
+        week.children[0].click();
         return document.querySelectorAll('.list .row').length===8;
         """
         webView.callAsyncJavaScript(script, arguments: [:], in: nil, in: .page) { result in

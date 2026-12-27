@@ -8,27 +8,23 @@ enum Preview {
     private static func checkDividers(_ image: CGImage, layout: RowLayout, scale: Int, name: String) {
         let pixels = NSBitmapImageRep(cgImage: image)
         let width = CGFloat(image.width / scale) - 36
-        let columnWidth = layout.columns.count == 1 ? width : (width - 22) / 2
-        for (column, sections) in layout.columns.enumerated() {
-            let left = 18 + CGFloat(column) * (columnWidth + 22)
-            var y: CGFloat = 12 + RowLayout.header
-            for section in sections {
-                let boundary = Int((y * CGFloat(scale)).rounded())
-                // Sample across the column. A glyph or icon cannot qualify as a rule.
-                let points = (1...9).map { Int((left + columnWidth * CGFloat($0) / 10) * CGFloat(scale)) }
-                let background = pixels.colorAt(x: image.width / 2, y: 5)!.usingColorSpace(.sRGB)!
-                let lines = (boundary-3...boundary+3).filter { row in
-                    points.allSatisfy { x in
-                        let color = pixels.colorAt(x: x, y: row)!.usingColorSpace(.sRGB)!
-                        return abs(color.greenComponent - background.greenComponent) > 0.09
-                    }
+        var y: CGFloat = 12 + RowLayout.header
+        for section in layout.sections {
+            let boundary = Int((y * CGFloat(scale)).rounded())
+            // Sample across the column. A glyph or icon cannot qualify as a rule.
+            let points = (1...9).map { Int((18 + width * CGFloat($0) / 10) * CGFloat(scale)) }
+            let background = pixels.colorAt(x: image.width / 2, y: 5)!.usingColorSpace(.sRGB)!
+            let lines = (boundary-3...boundary+3).filter { row in
+                points.allSatisfy { x in
+                    let color = pixels.colorAt(x: x, y: row)!.usingColorSpace(.sRGB)!
+                    return abs(color.greenComponent - background.greenComponent) > 0.09
                 }
-                precondition(lines.count == scale && lines.last! - lines.first! == scale - 1,
-                             "\(name) at \(scale)x column \(column) day \(section.day) expected one rule at \(boundary), found \(lines)")
-                y += layout.step
-                for index in section.indices {
-                    y += layout.step + (layout.wrapping.contains([section.group,index]) ? RowLayout.extraLine : 0)
-                }
+            }
+            precondition(lines.count == scale && lines.last! - lines.first! == scale - 1,
+                         "\(name) at \(scale)x day \(section.day) expected one rule at \(boundary), found \(lines)")
+            if section.group != 1 || section.title != nil { y += layout.step }
+            for index in section.indices {
+                y += layout.step + (layout.wrapping.contains([section.group,index]) ? RowLayout.extraLine : 0)
             }
         }
     }
@@ -59,25 +55,25 @@ enum Preview {
         let open=Snapshot.Item("Open")
         let ten=Array(repeating:open,count:10)
         let crowded=layout([[checked,open],[checked]+Array(ten.prefix(5)),[open,open,open,.init("Meeting",false,"Sun","11:30–12 PM")]])
-        let blocks = crowded.columns.flatMap { $0 }
+        let blocks = crowded.sections
         precondition(blocks.map(\.group) == [1, 2, 2] && blocks.map(\.indices) == [Array(0..<6), [3], [0,1]])
         precondition(crowded.remainingToday == 0 && crowded.step >= 23)
         precondition(crowded.next==[2,3])
         precondition(crowded.nextDate==ISO8601DateFormatter().date(from:"2026-12-20T16:30:00Z"))
-        precondition(layout([[],[],[]]).columns[0].map(\.group) == [1])
+        precondition(layout([[],[],[]]).sections.map(\.group) == [1])
         let past=[checked,open]
         let future=[Snapshot.Item("Meeting",false,"Sun","1 PM"),open,open]
         let days = [Snapshot.Item("Friday",false,"2027-01-01"), .init("Call",false,"Mon"),
                     .init("Lunch",false,"2026-12-21"), .init("Friday",false,"Fri"),open]
-        let agenda = layout([past,[open],days],wide:true).columns.flatMap { $0 }
-        precondition(agenda.map(\.day) == ["2026-12-19","2026-12-21","2026-12-25","2027-01-01","","2026-12-18"])
+        let agenda = layout([past,[open],days],wide:true).sections
+        precondition(agenda.map(\.day) == ["2026-12-19","2026-12-21","2026-12-25","2027-01-01",""])
         precondition(agenda[1].indices == [1,2])
         for wide in [false,true] {
-            let limit = wide ? 22 : 11
+            let limit = 11
             for count in 0...26 {
                 let today = count == 0 ? [] : [checked]+Array(repeating:open,count:count-1)
                 let result = layout([past,today,future],wide:wide)
-                let visible = result.columns.flatMap { $0 }
+                let visible = result.sections
                 let shown = visible.filter { $0.group == 1 }.flatMap(\.indices)
                 precondition(shown == Array(today.indices.prefix(limit)))
                 var snapshot = Snapshot(date: "2026-12-19", groups: [past,today,future])
@@ -88,8 +84,7 @@ enum Preview {
                     precondition(current.page == page)
                     precondition(current.remainingToday == max(0, count - page * limit))
                     if page == result.pageCount { precondition(current.pageLabel == "Back to start") }
-                    if wide && count > 11 && page == 1 { precondition(current.spansToday) }
-                    all += current.columns.flatMap { $0 }.filter { $0.group == 1 }.flatMap(\.indices)
+                    all += current.sections.filter { $0.group == 1 }.flatMap(\.indices)
                     if let link = current.pageURL { precondition(snapshot.turnPage(link)) }
                 }
                 precondition(all == Array(today.indices))
@@ -113,15 +108,34 @@ enum Preview {
         precondition(legacy.layout == nil && legacy.theme == .midnight && legacy.localEvents)
         var one = Snapshot.sample
         one.appearance = Appearance(layout: .single)
-        var two = Snapshot(date: one.date,groups:[past,[checked,open],future])
-        two.appearance = Appearance(layout: .double)
-        precondition(RowLayout(one,height:320,now:now,wide:true).columns.count == 1)
-        precondition(RowLayout(two,height:320,now:now,wide:true).columns.count == 2)
-        precondition(RowLayout(two,height:320,now:now,wide:false).columns.count == 1)
+        var grouped = Snapshot(date: one.date, groups: [past, [
+            open,.init("Late",false,"","5 PM"),.init("Lunch",false,"","12 PM"),.init("Start",false,"","8 AM")
+        ],future])
+        grouped.appearance = Appearance(layout: .grouped)
+        let bands = RowLayout(grouped,height:320,now:now,wide:true).sections.filter { $0.group == 1 }
+        precondition(bands.map(\.title) == ["Morning","Afternoon","Evening","Flexible"])
+        precondition(bands.flatMap(\.indices) == [3,2,1,0])
+        var busyDay = grouped
+        busyDay.groups[1] = (0..<30).map { index in
+            Snapshot.Item("Task "+String(index), false, "", ["", "5 PM", "12 PM", "8 AM"][index % 4])
+        }
+        for index in busyDay.groups[1].indices { busyDay.groups[1][index].actionID = UUID() }
+        var seen = [Int]()
+        for page in 1...RowLayout(busyDay,height:320,now:now).pageCount {
+            let current = RowLayout(busyDay,height:320,now:now)
+            precondition(current.page == page)
+            seen += current.sections.filter { $0.group == 1 }.flatMap(\.indices)
+            precondition(busyDay.turnPage(current.pageURL!))
+        }
+        precondition(seen == [3,2,1,0].flatMap { Array(stride(from: $0, to: 30, by: 4)) })
+        var legacyColumns = grouped
+        legacyColumns.appearance = Appearance(layout: .double)
+        let timeline = RowLayout(legacyColumns,height:320,now:now,wide:true).sections.filter { $0.group == 1 }
+        precondition(timeline.map(\.title) == [nil,"Flexible"] && timeline[0].indices == [3,2,1])
         var paged = Snapshot(date: one.date,groups:[past,ten+ten,future])
         paged.appearance = Appearance(layout: .single)
         let forced = RowLayout(paged,height:320,now:now,wide:true)
-        precondition(forced.pageCount == 2 && forced.columns[0][0].indices.count == 11)
+        precondition(forced.pageCount == 2 && forced.sections[0].indices.count == 11)
         var midnight = Snapshot.sample
         midnight.appearance = Appearance(theme: .midnight)
         var daylight = Snapshot.sample
@@ -144,17 +158,17 @@ enum Preview {
         var split = Snapshot(date: nested.date, groups: [[],ten + [open,step,another],[]])
         for i in split.groups[1].indices { split.groups[1][i].actionID = UUID() }
         let pageOne = RowLayout(split, height: 320, now: now)
-        precondition(pageOne.remainingToday == 3 && pageOne.columns[0][0].indices == Array(0..<10))
+        precondition(pageOne.remainingToday == 3 && pageOne.sections[0].indices == Array(0..<10))
         precondition(split.turnPage(pageOne.pageURL!))
         let pageTwo = RowLayout(split, height: 320, now: now)
-        precondition(pageTwo.page == 2 && pageTwo.columns[0][0].indices == [10,11,12])
+        precondition(pageTwo.page == 2 && pageTwo.sections[0].indices == [10,11,12])
         let boundary = layout([past,Array(ten.prefix(9)) + [open,step,another],future])
-        precondition(boundary.remainingToday == 3 && boundary.columns[0].count == 1)
+        precondition(boundary.remainingToday == 3 && boundary.sections.count == 1)
         let columnBreak = layout([[],Array(ten.prefix(6)) + [open,step,another] + Array(ten.prefix(5)),[]],wide:true)
-        precondition(columnBreak.columns[1][0].indices.first == 6)
+        precondition(columnBreak.sections.first?.indices == Array(0..<11))
         let editorList = #"{"date":"2026-12-19","revision":0,"deleted":[],"groups":[[["Example",false,"","","old"]],[["Plan the day",false,"","10 AM","today",[{"id":"notes","title":"Review notes","done":true},{"id":"dates","title":"Confirm dates","done":false}]],["Book a bike tune-up",false,"","","bike"]],[["Call",false,"Tue","","t1"],["Brunch",false,"Sun","","su"],["Review",true,"2026-12-22","","t2"],["No date",false,"","","any"]]]}"#
         var paired = try Snapshot.filtered(SharedList.read(Data(editorList.utf8)))
-        paired.appearance = Appearance(layout: .double)
+        paired.appearance = Appearance(layout: .single)
         paired.suggestionCount = 3
         for section in paired.groups.indices {
             for index in paired.groups[section].indices { paired.groups[section][index].actionID = UUID() }
@@ -171,7 +185,7 @@ enum Preview {
         let compactLayout = RowLayout(compact, height: 320, now: now)
         precondition(compact.groups[1].count == 3 && compactLayout.families[1][0]?.partial == true)
         precondition(compactLayout.wrapping.isSuperset(of: [[1,1],[1,2]]) && compactLayout.remainingToday == 0)
-        let crowdedTitle = layout([[],Array(repeating: compact.groups[1][1], count: 11),[]])
+        let crowdedTitle = layout([[],Array(repeating: compact.groups[1][1], count: 12),[]])
         precondition(crowdedTitle.remainingToday == 0 && crowdedTitle.wrapping.isEmpty)
         let sample = Snapshot.sample
         let busy = Snapshot(date: "2026-09-23", groups: [
@@ -197,7 +211,7 @@ enum Preview {
         weekdays.appearance = Appearance(layout: .single)
         weekdays.suggestionCount = 2
         let monday = ISO8601DateFormatter().date(from: "2026-12-21T19:00:00Z")!
-        for (name,width,model) in [("weekdays",704,weekdays), ("collapsed",344,compact), ("paired",704,paired), ("checkpoints",704,nested), ("single",704,one), ("double",704,two), ("midnight",704,midnight), ("daylight",704,daylight), ("wide",704,sample), ("large",344,sample),
+        for (name,width,model) in [("weekdays",704,weekdays), ("collapsed",344,compact), ("paired",704,paired), ("checkpoints",704,nested), ("single",704,one), ("grouped",704,grouped), ("midnight",704,midnight), ("daylight",704,daylight), ("wide",704,sample), ("large",344,sample),
                                    ("wide-busy",704,busy), ("large-busy",344,busy),
                                    ("wide-past",704,pastClipped), ("large-past",344,pastClipped),
                                    ("wide-today",704,todayClipped), ("large-today",344,todayClipped)] {

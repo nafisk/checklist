@@ -42,6 +42,9 @@ with tempfile.TemporaryDirectory() as home:
     file.write_text(json.dumps(linked))
     preview = run("review-html",run("export-json"))
     assert b'Canceled' in preview and b"?eid=example" not in preview
+    payload = preview.split(b'id="brief">', 1)[1].split(b'</script>', 1)[0]
+    assert json.loads(payload)["easternMinutes"] == {"1/0": 840}
+    assert b'easternMinutes' not in run("export-json")
     linked["events"]["key"]["url"]="https://outside.invalid/calendar/event?eid=example"
     file.write_text(json.dumps(linked))
     assert "event" not in json.loads(run("calendar-base"))["groups"][1][0]
