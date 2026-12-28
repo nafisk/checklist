@@ -28,11 +28,11 @@ extension ChecklistStore {
     }
 
     // Capture before replacing the list. If the write fails, remove the unused version.
-    func commit(_ bytes: Data, replacing previous: Data, revision: Int, selection: Selection, actor: String) throws {
+    func commit(_ next: ListDocument, replacing previous: ListDocument, selection: Selection, actor: String) throws {
         let folder = historyFolder(selection)
         try createFolder(folder)
-        let version = Version(timestamp: Date(), actor: actor, revision: revision, before: previous,
-                              changes: try differences(previous, bytes))
+        let version = Version(timestamp: Date(), actor: actor, revision: previous.list.revision, before: previous.bytes,
+                              changes: differences(previous.list, next.list))
         // A file restored outside Checklist can have a lower revision. Retention follows save order.
         let existing = try versions(selection)
         let last = existing.compactMap { UInt64($0.lastPathComponent.prefix(20)) }.max() ?? 0
@@ -42,12 +42,12 @@ extension ChecklistStore {
         let url = folder.appendingPathComponent(name + (milestone ? ".review.json" : ".json"))
         try JSONEncoder().encode(version).write(to: url, options: .atomic)
         do {
-            guard try read(selection) == previous else { throw StorageError.changed }
-            let replace = { try CoordinatedList.replace(selection.file, expected: previous, with: bytes) }
+            guard try read(selection) == previous.bytes else { throw StorageError.changed }
+            let replace = { try CoordinatedList.replace(selection.file, expected: previous.bytes, with: next.bytes) }
             if actor.hasPrefix("Restored revision") {
                 try replace()
             } else {
-                try withDayHistory(selection, previous: previous, next: bytes, at: version.timestamp, write: replace)
+                try withDayHistory(selection, previous: previous.list, next: next.list, at: version.timestamp, write: replace)
             }
         } catch {
             try? FileManager.default.removeItem(at: url)

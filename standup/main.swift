@@ -672,7 +672,7 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
         guard disk == (resolving ? reviewed : snapshot) else { throw StorageError.changed }
         let bytes = Data(json.utf8)
         try await Task.detached {
-            _ = try store.save(bytes, replacing: disk, selection: current)
+            try store.save(bytes, replacing: disk, selection: current)
         }.value
         guard current == selection else { throw StorageError.changed }
         adopt(try checked(bytes), bytes)
@@ -764,7 +764,7 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
         result.groups[1][5].day = "2026-12-22"
         let instant = ISO8601DateFormatter().date(from: day + "T22:00:00Z")!
         try store.locked {
-            try store.withDayHistory(selection, previous: plan.encoded(), next: result.encoded(), at: instant) {}
+            try store.withDayHistory(selection, previous: plan, next: result, at: instant) {}
         }
     }
 

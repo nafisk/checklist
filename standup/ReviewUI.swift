@@ -53,7 +53,7 @@ struct ReviewUI {
         switch ask(alert) {
         case .alertSecondButtonReturn:
             try await Task.detached { [store, selection, snapshot] in
-                _ = try store.save(proposal.result, replacing: snapshot, selection: selection,
+                try store.save(proposal.result, replacing: snapshot, selection: selection,
                                    actor: "Approved proposal · " + proposal.agent, proposal: proposal)
             }.value
             return true
@@ -81,7 +81,7 @@ struct ReviewUI {
         for file in files {
             guard let data = try? Data(contentsOf: file),
                   let version = try? decoder.decode(Version.self, from: data),
-                  (try? checked(version.before)) != nil else { continue }
+                  (try? SharedList.read(version.before)) != nil else { continue }
             readable.append(version)
             menu.addItem(withTitle: "\(readable.count).  #\(version.revision + 1) · " +
                 version.timestamp.formatted(date: .abbreviated, time: .standard) + " · " + version.actor)
@@ -97,13 +97,13 @@ struct ReviewUI {
         let preview = NSAlert()
         preview.messageText = "Restore the list before this change?"
         preview.informativeText = "This restores the entire list, including its date and order. Your current version will be kept in history."
-        let diff = try differences(snapshot, restored)
+        let diff = try differences(SharedList.read(snapshot), SharedList.read(restored))
         show(preview, lines: ["Recorded change"] + version.changes + ["Restoring now would make these changes"] + diff)
         preview.addButton(withTitle: "Cancel")
         preview.addButton(withTitle: "Restore list")
         guard ask(preview) == .alertSecondButtonReturn else { return false }
         try await Task.detached { [store, selection, snapshot] in
-            _ = try store.save(restored, replacing: snapshot, selection: selection,
+            try store.save(restored, replacing: snapshot, selection: selection,
                                actor: "Restored revision \(version.revision)")
         }.value
         return true

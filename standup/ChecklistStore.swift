@@ -18,6 +18,17 @@ enum StorageError: LocalizedError {
     }
 }
 
+// The original bytes are authoritative for conflict checks, even after normalization.
+struct ListDocument {
+    let bytes: Data
+    let list: SharedList
+
+    init(_ bytes: Data) throws {
+        self.bytes = bytes
+        list = try SharedList.read(bytes)
+    }
+}
+
 struct Selection: Codable, Equatable, Sendable {
     let file: URL
     let id: UUID
@@ -185,29 +196,25 @@ struct ChecklistStore: Sendable {
         }
     }
 
-    @discardableResult
-    func save(_ bytes: Data, replacing previous: Data, selection: Selection, actor: String = "Editor", proposal: Proposal? = nil) throws -> [String: Any] {
-        let old = try checked(previous)
-        let new = try checked(bytes)
-        return try locked {
+    func save(_ bytes: Data, replacing previous: Data, selection: Selection, actor: String = "Editor", proposal: Proposal? = nil) throws {
+        let old = try ListDocument(previous)
+        let new = try ListDocument(bytes)
+        try locked {
             try Repository.verify(selection.file)
-            guard let revision = old["revision"] as? Int, revision < Int.max,
-                  new["revision"] as? Int == revision + 1,
-                  try read(selection) == previous else { throw StorageError.changed }
+            guard new.list.revision == old.list.revision + 1, try read(selection) == previous
+            else { throw StorageError.changed }
             if let proposal {
                 guard proposal.result == bytes, try Data(contentsOf: inbox(selection)) == proposal.raw
                 else { throw StorageError.changed }
                 _ = try Proposal(proposal.raw, selection: selection, before: previous)
             }
-            try commit(bytes, replacing: previous, revision: revision, selection: selection, actor: actor)
+            try commit(new, replacing: old, selection: selection, actor: actor)
             if proposal != nil { try? fm.removeItem(at: inbox(selection)) }
-            return new
         }
     }
 }
 
-// Adapt the canonical model at the WebKit and legacy CLI boundary only.
-// Optimistic writes always compare the original bytes, never this projection.
+// WebKit consumes a normalized JSON object.
 func checked(_ bytes: Data) throws -> [String: Any] {
     let list = try SharedList.read(bytes)
     guard let object = try JSONSerialization.jsonObject(with: list.encoded()) as? [String: Any]

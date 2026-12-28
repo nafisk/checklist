@@ -53,6 +53,10 @@ enum StoreTests {
         precondition(succeeded.wait(timeout: .now() + 3) == .success)
         state["revision"] = 1
         let updated = try JSONSerialization.data(withJSONObject: state)
+        let oversized = updated + Data(repeating: 32, count: SharedList.byteLimit - updated.count)
+        do { try fresh.save(oversized, replacing: original, selection: initial); fatalError("Oversized write") }
+        catch ListIssue.invalid {}
+        guard try fresh.read(initial) == original, try fresh.versions(initial).isEmpty else { throw InvalidState() }
         try fresh.save(updated, replacing: original, selection: initial)
         rejects { try fresh.save(updated, replacing: original, selection: initial) }
         rejects { try fresh.save(updated, replacing: updated, selection: initial) }
@@ -123,7 +127,7 @@ enum StoreTests {
         next.groups[1][0].day = "2026-12-22"
         func change(_ before: SharedList, _ after: SharedList, fail: Bool = false) throws {
             try store.locked {
-                try store.withDayHistory(selection, previous: before.encoded(), next: after.encoded(), at: instant) {
+                try store.withDayHistory(selection, previous: before, next: after, at: instant) {
                     if fail { throw StorageError.changed }
                 }
             }

@@ -78,10 +78,10 @@ extension ChecklistStore {
 
     // Called under the same writer lock as the active list. Restore any daily
     // records changed by this write if coordinated replacement rejects it.
-    func withDayHistory(_ selection: Selection, previous: Data, next: Data, at instant: Date,
+    func withDayHistory(_ selection: Selection, previous: SharedList, next: SharedList, at instant: Date,
                         write: () throws -> Void) throws {
         var originals = [String: Data]()
-        let changes = try DayHistory.changes(from: SharedList.read(previous), to: SharedList.read(next), at: instant) { day in
+        let changes = try DayHistory.changes(from: previous, to: next, at: instant) { day in
             guard let data = try archiveBytes(selection, day) else { return DayHistory() }
             originals[day] = data
             return try JSONDecoder().decode(DayHistory.self, from: data)

@@ -53,7 +53,7 @@ import Foundation
                 var restored = try SharedList.read(backup.prior)
                 restored.revision = list.revision+1
                 after = try restored.encoded()
-                _ = try store.save(after, replacing:before, selection:target, actor:"Undo sample add")
+                try store.save(after, replacing:before, selection:target, actor:"Undo sample add")
             }
             guard try store.read(target) == after else { throw StorageError.changed }
             list = try SharedList.read(after)

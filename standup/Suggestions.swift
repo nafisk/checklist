@@ -248,7 +248,8 @@ extension ChecklistStore {
             guard try read(selection) == before else { throw StorageError.changed }
             var queue = try suggestionQueue(selection)
             guard queue.token(selection, before, now) == request.token else { throw StorageError.changed }
-            let list = try SharedList.read(before)
+            let previous = try ListDocument(before)
+            let list = previous.list
             let items = try queue.visible(list, now: now)
             let choices = request.choices
             if request.action == "undoDismiss", choices.isEmpty, let key = queue.lastDismissed,
@@ -290,11 +291,10 @@ extension ChecklistStore {
                     TaskRow(title: entry.item.title, day: entry.item.day, time: time, id: entry.id, isBreak: entry.item.isBreak))
             }
             updated.revision += 1
-            let bytes = try updated.encoded()
-            _ = try SharedList.read(bytes)
+            let next = try ListDocument(updated.encoded())
             try Repository.verify(selection.file)
-            try commit(bytes, replacing: before, revision: list.revision, selection: selection, actor: "Approved suggestions")
-            return bytes
+            try commit(next, replacing: previous, selection: selection, actor: "Approved suggestions")
+            return next.bytes
         }
     }
 }
