@@ -39,25 +39,24 @@ enum StoreTests {
                 rejects { _ = try SharedList.read(data) }
             }
         }
-        let acquired = DispatchSemaphore(value: 0)
-        let released = DispatchSemaphore(value: 0)
-        DispatchQueue.global().async {
-            try! fresh.locked { acquired.signal(); usleep(100_000) }
-            released.signal()
-        }
-        precondition(acquired.wait(timeout: .now() + 3) == .success)
+        let started = DispatchSemaphore(value: 0)
         let succeeded = DispatchSemaphore(value: 0)
-        DispatchQueue.global().async {
-            do { try fresh.locked {}; succeeded.signal() } catch { return }
+        try fresh.locked {
+            DispatchQueue.global().async {
+                started.signal()
+                try! fresh.locked { _ = succeeded.signal() }
+            }
+            precondition(started.wait(timeout: .now() + 3) == .success)
+            do { try fresh.locked {}; fatalError("Main thread entered twice") }
+            catch StorageError.busy {}
+            precondition(succeeded.wait(timeout: .now() + 0.05) == .timedOut)
         }
         precondition(succeeded.wait(timeout: .now() + 3) == .success)
-        released.wait()
         state["revision"] = 1
         let updated = try JSONSerialization.data(withJSONObject: state)
         try fresh.save(updated, replacing: original, selection: initial)
         rejects { try fresh.save(updated, replacing: original, selection: initial) }
         rejects { try fresh.save(updated, replacing: updated, selection: initial) }
-        try fresh.locked { rejects { try fresh.locked {} } }
         let target = home.appendingPathComponent("folder/standup.json")
         rejects { try fresh.select(target, action: .copy(initial, original), expected: initial) }
         precondition(!fm.fileExists(atPath: target.path))

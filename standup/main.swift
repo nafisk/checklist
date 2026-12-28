@@ -512,10 +512,14 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
         testing ? Suggestion.clock().date(from: "2026-12-19 08:00")! : Date()
     }
 
+    #if SELF_TEST
+    private var openedEvent: [String] = []
+    #endif
+
     private enum Action: String {
         case dayHistory, reviewProposal, appearance, disclosure, collapsedParents, calendar, suggestions, decide, inspect, adopt, resolve, save
         #if SELF_TEST
-        case stageFixture, captureFixture, fixture
+        case stageFixture, captureFixture, fixture, calendarFixture
         #endif
     }
 
@@ -577,10 +581,18 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
             guard let id = request["id"], disk == snapshot,
                   let url = try SharedList.read(disk).events?[id]?.destination
             else { replyHandler(false, nil); return }
-            replyHandler(testing || NSWorkspace.shared.open(url), nil)
+            #if SELF_TEST
+            if testing { openedEvent = [id, url.absoluteString]; replyHandler(true, nil); return }
+            #endif
+            replyHandler(NSWorkspace.shared.open(url), nil)
             return
         }
 #if SELF_TEST
+        if testing, action == .calendarFixture {
+            replyHandler(openedEvent, nil)
+            openedEvent = []
+            return
+        }
         if testing, action == .stageFixture {
             let base = try store.suggestionQueue(selection).token(selection, disk, suggestionTime)
             let items: [SuggestionRequest.Input] = [

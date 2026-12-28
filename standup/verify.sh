@@ -64,6 +64,8 @@ test ! -s "$out/invalid.html"
 echo "PASS: standalone HTML, safe task text and failed render without output"
 swiftc -swift-version 6 -warnings-as-errors InlineTests.swift -o "$out/inline-tests"
 "$out/inline-tests" "$out"
+python3 -B ../portable/inline-review/test_compact.py > "$out/compact.html"
+for width in 360 728; do "$out/inline-tests" "$out" "$width"; done
 echo "$out"
 swiftc -DCLI_FIXTURE -swift-version 6 -warnings-as-errors $app_sources -o "$out/cli-fixture"
 cp ../assets/standup.html "$out/standup.html"

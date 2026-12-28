@@ -11,15 +11,16 @@ func testSuggestions(_ store: ChecklistStore) throws {
     let overlap = SuggestionRequest.Input(key: "other", evidence: "first", title: "Review notes",
                                           day: row.day, why: "Review before meeting", slots: ["12:10-12:40"])
     func token() throws -> String { try store.suggestionQueue(selection).token(selection, before, now) }
-    func rejected(_ body: () throws -> Void) {
-        do { try body(); fatalError("Invalid decision succeeded") } catch {}
+    func rejected<E: Error & Equatable>(_ expected: E, _ body: () throws -> Void) {
+        do { try body(); fatalError("Invalid decision succeeded") }
+        catch { precondition(error as? E == expected, "Expected \(expected), got \(error)") }
     }
     let spare = SuggestionRequest.Input(key: "fourth", evidence: "first", title: "Return samples",
                                         day: row.day, why: "Due soon", slots: ["08:30-09:00"])
     let request = SuggestionRequest(base: try token(), items: [row, row, future, overlap, spare])
     let count = try store.stageSuggestions(request, selection: selection, preview: false, now: now)
     precondition(count == 3)
-    rejected { _ = try store.stageSuggestions(request, selection: selection, preview: false, now: now) }
+    rejected(StorageError.changed) { _ = try store.stageSuggestions(request, selection: selection, preview: false, now: now) }
     let staged = try store.suggestionQueue(selection)
     precondition(staged.seen.count == 3 && staged.entries.count == 3)
     let list = try SharedList.read(before)
@@ -27,10 +28,10 @@ func testSuggestions(_ store: ChecklistStore) throws {
     try alternate.stage(.init(base: token(), items: [spare]), for: selection, list: before, now: now)
     let started = try alternate.visible(list, now: now.addingTimeInterval(1800))
     precondition(started.count == 1 && started[0].item.slots.isEmpty)
-    rejected { try alternate.stage(.init(base: alternate.token(selection, before, now), items: Array(repeating: row, count: 13)),
+    rejected(ProposalError.invalid) { try alternate.stage(.init(base: alternate.token(selection, before, now), items: Array(repeating: row, count: 13)),
                                    for: selection, list: before, now: now) }
     let invalid = SuggestionRequest.Input(key: "bad", evidence: "v", title: "Buy\nbooks", day: row.day, why: "Due", slots: [])
-    rejected { try alternate.stage(.init(base: alternate.token(selection, before, now), items: [invalid]),
+    rejected(ProposalError.invalid) { try alternate.stage(.init(base: alternate.token(selection, before, now), items: [invalid]),
                                    for: selection, list: before, now: now) }
     var scheduled = list
     let meeting = TaskRow(title:"Event",day:row.day)
@@ -58,19 +59,31 @@ func testSuggestions(_ store: ChecklistStore) throws {
         try store.decide(.init(token: batch, action: action, choices: choices), selection: selection, before: before, now: at)
     }
     let selected = SuggestionChoice(index: 0, slot: "12:00-12:30")
-    rejected { _ = try decide("add", [selected, selected], now) }
-    rejected { _ = try decide("add", [selected], now.addingTimeInterval(7210)) }
-    rejected { _ = try decide("add", [selected, .init(index: 2, slot: "12:10-12:40")], now) }
-    rejected { _ = try decide("add", [.init(index: 0, slot: "10:00-11:00")], now) }
+    rejected(ProposalError.invalid) { _ = try decide("add", [selected, selected], now) }
+    rejected(SuggestionError.expired) { _ = try decide("add", [selected], now.addingTimeInterval(7210)) }
+    rejected(SuggestionError.overlap) { _ = try decide("add", [selected, .init(index: 2, slot: "12:10-12:40")], now) }
+    rejected(SuggestionError.expired) { _ = try decide("add", [.init(index: 0, slot: "10:00-11:00")], now) }
     try store.createFolder(store.inbox(selection).deletingLastPathComponent())
     try Data().write(to: store.inbox(selection))
-    rejected { _ = try decide("add", [selected], now) }
+    rejected(ProposalError.pending) { _ = try decide("add", [selected], now) }
     try FileManager.default.removeItem(at: store.inbox(selection))
     let dismissed = try decide("dismiss", [selected], now)
     precondition(dismissed == before)
-    rejected { _ = try decide("add", [selected], now) }
+    rejected(StorageError.changed) { _ = try decide("add", [selected], now) }
+    func undoDismiss() throws -> Data {
+        try store.decide(.init(token: token(), action: "undoDismiss", choices: []),
+                         selection: selection, before: before, now: now)
+    }
+    rejected(StorageError.changed) { _ = try decide("undoDismiss", [], now) }
+    let undone = try undoDismiss()
+    let visibleAgain = try store.suggestionQueue(selection).visible(list, now: now)
+    let unchanged = try store.read(selection)
+    precondition(undone == before && unchanged == before && visibleAgain.first?.item.title == row.title)
+    _ = try store.decide(.init(token: token(), action: "dismiss", choices: [selected]),
+                         selection: selection, before: before, now: now)
     let repeatCount = try store.stageSuggestions(.init(base: token(), items: [row]), selection: selection, preview: false, now: now)
     precondition(repeatCount == 0)
+    rejected(ProposalError.invalid) { _ = try undoDismiss() }
     let revised = SuggestionRequest.Input(key: row.key, evidence: "changed deadline", title: row.title,
                                           day: row.day, why: "Due today", slots: [])
     let newCount = try store.stageSuggestions(.init(base: token(), items: [revised]), selection: selection, preview: false, now: now)
@@ -81,7 +94,7 @@ func testSuggestions(_ store: ChecklistStore) throws {
     edited.groups[1].append(TaskRow(title: "BUY   supplies!", day: row.day))
     let manual = try JSONEncoder().encode(edited)
     try store.save(manual, replacing: before, selection: selection)
-    rejected { _ = try store.decide(decision, selection: selection, before: before, now: now) }
+    rejected(StorageError.changed) { _ = try store.decide(decision, selection: selection, before: before, now: now) }
     let matches = try store.suggestionQueue(selection).visible(edited, now: now)
     let preserved = try store.read(selection)
     precondition(matches.isEmpty && preserved == manual)
@@ -123,7 +136,7 @@ func testSuggestions(_ store: ChecklistStore) throws {
         try store.decide(.init(token: breakToken, action: "add", choices: [.init(index: 0, slot: slot)]),
                          selection: selection, before: approved, now: now)
     }
-    rejected { _ = try acceptPause("") }
+    rejected(SuggestionError.expired) { _ = try acceptPause("") }
     let accepted = try SharedList.read(acceptPause("14:00-14:15"))
     precondition(accepted.groups[1].last?.isBreak == true)
     print("PASS: suggestions, expiry, carry, duplicate suppression, overlapping slots, dismissal and manual edits")

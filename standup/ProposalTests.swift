@@ -66,7 +66,13 @@ import AppKit
         }
         func display(_ snapshot: Data, _ button: NSApplication.ModalResponse) -> ReviewUI {
             ReviewUI(store: store, selection: list, snapshot: snapshot, answer: { alert in
-                precondition(alert.accessoryView is NSScrollView)
+                guard let scroll = alert.accessoryView as? NSScrollView, scroll.hasVerticalScroller,
+                      let text = scroll.documentView as? NSTextView else { fatalError("Missing review") }
+                if button == .alertThirdButtonReturn {
+                    precondition(text.string.contains("Updated"))
+                } else {
+                    precondition(text.string.components(separatedBy: "Plan <notes>").count == 3)
+                }
                 if button == .alertSecondButtonReturn { capture(alert, as: "review.png") }
                 return button
             })

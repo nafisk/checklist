@@ -34,16 +34,17 @@ function call(args) {
     {method:'notifications/initialized'},{id:2,method:'tools/list'},
     {id:3,method:'tools/call',params:{name:'checklist_propose',arguments:{}}},
     {id:4,method:'tools/call',params:{name:'apply',arguments:{}}}];
+  if (!args.length) input.push({id:5,method:'tools/call',params:{name:'checklist_base',arguments:{}}});
   const result = spawnSync('python3',['-IB','mcp/checklist.py',...args],
-    {input:input.map(msg=>JSON.stringify({jsonrpc:'2.0',...msg})).join('\n')+'\n',encoding:'utf8'});
+    {env:{...process.env,CHECKLIST_CLI:'/dev/null/fixture'},input:input.map(msg=>JSON.stringify({jsonrpc:'2.0',...msg})).join('\n')+'\n',encoding:'utf8'});
   assert.equal(result.status,0);
   const lines = result.stdout.trim().split('\n').map(line=>JSON.parse(line));
-  assert.equal(lines.length,4);
+  assert.equal(lines.length,input.length-1);
   assert.equal(lines[0].result.protocolVersion,'2025-11-25');
-  assert.equal(lines[2].error.code,-32602);
-  assert.equal(lines[3].error.code,-32602);
+  for (const line of lines.slice(2)) assert.equal(line.error?.code,-32602);
   return lines[1].result.tools.map(tool=>tool.name);
 }
 assert.deepEqual(call([]),['checklist_read','checklist_status']);
-assert.equal(call(['--allow-proposals']).length,5);
+assert.deepEqual(call(['--allow-proposals']).sort(),
+  ['checklist_base','checklist_propose','checklist_read','checklist_status','checklist_validate']);
 console.log('PASS: web drafts, stale bases, duplicate titles, MCP handshake, tool isolation and no approval tool');
