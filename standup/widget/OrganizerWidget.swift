@@ -21,13 +21,7 @@ private struct Provider: TimelineProvider {
     }
     func getTimeline(in context: Context, completion: @escaping (Timeline<Entry>) -> Void) {
         let current=entry()
-        let now=current.date
-        let midnight=RowLayout.eastern.dateInterval(of:.day,for:now)!.end
-        var refresh=min(midnight,now.addingTimeInterval(1800))
-        if let model=current.value,model.groups.count==3,
-           let next=RowLayout(model,height:320,now:now).nextDate {
-            refresh=min(refresh,next.addingTimeInterval(60))
-        }
+        let refresh = WidgetSchedule.refreshDate(current.value, now: current.date)
         completion(Timeline(entries:[current],policy:.after(refresh)))
     }
 }

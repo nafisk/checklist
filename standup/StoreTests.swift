@@ -1,8 +1,7 @@
 import Foundation
 
-@main
 enum StoreTests {
-    static func main() throws {
+    static func run() throws {
         umask(0o077)
         let entitlement = try Data(contentsOf: URL(fileURLWithPath: "widget/Widget.entitlements"))
         let plist = try PropertyListSerialization.propertyList(from: entitlement, format: nil) as? [String: Any]
@@ -39,25 +38,28 @@ enum StoreTests {
                 rejects { _ = try SharedList.read(data) }
             }
         }
-        let acquired = DispatchSemaphore(value: 0)
-        let released = DispatchSemaphore(value: 0)
-        DispatchQueue.global().async {
-            try! fresh.locked { acquired.signal(); usleep(100_000) }
-            released.signal()
-        }
-        precondition(acquired.wait(timeout: .now() + 3) == .success)
+        let started = DispatchSemaphore(value: 0)
         let succeeded = DispatchSemaphore(value: 0)
-        DispatchQueue.global().async {
-            do { try fresh.locked {}; succeeded.signal() } catch { return }
+        try fresh.locked {
+            DispatchQueue.global().async {
+                started.signal()
+                try! fresh.locked { _ = succeeded.signal() }
+            }
+            precondition(started.wait(timeout: .now() + 3) == .success)
+            do { try fresh.locked {}; fatalError("Main thread entered twice") }
+            catch StorageError.busy {}
+            precondition(succeeded.wait(timeout: .now() + 0.05) == .timedOut)
         }
         precondition(succeeded.wait(timeout: .now() + 3) == .success)
-        released.wait()
         state["revision"] = 1
         let updated = try JSONSerialization.data(withJSONObject: state)
+        let oversized = updated + Data(repeating: 32, count: SharedList.byteLimit - updated.count)
+        do { try fresh.save(oversized, replacing: original, selection: initial); fatalError("Oversized write") }
+        catch ListIssue.invalid {}
+        guard try fresh.read(initial) == original, try fresh.versions(initial).isEmpty else { throw InvalidState() }
         try fresh.save(updated, replacing: original, selection: initial)
         rejects { try fresh.save(updated, replacing: original, selection: initial) }
         rejects { try fresh.save(updated, replacing: updated, selection: initial) }
-        try fresh.locked { rejects { try fresh.locked {} } }
         let target = home.appendingPathComponent("folder/standup.json")
         rejects { try fresh.select(target, action: .copy(initial, original), expected: initial) }
         precondition(!fm.fileExists(atPath: target.path))
@@ -125,7 +127,7 @@ enum StoreTests {
         next.groups[1][0].day = "2026-12-22"
         func change(_ before: SharedList, _ after: SharedList, fail: Bool = false) throws {
             try store.locked {
-                try store.withDayHistory(selection, previous: before.encoded(), next: after.encoded(), at: instant) {
+                try store.withDayHistory(selection, previous: before, next: after, at: instant) {
                     if fail { throw StorageError.changed }
                 }
             }
@@ -149,12 +151,24 @@ enum StoreTests {
             else { list.groups[1] = [] }
             list.revision += 1
             let bytes = try list.encoded()
-            try store.save(bytes, replacing: saved, selection: selection, actor: "Widget")
+            try store.save(bytes, replacing: saved, selection: selection, source: .edit("Widget"))
             saved = bytes
         }
         let retained = try page(SharedList.today())
         let versions = try store.versions(selection)
         precondition(retained.entries.first?.task.title == "Archive example" && versions.count == 30)
+        var current = try SharedList.read(saved)
+        current.groups[1] = [TaskRow(title: "Restore example", day: day, done: true)]
+        current.revision += 1
+        let completed = try current.encoded()
+        try store.save(completed, replacing: saved, selection: selection)
+        let reopenedID = current.groups[1][0].id
+        try current.toggle(reopenedID)
+        current.revision += 1
+        try store.save(current.encoded(), replacing: completed, selection: selection, source: .restore(0))
+        let live = try SharedList.read(store.read(selection))
+        let archive = try page(SharedList.today())
+        precondition(!live.groups[1][0].done && archive.entries.contains { $0.task.id == reopenedID && $0.task.done })
         print("PASS: daily history, Eastern completion date, moves, undo, failed writes and retention beyond 30 saves")
     }
 }

@@ -19,15 +19,15 @@ class AdapterTest(unittest.TestCase):
 
     def test_safe_errors(self):
         with patch.object(subprocess, "run") as run:
-            seen = set()
-            for code in range(1,8):
+            categories = ("Command failed", "Invalid input", "The list changed", "A proposal is pending",
+                          "Review the day", "Open Checklist", "The list is busy")
+            for code, category in enumerate(categories, 1):
                 run.return_value = subprocess.CompletedProcess([],code,b"",b"/private/path")
                 result = checklist.invoke("checklist_status",{},["checklist_status"],{})
                 self.assertTrue(result["isError"])
                 message = result["content"][0]["text"]
                 self.assertNotIn("private",message)
-                seen.add(message)
-            self.assertEqual(len(seen),7)
+                self.assertIn(category, message)
 
     def test_aliases(self):
         row = dict(id="private-1", title="Example", day="", done=False, time="")
@@ -35,6 +35,9 @@ class AdapterTest(unittest.TestCase):
                     groups=[[],[row],[]],date="2026-01-01",savedDate="2026-01-01")
         session = {}
         with patch.object(subprocess,"run") as run:
+            with self.assertRaises(ValueError):
+                checklist.invoke("checklist_base", {}, ["checklist_read","checklist_status"], session)
+            run.assert_not_called()
             run.return_value = subprocess.CompletedProcess([],0,json.dumps(base).encode())
             result = checklist.invoke("checklist_base",{},list(checklist.TOOLS),session)
             text = result["content"][0]["text"]
@@ -52,8 +55,13 @@ class AdapterTest(unittest.TestCase):
             invalid["proposal"]["draft"] = "old"
             with self.assertRaises(ValueError):
                 checklist.invoke("checklist_propose",invalid,list(checklist.TOOLS),session)
-            checklist.invoke("checklist_propose",args,list(checklist.TOOLS),session)
+            result = checklist.invoke("checklist_propose",args,list(checklist.TOOLS),session)
+            self.assertFalse(result["isError"])
             self.assertFalse(session)
+            run.reset_mock()
+            with self.assertRaises(ValueError):
+                checklist.invoke("checklist_propose",args,list(checklist.TOOLS),session)
+            run.assert_not_called()
 
 
 if __name__ == "__main__":

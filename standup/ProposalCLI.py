@@ -20,6 +20,12 @@ def run(flag, data=b"", ok=True, code=None):
     return result.stdout.strip()
 
 
+def check_limit(flag, valid, limit):
+    run(flag, valid.ljust(limit))
+    run(flag, valid.ljust(limit + 1), ok=False, code=2)
+    run(flag, b"{", ok=False)
+
+
 with tempfile.TemporaryDirectory() as home:
     os.environ["FIXTURE_HOME"] = home
     folder = Path(home, "Library/Application Support/Stand-up Checklist")
@@ -29,8 +35,11 @@ with tempfile.TemporaryDirectory() as home:
     saved = json.dumps(dict(date=today, revision=0, groups=[[], [], []], deleted=[])).encode()
     file.write_bytes(saved)
     assert not run("proposal-base", ok=False, code=6)
-    run("render-html", b"x"*2000000, ok=False, code=2)
+    check_limit("render-html", json.dumps(dict(date=today, groups=[[], [], []])).encode(), 1_999_999)
     (folder / "location.json").write_text(json.dumps(dict(file=file.as_uri(), id=str(uuid.uuid4()))))
+    file.unlink()
+    for flag in ("check-suggestions", "stage-suggestions", "propose", "check-proposal"):
+        run(flag, b"{", ok=False, code=6)
     event = dict(url="https://calendar.google.com/calendar/event?eid=example",day=today,time="2 PM",cancelled=False)
     linked = dict(date=today, revision=0, groups=[[], [["Meeting",False,today,"2 PM","key"]], []],
                   deleted=[], events={"key":event})
@@ -66,11 +75,10 @@ with tempfile.TemporaryDirectory() as home:
     item = dict(key="secret-key", evidence="private-reference", title="Borrow books", day=today,
                 why="</script>Just a test", slots=[])
     payload = json.dumps(dict(base=seed, items=[item])).encode()
-    run("check-suggestions", payload)
+    check_limit("check-suggestions", payload, 65_536)
     assert run("suggestion-base").decode() == seed
     run("stage-suggestions", payload)
     run("stage-suggestions", payload, ok=False)
-    run("stage-suggestions", b"x" * 65537, ok=False)
     assert file.read_bytes() == saved and b"Borrow books" not in run("export-json")
     review = run("review-html", run("export-json"))
     assert b"Borrow books" in review and b"secret-key" not in review and b"private-reference" not in review
@@ -88,8 +96,7 @@ with tempfile.TemporaryDirectory() as home:
     assert base["baseDigest"] == base64.b64encode(hashlib.sha256(saved).digest()).decode()
     change = dict(op="add", title="Fixture", done=False, day=today, time="")
     draft = json.dumps(dict(base, agent="Test", changes=[change])).encode()
-    run("check-proposal", draft)
-    run("check-proposal", b"x" * 512001, ok=False)
+    check_limit("check-proposal", draft, 512_000)
     run("propose", draft)
     assert run("proposal-status") == b"pending" and file.read_bytes() == saved
     run("propose", draft, ok=False, code=4)

@@ -512,10 +512,14 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
         testing ? Suggestion.clock().date(from: "2026-12-19 08:00")! : Date()
     }
 
+    #if SELF_TEST
+    private var openedEvent: [String] = []
+    #endif
+
     private enum Action: String {
         case dayHistory, reviewProposal, appearance, disclosure, collapsedParents, calendar, suggestions, decide, inspect, adopt, resolve, save
         #if SELF_TEST
-        case stageFixture, captureFixture, fixture
+        case stageFixture, captureFixture, fixture, calendarFixture
         #endif
     }
 
@@ -577,10 +581,18 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
             guard let id = request["id"], disk == snapshot,
                   let url = try SharedList.read(disk).events?[id]?.destination
             else { replyHandler(false, nil); return }
-            replyHandler(testing || NSWorkspace.shared.open(url), nil)
+            #if SELF_TEST
+            if testing { openedEvent = [id, url.absoluteString]; replyHandler(true, nil); return }
+            #endif
+            replyHandler(NSWorkspace.shared.open(url), nil)
             return
         }
 #if SELF_TEST
+        if testing, action == .calendarFixture {
+            replyHandler(openedEvent, nil)
+            openedEvent = []
+            return
+        }
         if testing, action == .stageFixture {
             let base = try store.suggestionQueue(selection).token(selection, disk, suggestionTime)
             let items: [SuggestionRequest.Input] = [
@@ -660,7 +672,7 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
         guard disk == (resolving ? reviewed : snapshot) else { throw StorageError.changed }
         let bytes = Data(json.utf8)
         try await Task.detached {
-            _ = try store.save(bytes, replacing: disk, selection: current)
+            try store.save(bytes, replacing: disk, selection: current)
         }.value
         guard current == selection else { throw StorageError.changed }
         adopt(try checked(bytes), bytes)
@@ -752,7 +764,7 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
         result.groups[1][5].day = "2026-12-22"
         let instant = ISO8601DateFormatter().date(from: day + "T22:00:00Z")!
         try store.locked {
-            try store.withDayHistory(selection, previous: plan.encoded(), next: result.encoded(), at: instant) {}
+            try store.withDayHistory(selection, previous: plan, next: result, at: instant) {}
         }
     }
 
@@ -777,6 +789,14 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
               try editorRowID(link, selection: selection, document: updated) == "private-step-two",
               try editorRowID(second, selection: selection, document: updated) == nil
         else { throw InvalidState() }
+        var reordered = list
+        reordered.groups[1].swapAt(0, 1)
+        guard try editorRowID(link, selection: selection, document: reordered.encoded()) == "private-step-two"
+        else { throw InvalidState() }
+        var changedEvent = list
+        changedEvent.events = ["private-step-two": CalendarEvent(url: "https://calendar.google.com/calendar/event?eid=changed",
+                                                                day: list.date, time: "")]
+        guard try editorRowID(link, selection: selection, document: changedEvent.encoded()) == nil else { throw InvalidState() }
         try setCompletion(from: second)
         guard try editorRowID(link, selection: selection, document: updated) == nil else { throw InvalidState() }
         print("PASS: widget editor links distinguish duplicate checkpoint titles and reject stale links")
@@ -876,11 +896,14 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
         print("PASS: two rapid taps on separate widget rows")
         try testCheckpointLinks()
         let oldWidget = try JSONDecoder().decode(Snapshot.self, from: Data(contentsOf: widgetFile))
-        guard let oldLink = oldWidget.groups[1][0].completionURL else { throw InvalidState() }
+        guard let oldLink = oldWidget.groups[1][0].completionURL,
+              let oldFold = oldWidget.groups[1][0].disclosureURL else { throw InvalidState() }
         let copy = base.appendingPathComponent("copy/standup.json")
         let original = try store.read(selection)
         selection = try store.select(copy, action: .copy(selection, original), expected: selection)
         do { try setCompletion(from: oldLink); throw StorageError.changed } catch is InvalidState {}
+        do { try setWidgetDisclosure(oldFold); throw StorageError.changed } catch is InvalidState {}
+        guard collapsedParents(selection).isEmpty else { throw InvalidState() }
         try publishWidget(selection)
         let republished = try JSONDecoder().decode(Snapshot.self, from: Data(contentsOf: widgetFile))
         guard republished.selectionID == selection.id,

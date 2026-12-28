@@ -51,26 +51,37 @@ header .calendar:hover{text-decoration:underline}
    draft.textContent=''
   }
  }
- const items=JSON.parse(document.getElementById('brief').textContent).suggestions||[]
- const rows=Array.from(list.querySelectorAll('.suggestionLine'))
- if(rows.length&&rows.length===items.length&&!list.hidden){
-  const bar=list.querySelector('.suggestionBar')
-  bar.querySelector('small')?.remove()
-  const controls=rows.map((row,i)=>{
+ // Reviews exported before the shared controls shipped contain only static slot labels.
+ const points=Array.from(list.querySelectorAll('.suggestionItems > li'))
+ if(points.length&&!points[0].hasAttribute('data-suggestion')){
+  const items=JSON.parse(document.getElementById('brief').textContent).suggestions
+  if(items?.length!==points.length)throw Error('Refresh this review in Checklist')
+  points.forEach((point,index)=>{
+   const item=items[index],pause=item.kind==='break'
+   point.dataset.suggestion=JSON.stringify(item)
    const check=document.createElement('input')
    check.type='checkbox'
-   row.querySelector('label').prepend(check)
-   const item=items[i],meta=row.querySelector('.suggestionMeta')
+   check.disabled=pause&&!item.slots.length
+   point.querySelector('label').prepend(check)
+   if(!item.slots.length)return
+   const meta=point.querySelector('.suggestionMeta')
+   meta.lastElementChild?.remove()
+   const select=node('select',meta,'')
+   select.setAttribute('aria-label','Time for '+item.title)
+   for(const slot of item.slots)select.add(new Option(slot.split('-').map(clockLabel).join('–'),slot))
+   if(!pause)select.add(new Option('No time',''))
+  })
+ }
+ if(points.length&&!list.hidden){
+  const bar=list.querySelector('.suggestionBar')
+  bar.querySelector('small')?.remove()
+  const controls=points.map(point=>{
+   const item=JSON.parse(point.dataset.suggestion)
+   const row=point.querySelector('.suggestionLine')
+   const check=row.querySelector('input')
+   const select=row.querySelector('select')
    const pause=item.kind==='break'
-   if(pause&&!item.slots.length)check.disabled=true
-   const select=document.createElement('select')
-   if(item.slots.length){
-    meta.lastElementChild?.remove()
-    select.setAttribute('aria-label','Time for '+item.title)
-    for(const slot of (pause?item.slots:[...item.slots,'']))select.add(new Option(slot?slot.split('-').map(clockLabel).join('–'):'No time',slot))
-    meta.append(select)
-   }
-   const reason=row.nextElementSibling
+   const reason=point.querySelector('.suggestionReason')
    const toggle=node('button',row,'more','›')
    reason.hidden=true
    toggle.setAttribute('aria-label','Why suggest '+item.title+'?')
@@ -80,7 +91,7 @@ header .calendar:hover{text-decoration:underline}
     toggle.textContent=reason.hidden?'›':'⌄'
     toggle.setAttribute('aria-expanded',String(!reason.hidden))
    }
-   return ()=>check.checked?[(pause?'Review break · ':'Review addition · ')+item.title+' · '+item.day+' · '+(select.value||'No time')]:[]
+   return ()=>check.checked?[(pause?'Review break · ':'Review addition · ')+item.title+' · '+item.day+' · '+(select?.value||'No time')]:[]
   })
   const update=addDraft(bar,list,'Review',()=>controls.flatMap(read=>read()))
   list.addEventListener('change',update)

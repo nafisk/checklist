@@ -22,6 +22,51 @@ private extension Snapshot.Item {
     }
 }
 
+struct WidgetSchedule {
+    let days: [[String]]
+    let appointments: [[Int: Date]]
+    let next: (group: Int, index: Int, time: Date)?
+
+    init(_ model: Snapshot, now: Date) {
+        let formatter = ISO8601DateFormatter()
+        let calendar = SharedList.eastern
+        let days = model.groups.enumerated().map { group, rows in
+            var resolved = [String: String]()
+            return rows.map { row -> String in
+                if let day = resolved[row.day] { return day }
+                let day = SharedList.resolvedDay(row.day, group: group, base: model.date)
+                resolved[row.day] = day
+                return day
+            }
+        }
+        var upcoming: (group: Int, index: Int, time: Date)?
+        var appointments = [[Int: Date]](repeating: [:], count: model.groups.count)
+        for group in model.groups.indices {
+            for (index, item) in model.groups[group].enumerated() {
+                let day = days[group][index]
+                guard item.isBreak != true, !item.done, item.event?.cancelled != true,
+                      item.event?.differs(from: item.time, day: day) != true,
+                      let minutes = TaskClock.minutes(item.time)?.first,
+                      let date = formatter.date(from: day + "T12:00:00Z"),
+                      let time = calendar.date(bySettingHour: minutes / 60, minute: minutes % 60, second: 0, of: date),
+                      time >= now else { continue }
+                appointments[group][index] = time
+                if time < (upcoming?.time ?? .distantFuture) { upcoming = (group, index, time) }
+            }
+        }
+        self.days = days
+        self.appointments = appointments
+        next = upcoming
+    }
+
+    static func refreshDate(_ model: Snapshot?, now: Date) -> Date {
+        let midnight = SharedList.eastern.dateInterval(of: .day, for: now)!.end
+        let refresh = min(midnight, now.addingTimeInterval(1800))
+        guard let model, model.groups.count == 3, let next = WidgetSchedule(model, now: now).next else { return refresh }
+        return min(refresh, next.time.addingTimeInterval(60))
+    }
+}
+
 struct RowLayout {
     struct Section {
         let group: Int
@@ -31,7 +76,6 @@ struct RowLayout {
     }
 
     static let header: CGFloat = 36
-    static var eastern: Calendar { SharedList.eastern }
     let sections: [Section]
     let step: CGFloat
     static let extraLine: CGFloat = 15
@@ -42,7 +86,6 @@ struct RowLayout {
     let pageCount: Int
     let pageURL: URL?
     let next: [Int]?
-    let nextDate: Date?
     let stale: Bool
     let base: Date
     let days: [[String]]
@@ -109,7 +152,7 @@ struct RowLayout {
         let formatter = ISO8601DateFormatter()
         let base = formatter.date(from: model.date + "T12:00:00Z") ?? now
         self.base = base
-        stale = !Self.eastern.isDate(base, inSameDayAs: now)
+        stale = !SharedList.eastern.isDate(base, inSameDayAs: now)
         let today = model.groups[1]
         suggestionCount = model.appearance?.hideSuggestions == true ? 0 : model.suggestionCount ?? 0
         families = model.groups.map { rows in
@@ -125,16 +168,10 @@ struct RowLayout {
             }
             return families
         }
-        let days = model.groups.enumerated().map { group, rows in
-            var resolved = [String: String]()
-            return rows.map { row -> String in
-                if let day = resolved[row.day] { return day }
-                let day = SharedList.resolvedDay(row.day, group: group, base: model.date)
-                resolved[row.day] = day
-                return day
-            }
-        }
+        let schedule = WidgetSchedule(model, now: now)
+        let days = schedule.days
         self.days = days
+        next = schedule.next.map { [$0.group, $0.index] }
         let yesterday = SharedList.today(base.addingTimeInterval(-86400))
         let room = height - Self.header
         let capacity = max(2, Int(room / 23))
@@ -167,24 +204,7 @@ struct RowLayout {
                 sections.append(Section(group: 0, day: day, indices: Array(days[0].indices)))
             }
         }
-        var upcoming: (group: Int, index: Int, time: Date)?
-        var appointments = [[Int: Date]](repeating: [:], count: 3)
-        for group in model.groups.indices {
-            for (index, item) in model.groups[group].enumerated() {
-                let day = days[group][index]
-                guard item.isBreak != true, !item.done, item.event?.cancelled != true,
-                      item.event?.differs(from: item.time, day: day) != true,
-                      let minutes = TaskClock.minutes(item.time)?.first,
-                      let date = formatter.date(from: day + "T12:00:00Z"),
-                      let time = Self.eastern.date(bySettingHour: minutes / 60, minute: minutes % 60, second: 0, of: date),
-                      time >= now else { continue }
-                appointments[group][index] = time
-                if time < (upcoming?.time ?? .distantFuture) { upcoming = (group, index, time) }
-            }
-        }
-        next = upcoming.map { [$0.group, $0.index] }
-        nextDate = upcoming?.time
-
+        let appointments = schedule.appointments
         var free = capacity - Self.height(result)
         for var section in sections {
             guard free >= 2 else { break }

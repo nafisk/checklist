@@ -14,6 +14,7 @@ def compact(page):
     if not close:
         raise ValueError('Missing Checklist header.')
     head = head.replace('min-height:100vh', 'min-height:auto').replace('calc(100vh - 16px)', '400px')
+    head = head.replace('<html ', '<html data-compact-review ', 1)
     return head + close + body + overlay + end + tail
 
 

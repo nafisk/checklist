@@ -28,8 +28,10 @@ final class ChecklistUITests: XCTestCase {
         func chooseTheme(_ name: String, expected: String) {
             menu.tap()
             let options = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Theme'")).firstMatch
-            if options.waitForExistence(timeout: 2) { options.tap() }
             let choice = app.buttons[name]
+            let opened = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Theme' OR label == %@", name))
+            XCTAssertTrue(opened.firstMatch.waitForExistence(timeout: 4))
+            if !choice.exists { options.tap() }
             XCTAssertTrue(choice.waitForExistence(timeout: 4))
             choice.tap()
             let applied = expectation(for: NSPredicate(format: "value == %@", expected), evaluatedWith: menu)
@@ -53,8 +55,14 @@ final class ChecklistUITests: XCTestCase {
         row.tap()
         verify("Open", "04-reopened")
         app.buttons["Break"].tap()
+        input.tap()
+        input.typeText("Stretch")
         app.buttons["Add break"].tap()
-        XCTAssertTrue(app.staticTexts["Break"].waitForExistence(timeout: 6))
+        let pause = app.staticTexts["Stretch"]
+        XCTAssertTrue(pause.waitForExistence(timeout: 6))
+        let ranges = app.staticTexts.matching(NSPredicate(format: "label CONTAINS '–'"))
+        XCTAssertTrue(ranges.firstMatch.waitForExistence(timeout: 6))
+        XCTAssertLessThan(abs(ranges.firstMatch.frame.midY - pause.frame.midY), 24)
         XCTAssertTrue(app.staticTexts["0 of 1 done"].exists)
         verify("Open", "05-break")
         if system == "System (Dark)" { chooseTheme("Daylight", expected: "Daylight") }

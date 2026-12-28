@@ -21,8 +21,6 @@ struct Proposal {
     let agent: String
     let changes: [String]
 
-    static func today(_ now: Date) -> String { SharedList.today(now) }
-
     static func digest(_ data: Data) -> String {
         Data(SHA256.hash(data: data)).base64EncodedString()
     }
@@ -43,7 +41,7 @@ struct Proposal {
         }
         let base: [String: Any] = ["version": 1, "selectionID": selection.id.uuidString,
             "baseRevision": list.revision, "baseDigest": digest(bytes),
-            "savedDate": list.date, "date": today(now), "groups": groups]
+            "savedDate": list.date, "date": SharedList.today(now), "groups": groups]
         return try JSONSerialization.data(withJSONObject: base, options: .sortedKeys)
     }
 
@@ -66,8 +64,9 @@ struct Proposal {
               CFGetTypeID(revision) != CFBooleanGetTypeID(),
               let edits = input["changes"] as? [[String: Any]], (1...250).contains(edits.count)
         else { throw ProposalError.invalid }
-        var list = try SharedList.read(before)
-        let date = Self.today(now)
+        let original = try SharedList.read(before)
+        var list = original
+        let date = SharedList.today(now)
         guard input["selectionID"] as? String == selection.id.uuidString,
               input["baseDigest"] as? String == Self.digest(before),
               revision as? Int == list.revision, input["date"] as? String == date, list.date <= date
@@ -141,7 +140,7 @@ struct Proposal {
         list.groups = groups
         list.revision += 1
         let result = try list.encoded()
-        changes = try differences(before, result)
+        changes = try differences(original, SharedList.read(result))
         guard !changes.isEmpty else { throw ProposalError.invalid }
         self.raw = raw
         self.result = result
@@ -149,7 +148,7 @@ struct Proposal {
 }
 
 // Stable IDs let two tasks with identical titles be reviewed independently.
-func differences(_ before: Data, _ after: Data) throws -> [String] {
+func differences(_ old: SharedList, _ new: SharedList) -> [String] {
     func lines(_ list: SharedList) -> [(String, [String])] {
         list.groups.enumerated().flatMap { index, group in
             group.flatMap { row -> [(String, [String])] in
@@ -173,7 +172,6 @@ func differences(_ before: Data, _ after: Data) throws -> [String] {
             (clean[3].isEmpty ? "" : " · Date " + clean[3]) +
             (clean[4].isEmpty ? "" : " · Time " + clean[4])
     }
-    let old = try SharedList.read(before), new = try SharedList.read(after)
     let previous = lines(old), next = lines(new)
     let beforeEvents = old.events ?? [:], afterEvents = new.events ?? [:]
     let from = Dictionary(uniqueKeysWithValues: previous), to = Dictionary(uniqueKeysWithValues: next)

@@ -1,7 +1,7 @@
 import AppKit
 
-@main enum ProposalTests {
-    @MainActor static func main() async throws {
+enum ProposalTests {
+    @MainActor static func run() async throws {
         umask(0o077)
         _ = NSApplication.shared
         let fm = FileManager.default
@@ -10,7 +10,7 @@ import AppKit
         let store = ChecklistStore(home: home)
         try testSuggestions(ChecklistStore(home: home.appendingPathComponent("suggestion-test")))
         let now = Date()
-        let date = Proposal.today(now)
+        let date = SharedList.today(now)
         let yesterday = SharedList.eastern.date(byAdding: .day, value: -1, to: now)!
         let list = try store.select(store.local, action: .create(yesterday), expected: nil)
         let original = try store.read(list)
@@ -41,8 +41,8 @@ import AppKit
         try store.stage(raw, selection: list)
         rejects { try store.stage(raw, selection: list) }
         func capture(_ alert: NSAlert, as name: String) {
-            guard CommandLine.arguments.count == 2 else { return }
-            let url = URL(fileURLWithPath: CommandLine.arguments[1]).appendingPathComponent(name)
+            guard CommandLine.arguments.count == 3 else { return }
+            let url = URL(fileURLWithPath: CommandLine.arguments[2]).appendingPathComponent(name)
             alert.layout()
             guard let view = alert.window.contentView else { fatalError("Missing alert content") }
             view.layoutSubtreeIfNeeded()
@@ -66,7 +66,13 @@ import AppKit
         }
         func display(_ snapshot: Data, _ button: NSApplication.ModalResponse) -> ReviewUI {
             ReviewUI(store: store, selection: list, snapshot: snapshot, answer: { alert in
-                precondition(alert.accessoryView is NSScrollView)
+                guard let scroll = alert.accessoryView as? NSScrollView, scroll.hasVerticalScroller,
+                      let text = scroll.documentView as? NSTextView else { fatalError("Missing review") }
+                if button == .alertThirdButtonReturn {
+                    precondition(text.string.contains("Updated"))
+                } else {
+                    precondition(text.string.components(separatedBy: "Plan <notes>").count == 3)
+                }
                 if button == .alertSecondButtonReturn { capture(alert, as: "review.png") }
                 return button
             })
@@ -118,10 +124,21 @@ import AppKit
         rejects { _ = try Proposal(changes, selection: Selection(list.file), before: after) }
         rejects { _ = try Proposal(changes, selection: list, before: after, now: SharedList.eastern.date(byAdding: .day, value: 1, to: now)!) }
         var stale = state
-        stale["date"] = Proposal.today(yesterday)
+        stale["date"] = SharedList.today(yesterday)
         let older = try JSONSerialization.data(withJSONObject: stale)
         rejects { _ = try Proposal(payload(older, [add]), selection: list, before: older) }
         try store.stage(changes, selection: list)
+        let replacement = try payload(after, [add])
+        let inbox = store.inbox(list)
+        let versionsBefore = try store.versions(list)
+        try replacement.write(to: inbox, options: .atomic)
+        do {
+            try store.save(preview.result, replacing: after, selection: list, source: .approval(preview))
+            fatalError("Accepted a replaced proposal")
+        } catch StorageError.changed {}
+        guard try store.read(list) == after, try Data(contentsOf: inbox) == replacement,
+              try store.versions(list) == versionsBefore else { throw InvalidState() }
+        try changes.write(to: inbox, options: .atomic)
         let rejected = try await display(after, .alertThirdButtonReturn).review()
         let retained = try store.read(list)
         precondition(!rejected && retained == after)
@@ -144,13 +161,15 @@ import AppKit
         let restored = try await restore.history()
         let prior = try store.read(list)
         let priorState = try checked(prior)
-        precondition(restored && priorState["revision"] as? Int == 2 && priorState["date"] as? String == Proposal.today(yesterday))
-        rejects { try store.save(preview.result, replacing: after, selection: list, proposal: preview) }
+        precondition(restored && priorState["revision"] as? Int == 2 && priorState["date"] as? String == SharedList.today(yesterday))
+        rejects { try store.save(preview.result, replacing: after, selection: list, source: .approval(preview)) }
         try store.discard(changes, selection: list)
         try fm.removeItem(at: badFile)
         let history = try store.versions(list)
         let version = try JSONDecoder().decode(Version.self, from: Data(contentsOf: history.last!))
         precondition(history.count == 2 && version.actor == "Approved proposal · Example assistant" && version.before == original)
+        let restoreRecord = try JSONDecoder().decode(Version.self, from: Data(contentsOf: history[0]))
+        precondition(restoreRecord.actor == "Restored revision 0" && restoreRecord.before == after)
         var previous = prior
         for revision in 3...33 {
             var next = priorState
@@ -165,7 +184,7 @@ import AppKit
         try store.save(after, replacing: original, selection: list)
         let latest = try store.versions(list)
         let newest = try JSONDecoder().decode(Version.self, from: Data(contentsOf: latest[0]))
-        precondition(newest.before == original && latest.contains(history.last!) && latest.count == 30)
+        precondition(newest.before == original && history.allSatisfy(latest.contains) && latest.count == 30)
         print("PASS: private staging, native review, explicit approval, stale and invalid changes, rollover, history and restore")
     }
 }

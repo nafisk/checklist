@@ -32,7 +32,11 @@ with tempfile.TemporaryDirectory() as home:
         list.rows[1].push({title:'Lunch',done:false,time:'12:00-12:45',kind:'break'});
         process.stdout.write(JSON.stringify(model.proposal(list)));
     """],input=base)
-    assert json.loads(draft)["changes"][0] == {"op":"complete","id":"fictional-id","done":True}
+    assert json.loads(draft)["changes"] == [
+        dict(op="complete", id="fictional-id", done=True),
+        dict(op="add", day=today, title="Write notes", time="09:15-10:00", done=False),
+        dict(op="add", day=today, title="Lunch", time="12:00-12:45", done=False, kind="break"),
+    ]
     subprocess.run([cli,"--check-proposal"],input=draft,check=True)
     assert json.loads(base)["groups"][1][1]["kind"] == "break"
     exported = subprocess.check_output([cli,"--export-json"])
@@ -40,7 +44,7 @@ with tempfile.TemporaryDirectory() as home:
     for bad in [dict(op="complete", id="pause", done=True),
                 dict(op="add", kind="break", day=today, title="Break", done=False, time="10:00-09:00")]:
         invalid = dict(json.loads(draft), changes=[bad])
-        assert subprocess.run([cli,"--check-proposal"],input=json.dumps(invalid).encode(),capture_output=True).returncode
+        assert subprocess.run([cli,"--check-proposal"],input=json.dumps(invalid).encode(),capture_output=True).returncode == 2
     session = {}
     def call(tool, args):
         result = checklist.invoke(tool,args,list(checklist.TOOLS),session)

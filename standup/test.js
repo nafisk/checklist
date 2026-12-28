@@ -19,6 +19,8 @@ if (revisionOnLoad) {
  check(data.events?.[task[4]]?.url.endsWith('eid=example') && sunday.querySelector('.when').classList.contains('linked'),'calendar link survived save');
 await sunday.querySelector('.when').onclick();
 check(revision===revisionOnLoad&&notice.hidden,'event click does not edit');
+const [openedID,openedURL]=await bridge.postMessage({action:'calendarFixture'});
+check(openedID===task[4]&&openedURL===data.events[task[4]].url,'open the saved calendar event');
 check(task[0]==='Changed <example>' && task[1]===true && task[2]==='2026-12-20' && task[3]==='6 PM','edit persisted');
  check(sunday.querySelector('.name').textContent===task[0],'loaded as text');
  const item=sunday.firstElementChild;
@@ -82,7 +84,8 @@ check(task[0]==='Changed <example>' && task[1]===true && task[2]==='2026-12-20' 
  moveNote.querySelector('button').click();await pending;
  check(!failed&&linkedTask.isConnected&&linkedTask.querySelector('.when').textContent==='06:00 PM ↗','undo restores exact schedule');
  parent.querySelector('.more').click();
- check(activeMenu.panel.querySelectorAll('button').length===4,'one task menu');
+ const actions=[...activeMenu.panel.querySelectorAll('button')].map(b=>b.textContent).sort();
+ check(actions.join('|')==='Add checkpoint|Date and time|Delete|Rename','task menu actions');
  activeMenu.panel.querySelector('.edit').click();
  check(!activeMenu&&parent.classList.contains('editing'),'menu invokes action');
  parent.querySelector('.task').dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
@@ -119,14 +122,18 @@ check(task[0]==='Changed <example>' && task[1]===true && task[2]==='2026-12-20' 
  fold.click();await pending;
  check(!restored.querySelector('.checkpoints').hidden&&JSON.stringify(state())===beforeFold,'expand restores steps');
  const moving=second.closest('.checkpoint'),other=lists[1].children[1]||dayLists.get('2026-12-20').firstElementChild;
- const originalOwner=restored.dataset.id,otherID=other.dataset.id;
+ const originalOwner=restored.dataset.id,otherID=other.dataset.id,priorRevision=revision;
  moveCheckpoint(moving,other,null);await pending;
  const moved=other.querySelector('.checkpoint');
+ const savedChildren=id=>baseline.groups.flat().find(r=>r[4]===id)[5]||[];
+ const transferred=child=>child.id===moving.dataset.id;
+ check(revision===priorRevision+1&&!savedChildren(originalOwner).some(transferred)&&
+  savedChildren(otherID).filter(transferred).length===1,'transfer saved once to the right owner');
  check(master.checked&&moved.dataset.id===moving.dataset.id&&!failed,'reparent updates source and destination in one save');
  await checklistHost.reveal(moving.dataset.id);
  check(moved.classList.contains('widgetFocus')&&moved.querySelector('.grip')===document.activeElement,'focus exact widget child');
  moved.querySelector('.deleteStep').click();undo.click();await pending;
- check(!failed&&other.contains(moved)&&otherID!==originalOwner,'transferred checkpoint deletes and restores in its new parent');
+ check(!failed&&other.contains(moved)&&savedChildren(otherID).some(transferred),'transferred checkpoint deletes and restores in its new parent');
  moveCheckpoint(moved,restored,null);await pending;
  check(!failed&&master.indeterminate&&savedRow(restored)[5][1].id===moving.dataset.id,'transfer back preserves identity');
  second=restored.querySelectorAll('.checkpoint input')[1];
@@ -197,9 +204,12 @@ const mixed={...original,groups:[original.groups[0],[['Plan the day',false,'',''
 loadRows(mixed.groups);updateDay();applyLayout();
 check(JSON.stringify(state())===JSON.stringify(mixed),'display dates preserve interleaved input order');
 await checklistHost.setLayout('single');
-check(!root.classList.contains('columns')&&getComputedStyle(main).columnCount!=='2','one column');
+const readsDown=()=>{
+ const rows=[...lists[1].children].map(el=>el.getBoundingClientRect());
+ return rows.length>1&&rows.every((r,i)=>!i||(r.left===rows[0].left&&r.top>=rows[i-1].bottom));
+};
 await checklistHost.setLayout('grouped');
-check(getComputedStyle(main).columnCount!=='2'&&revision===0,'grouping keeps one column');
+check(revision===0,'grouping does not save tasks');
 check(visibleLists().length===1&&strip.children.length===8,'selected day only');
 otherDates.click();
 check(JSON.stringify(state())===JSON.stringify(mixed),'changing layout preserves all groups and dates');
@@ -249,8 +259,10 @@ move(tuesday.lastElementChild,lists[1],null);
 check(document.querySelector('.picker [data-date="2026-12-19"][aria-pressed=true]')&&revision===0,'moving to Today confirms date');
 activePicker(true);
 loadRows([[],Array.from({length:6},(_,i)=>['Row '+i,false,'','','number-'+i]),[]]);updateDay();applyLayout();
-const ordered=[...lists[1].children].map(el=>el.getBoundingClientRect());
-check(ordered[0].left===ordered[2].left&&ordered[3].left===ordered[0].left&&ordered[3].top>ordered[2].top,'single column reads down');
+for(const mode of ['grouped','single']){
+ await checklistHost.setLayout(mode);
+ check(readsDown(),mode+' reads down');
+}
 loadRows([[],[['Review the project timeline with the team and confirm next steps',false,'','3:15 PM–5 PM','long',[
  {id:'range-step',title:'Share the updated timeline and collect notes',done:false,time:'11:30 AM–12:30 PM'}]]],mixed.groups[2]]);
 updateDay();applyLayout();
@@ -387,6 +399,8 @@ eventURL.value='https://www.google.com/calendar/event?action=VIEW&eid=example&ct
 document.querySelector('.apply').click();
 await row.querySelector('.when').onclick();
 check(!saving && notice.hidden,'opening a fresh link waits for save');
+const opened=await bridge.postMessage({action:'calendarFixture'});
+check(opened[0]===row.dataset.id&&opened[1]==='https://calendar.google.com/calendar/event?eid=example','open sanitized link');
 check(await bridge.postMessage({action:'calendar',id:'missing'})===false,'reject missing event');
 check(revision===13 && !statusLine.classList.contains('error'),'save acknowledgment '+revision+' '+statusLine.textContent);
 return 'reload';

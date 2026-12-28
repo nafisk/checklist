@@ -39,6 +39,9 @@ java += "    static final int " + ", ".join(f"{k}={v}" for k,v in tokens.items()
 java += "    final int " + ", ".join(colors) + ";\n"
 java += "    Palette(" + ", ".join(f"int {k}" for k in colors) + ") {\n"
 java += "".join(f"        this.{k}={k};\n" for k in colors) + "    }\n"
+drawable = (root / "portable/android/res/drawable/card.xml").read_text()
+if drawable.count("#17191D") != 1:
+    raise ValueError("Expected one Android card background")
 for name, theme in themes.items():
     rule = "color-scheme:" + theme["scheme"] + ";" + "".join(f"--{v}:#{theme[k]};" for k,v in colors.items())
     css += f'html[data-theme="{name}"]{{{rule}}}\n'
@@ -49,7 +52,6 @@ for name, theme in themes.items():
         rgb = [int(theme[key][i:i+2],16) for i in (0,2,4)]
         swift += f"        {key}: Color(.sRGB, red: {rgb[0]}.0/255, green: {rgb[1]}.0/255, blue: {rgb[2]}.0/255),\n"
     swift += f'        scheme: .{theme["scheme"]})\n'
-    drawable = (root / "portable/android/res/drawable/card.xml").read_text()
     write(f"portable/android/res/drawable/card_{name.lower()}.xml", drawable.replace("#17191D", "#"+theme["background"]))
     java += f'    static final Palette {name} = new Palette(' + ', '.join("0xff"+theme[k] for k in colors) + ');\n'
 write("apple/Palette.swift",swift+"}\n")

@@ -61,12 +61,18 @@ enum Preview {
         let checked=Snapshot.Item("Done",true)
         let open=Snapshot.Item("Open")
         let ten=Array(repeating:open,count:10)
-        let crowded=layout([[checked,open],[checked]+Array(ten.prefix(5)),[open,open,open,.init("Meeting",false,"Sun","11:30–12 PM")]])
+        let meeting = Snapshot.Item("Meeting",false,"Sun","11:30–12 PM")
+        let crowdedDay = Snapshot(date: "2026-12-19", groups: [[checked,open],[checked]+Array(ten.prefix(5)),[open,open,open,meeting]])
+        let crowded = layout(crowdedDay.groups)
         let blocks = crowded.sections
         precondition(blocks.map(\.group) == [1, 2, 2] && blocks.map(\.indices) == [Array(0..<6), [3], [0,1]])
         precondition(crowded.remainingToday == 0 && crowded.step >= 23)
         precondition(crowded.next==[2,3])
-        precondition(crowded.nextDate==ISO8601DateFormatter().date(from:"2026-12-20T16:30:00Z"))
+        precondition(WidgetSchedule(crowdedDay, now: now).next?.time == ISO8601DateFormatter().date(from:"2026-12-20T16:30:00Z"))
+        precondition(WidgetSchedule.refreshDate(schedule, now: now) == now.addingTimeInterval(1800))
+        precondition(WidgetSchedule.refreshDate(schedule, now: now.addingTimeInterval(600)) == now.addingTimeInterval(1860))
+        let dayEnd = ISO8601DateFormatter().date(from:"2026-12-20T05:00:00Z")!
+        precondition(WidgetSchedule.refreshDate(nil, now: dayEnd.addingTimeInterval(-30)) == dayEnd)
         precondition(layout([[],[],[]]).sections.map(\.group) == [1])
         let past=[checked,open]
         let future=[Snapshot.Item("Meeting",false,"Sun","1 PM"),open,open]

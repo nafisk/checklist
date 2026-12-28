@@ -171,16 +171,6 @@ public final class Home extends Activity {
             if(list.expired()) heading.setText("Mac copy expired. Save a snapshot or open a fresh base.");
             for(int index : list.agenda()) {
                 JSONObject item = list.rows.getJSONObject(index);
-                CheckBox box = new CheckBox(this);
-                box.setTextSize(Palette.body);
-                box.setButtonTintList(android.content.res.ColorStateList.valueOf(palette.accent));
-                box.setTextColor(item.getBoolean("done")?palette.accent:palette.ink);
-                box.setEnabled(!list.expired());
-                box.setText(item.getString("title"));
-                box.setChecked(item.getBoolean("done"));
-                box.setOnClickListener(v -> {
-                    try { list.toggle(this,index); render(); } catch(JSONException e) { failed(); }
-                });
                 LinearLayout line=new LinearLayout(this);
                 line.setGravity(android.view.Gravity.CENTER_VERTICAL);
                 if (Store.isBreak(item)) {
@@ -189,7 +179,19 @@ public final class Home extends Activity {
                     pause.setTextSize(Palette.body);
                     pause.setTextColor(palette.muted);
                     line.addView(pause,new LinearLayout.LayoutParams(0,-2,1));
-                } else line.addView(box,new LinearLayout.LayoutParams(0,-2,1));
+                } else {
+                    CheckBox box = new CheckBox(this);
+                    box.setTextSize(Palette.body);
+                    box.setButtonTintList(android.content.res.ColorStateList.valueOf(palette.accent));
+                    box.setTextColor(item.getBoolean("done")?palette.accent:palette.ink);
+                    box.setEnabled(!list.expired());
+                    box.setText(item.getString("title"));
+                    box.setChecked(item.getBoolean("done"));
+                    box.setOnClickListener(v -> {
+                        try { list.toggle(this,index); render(); } catch(JSONException e) { failed(); }
+                    });
+                    line.addView(box,new LinearLayout.LayoutParams(0,-2,1));
+                }
                 TextView time=new TextView(this);
                 time.setTextSize(Palette.detail);time.setTextColor(palette.muted);
                 android.net.Uri event=Appearance.destination(item);

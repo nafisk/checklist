@@ -7,8 +7,15 @@ final class InlineTests: NSObject, WKNavigationDelegate {
     let web = WKWebView(frame: NSRect(x: 0, y: 0, width: 720, height: 785))
     let folder = URL(fileURLWithPath: CommandLine.arguments[1])
 
+    let compactWidth = CommandLine.arguments.count > 2 ? Int(CommandLine.arguments[2]) : nil
+
     func run() throws {
         web.navigationDelegate = self
+        if let compactWidth {
+            web.frame.size.width = CGFloat(compactWidth)
+            web.loadHTMLString(try String(contentsOf: folder.appendingPathComponent("compact.html"), encoding: .utf8), baseURL: nil)
+            return
+        }
         let fixture = #"""
         {"date":"2026-12-21","previewDate":"2026-12-21","groups":[
           [["Send the weekly notes",true,"Sun","5 PM"]],
@@ -27,11 +34,13 @@ final class InlineTests: NSObject, WKNavigationDelegate {
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-        let script = """
+        let script = compactWidth != nil ? "return window.compactPassed === true" : """
         await checklistHost.setLayout('grouped');
         if(!document.querySelector('.today [data-band="Afternoon"]'))throw Error('Grouped view');
         await checklistHost.setLayout('single');
-        if(getComputedStyle(document.querySelector('main')).columnCount==='2')throw Error('Single column');
+        const positions=[...document.querySelectorAll('.today .list>.row')].map(r=>r.getBoundingClientRect());
+        if(document.querySelector('.today [data-band=Afternoon]')||positions.length!==2||
+           positions[0].left!==positions[1].left||positions[0].bottom>positions[1].top)throw Error('Single column');
         const sections=[...document.querySelectorAll('section:not([hidden])')];
         const labels=sections.map(s=>s.querySelector('h2').firstChild.textContent);
         if(labels.join()!=='Today · Monday,Tuesday,Wednesday,Friday,Tuesday,Yesterday')throw Error(labels.join());
@@ -73,7 +82,7 @@ final class InlineTests: NSObject, WKNavigationDelegate {
         const reverse=()=>document.querySelector('#moveNote button').click();
         drag(otherTask,firstTask.querySelector('.taskLine'),.05);
         if(document.querySelector('.picker input[type=time]')?.value!=='12:15')throw Error('Proposed drop time');
-        document.querySelector('.picker .foot button:nth-child(2)').click();
+        [...document.querySelectorAll('.picker .foot button')].find(b=>b.textContent==='Cancel').click();
         if(otherTask.querySelector('.when').dataset.raw!=='')throw Error('Cancelled time edit');
         drag(steps[1],steps[0],.2);
         if(firstTask.querySelector('.checkpoint')!==steps[1])throw Error('Reorder checkpoints');
@@ -149,10 +158,12 @@ final class InlineTests: NSObject, WKNavigationDelegate {
         today.querySelector('.add').click();
         name.value='Draft the agenda';start.value='13:10';end.value='14:00';capture.requestSubmit();
         if(today.querySelector('.row:last-child .when').textContent!=='01:10 PM–02:00 PM'||today.querySelectorAll('.breakRow').length!==1)throw Error('Timed task');
-        return document.querySelectorAll('.list .row').length===10;
+        return today.querySelector('.row:last-child').textContent.includes('Draft the agenda') &&
+            document.querySelectorAll('.list .row').length===10;
         """
         webView.callAsyncJavaScript(script, arguments: [:], in: nil, in: .page) { result in
             guard (try? result.get() as? Bool) == true else { print(result); exit(1) }
+            if let width = self.compactWidth { print("PASS compact review at", width); exit(0) }
             webView.takeSnapshot(with: nil) { image, error in
                 guard let tiff = image?.tiffRepresentation, let bitmap = NSBitmapImageRep(data: tiff),
                       let png = bitmap.representation(using: .png, properties: [:]) else { exit(1) }

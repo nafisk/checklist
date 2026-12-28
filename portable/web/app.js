@@ -52,15 +52,6 @@ function render() {
     const rows=i===1?[...list.rows[i]].sort((a,b)=>minute(a)-minute(b)):list.rows[i];
     for (const row of rows) {
       const label = document.createElement('label');
-      const input = document.createElement('input');
-      input.type='checkbox'; input.checked=row.done; input.disabled=i!==1;
-      input.onchange=()=>{
-        if(expired()){render();return;}
-        if(row.id && row.done===list.base.groups[i][list.rows[i].indexOf(row)].done && Checklist.changeCount(list)>=250){
-          input.checked=row.done;note('Save this batch before making more changes.');return;
-        }
-        row.done=input.checked;dirty=true;render();
-      };
       const time = document.createElement('time');
       const url=calendarURL(row.event?.url);
       const value=eventLabel(row.time,url?row.event:null,$('zone').value==='local',row.effectiveDay??row.day);
@@ -68,7 +59,18 @@ function render() {
       if(row.kind==='break'){
         label.className='pause';
         label.append('☕︎ ',row.title,time);
-      }else label.append(input, row.title, time);
+      }else{
+        const input = document.createElement('input');
+        input.type='checkbox'; input.checked=row.done; input.disabled=i!==1;
+        input.onchange=()=>{
+          if(expired()){render();return;}
+          if(row.id && row.done===list.base.groups[i][list.rows[i].indexOf(row)].done && Checklist.changeCount(list)>=250){
+            input.checked=row.done;note('Save this batch before making more changes.');return;
+          }
+          row.done=input.checked;dirty=true;render();
+        };
+        label.append(input,row.title,time);
+      }
       const line=document.createElement('div');
       line.className='line';
       line.append(label);
@@ -96,7 +98,7 @@ $('file').onchange=async event=>{
   } catch (e) {note(e.message);}
 };
 function showEmptyTimes(){
-  for(const input of document.querySelectorAll('.clockField input'))input.classList.toggle('emptyTime',!input.value);
+  for(const input of document.querySelectorAll('.clockField input'))refreshTimeField(input);
 }
 document.querySelector('form').addEventListener('input',showEmptyTimes);
 showEmptyTimes();
@@ -111,9 +113,8 @@ document.querySelector('form').onsubmit=event=>{
   const pause=$('kind').value==='break';
   const title=$('title').value.trim()||(pause?'Break':'');
   const start=$('start').value,end=$('end').value;
-  if(!start&&(pause||end))return note('Choose a start time.');
-  if(pause&&!end)return note('Choose an end time for the break.');
-  if(end&&end<=start)return note('End must be after start.');
+  const error=rangeError(start,end,pause);
+  if(error)return note(error);
   if (expired()) return refreshExpiry();
   if (!Checklist.validTitle(title)) return note('Use a single line of up to 500 characters.');
   if (Checklist.changeCount(list)>=250) return note('Save this batch before adding another task.');

@@ -476,6 +476,14 @@ function eventLabel(raw,event,local,taskDay){
  }
  return clockLabel(raw);
 }
+function rangeError(from,until,isBreak){
+ if(!from&&(until||isBreak))return 'Choose a start time.';
+ if(isBreak&&!until)return 'Choose an end time for the break.';
+ return until&&until<=from?'End must be after start.':'';
+}
+function refreshTimeField(input){
+ input.classList.toggle('emptyTime',!input.value&&!input.validity.badInput);
+}
 /* end clock */
 const data=JSON.parse(document.querySelector('#brief').textContent);
 const main=document.querySelector('main'), marker=document.querySelector('#marker');
@@ -1076,6 +1084,12 @@ function initialDay(s,group){
  }
  return group===0?iso(offset(start,-1)):group===1?date:'';
 }
+function timeFieldValue(minutes){
+ return String(Math.floor(minutes/60)).padStart(2,'0')+':'+String(minutes%60).padStart(2,'0');
+}
+function storedRange(from,until){
+ return storedTime(from)+(until?' – '+storedTime(until):'');
+}
 function storedTime(t){
  if(!t)return '';
  const [h,m]=t.split(':');
@@ -1088,8 +1102,7 @@ function schedulePicker(host,weekday,previous,group,apply,close,mode=preferredMo
  let selected=initialDay(weekday,group);
  let current=asDay(selected||iso(offset(start,1)));
  const now=todayET();
- const [parsed='',end='']=(clockMinutes(previous)||[]).map(minutes=>
-  String(Math.floor(minutes/60)).padStart(2,'0')+':'+String(minutes%60).padStart(2,'0'));
+ const [parsed='',end='']=(clockMinutes(previous)||[]).map(timeFieldValue);
  const button=(el,text,fn,cls='')=>{const b=make('button',el,cls,text);b.type='button';b.onclick=fn;return b};
  const modes=make('div',picker,'modes');
  const quick=button(modes,'Quick picks',()=>choose('Quick picks'));
@@ -1120,12 +1133,12 @@ function schedulePicker(host,weekday,previous,group,apply,close,mode=preferredMo
   if(!refresh())return;
   const changedTime=from.value!==parsed||until.value!==end;
   let time=previous;
-  if(changedTime)time=storedTime(from.value)+(until.value?' – '+storedTime(until.value):'');
+  if(changedTime)time=storedRange(from.value,until.value);
   apply(selected,time,calendarURL(link.value.trim())||'');
  },'apply');
  let reposition=()=>{};
  function refresh(){
-  for(const input of [from,until])input.classList.toggle('emptyTime',!input.value&&!input.validity.badInput);
+  for(const input of [from,until])refreshTimeField(input);
   const error=from.validity.badInput||until.validity.badInput?'Finish entering the time.':
     link.value.trim()&&!calendarURL(link.value.trim())?'Use a Google Calendar event URL.':
     !selected?'Choose a day.':rangeError(from.value,until.value,isBreak);
@@ -1210,9 +1223,8 @@ function openPicker(anchor,row,commit,targetDay,proposal){
   const [from,until]=picker.querySelectorAll('input[type=time]');
   const times=clockMinutes(oldTime);
   const duration=times?.length===2?times[1]-times[0]:0;
-  const value=n=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
-  from.value=proposal===null?'':value(proposal);
-  until.value=duration>0&&proposal!==null&&proposal+duration<1440?value(proposal+duration):'';
+  from.value=proposal===null?'':timeFieldValue(proposal);
+  until.value=duration>0&&proposal!==null&&proposal+duration<1440?timeFieldValue(proposal+duration):'';
   from.oninput();
  }
  row.classList.add('scheduling');
@@ -1363,15 +1375,17 @@ function addRow(list,[name,done,day='',time='',id,steps=[],kind]){
   dow.dataset.value=day||'';
   const children=make('div',row,'checkpoints');
   for(const step of steps)checkpoint(children,step);
-  const addStep=action(actions,'addStep','M5 4v10h6m5-4v8m-4-4h8');
-  if(isBreak)addStep.remove();
-  addStep.onclick=()=>{setFold(row,false);checkpoint(children)};
+  const addStep=isBreak?null:action(actions,'addStep','M5 4v10h6m5-4v8m-4-4h8');
+  if(addStep){
+   addStep.append('Add checkpoint');
+   addStep.onclick=()=>{setFold(row,false);checkpoint(children)};
+  }
   const calendar=action(actions,'calendar','M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2M7 3v4m10-4v4M3 10h18M8 15h2m4 0h2');
   row.scheduleFor=(target,proposal)=>openPicker(trigger,row,(day,time)=>update(label.textContent,day,time),target,proposal);
   calendar.onclick=dow.onclick=when.onclick=()=>row.scheduleFor();
   const edit=action(actions,'edit','M15 5l4 4M4 16L17 3a2.83 2.83 0 014 4L8 20l-5 1z');
   const remove=action(actions,'remove','M3 6h18M9 6V3h6v3M5 6l1 14q0 1 2 1h8q2 0 2-1l1-14M10 10v7m4-7v7');
-  addStep.append('Add checkpoint');calendar.append('Date and time');edit.append('Rename');remove.append('Delete');
+  calendar.append('Date and time');edit.append('Rename');remove.append('Delete');
   function update(title,weekday,timing){
    trigger.title='Actions for '+title;trigger.setAttribute('aria-label',trigger.title);
    label.textContent=title;syncChecks(row);
@@ -1402,8 +1416,10 @@ function addRow(list,[name,done,day='',time='',id,steps=[],kind]){
     when.onclick=()=>openEvent(id,linked);
    }
    calendar.setAttribute('aria-label',calendar.title);
-   addStep.title='Add checkpoint to '+title;
-   addStep.setAttribute('aria-label',addStep.title);
+   if(addStep){
+    addStep.title='Add checkpoint to '+title;
+    addStep.setAttribute('aria-label',addStep.title);
+   }
    grip.setAttribute('aria-label','Move '+title+' with arrow keys');
    edit.title='Edit '+title;remove.title='Delete '+title;
    edit.setAttribute('aria-label',edit.title);remove.setAttribute('aria-label',remove.title);
@@ -1460,11 +1476,6 @@ undo.onclick=()=>{
  undo.hidden=!removals.length;changed();announce(row.classList.contains('row')?'Restored task':'Restored checkpoint');
 };
 const announce=message=>document.querySelector('.sr').textContent=message;
-function rangeError(from,until,isBreak){
- if(!from&&(until||isBreak))return 'Choose a start time.';
- if(isBreak&&!until)return 'Choose an end time for the break.';
- return until&&until<=from?'End must be after start.':'';
-}
 function addSection(i,title,stamp,day=''){
  const group=make('section',main,['past','today','future'][i]),h=make('h2',group,'',title);
  make('span',h,'planSummary');
@@ -1488,7 +1499,7 @@ function addSection(i,title,stamp,day=''){
  function clock(caption){
   const input=make('input',make('span',make('label',times,'',caption),'clockField'),'emptyTime');
   input.type='time';
-  input.oninput=()=>input.classList.toggle('emptyTime',!input.value&&!input.validity.badInput);
+  input.oninput=()=>refreshTimeField(input);
   return input;
  }
  const from=clock('Start · ET'),until=clock('End · ET');
@@ -1520,7 +1531,7 @@ function addSection(i,title,stamp,day=''){
   if(!name){field.focus();return}
   const message=rangeError(from.value,until.value,isBreak);
   if(message){error.textContent=message;error.hidden=false;(from.value?until:from).focus();return}
-  const time=storedTime(from.value)+(until.value?' – '+storedTime(until.value):'');
+  const time=storedRange(from.value,until.value);
   const row=addRow(list,[name,false,day,time,undefined,[],kind.value]);
   close();changed();announce('Added '+name+' to '+h.firstChild.textContent);
   row.scrollIntoView({block:'nearest'});
@@ -1896,20 +1907,22 @@ function renderSuggestions({items,token}){
    revert.dataset.token=reviewToken;revert.disabled=false;
   }
  }
+ const selectable=bridge||document.documentElement.hasAttribute('data-compact-review');
  const bullets=make('ul',suggested,'suggestionItems');
  for(const [index,item] of items.entries()){
   const point=make('li',bullets);
   const row=make('div',point,'suggestionLine');
   const label=make('label',row);
-  const check=bridge?make('input',label):null;
-  if(check){check.type='checkbox';check.onchange=count}
+  const check=selectable?make('input',label):null;
+  if(check){check.type='checkbox';if(bridge)check.onchange=count}
+  if(!bridge&&selectable)point.dataset.suggestion=JSON.stringify({title:item.title,day:item.day,kind:item.kind});
   const pause=item.kind==='break';
   make('span',label,'',pause?'Break · '+item.title:item.title);
   const meta=make('div',row,'suggestionMeta');
   if(item.day!==date)make('small',meta,'',shortDate(asDay(item.day)));
   const format=slot=>slot.split('-').map(clockLabel).join('–');
   let select=null;
-  if(bridge&&item.slots.length){
+  if(selectable&&item.slots.length){
    select=make('select',meta);select.setAttribute('aria-label','Suggested time ET for '+item.title);
    for(const slot of (pause?item.slots:[...item.slots,'']))make('option',select,'',slot?format(slot):'No time').value=slot;
   }else if(item.slots.length)make('small',meta,'',format(item.slots[0]));
