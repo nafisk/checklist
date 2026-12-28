@@ -12,7 +12,7 @@ The iPhone 18 Pro simulator test adds a 15-minute break and checks that the one 
 
 ## iPhone and iPad
 
-On an iPhone 17 and an 11-inch iPad Pro simulator running iOS 27.3, the test adds **Review project notes**, completes it, terminates Checklist, then launches it again. The checkmark should still be there. The test switches to Midnight before relaunch and checks that the theme and the checkmark both persist. After reopening the task, it switches back to System and checks that the original light or dark appearance returns.
+On iPhone 18 Pro and 13-inch iPad Pro simulators, the test adds **Review project notes**, uses **Set time** to move it out of Flexible, completes it, terminates Checklist, then launches it again. The checkmark should still be there. The test switches to Midnight before relaunch and checks that the theme and the checkmark both persist. After reopening the task, it switches back to System and checks that the original light or dark appearance returns.
 
 | Added | Completed | After relaunch | Reopened |
 |---|---|---|---|
