@@ -51,7 +51,27 @@ header .calendar:hover{text-decoration:underline}
    draft.textContent=''
   }
  }
- const points=Array.from(list.querySelectorAll('[data-suggestion]'))
+ // Reviews exported before the shared controls shipped contain only static slot labels.
+ const points=Array.from(list.querySelectorAll('.suggestionItems > li'))
+ if(points.length&&!points[0].hasAttribute('data-suggestion')){
+  const items=JSON.parse(document.getElementById('brief').textContent).suggestions
+  if(items?.length!==points.length)throw Error('Refresh this review in Checklist')
+  points.forEach((point,index)=>{
+   const item=items[index],pause=item.kind==='break'
+   point.dataset.suggestion=JSON.stringify(item)
+   const check=document.createElement('input')
+   check.type='checkbox'
+   check.disabled=pause&&!item.slots.length
+   point.querySelector('label').prepend(check)
+   if(!item.slots.length)return
+   const meta=point.querySelector('.suggestionMeta')
+   meta.lastElementChild?.remove()
+   const select=node('select',meta,'')
+   select.setAttribute('aria-label','Time for '+item.title)
+   for(const slot of item.slots)select.add(new Option(slot.split('-').map(clockLabel).join('–'),slot))
+   if(!pause)select.add(new Option('No time',''))
+  })
+ }
  if(points.length&&!list.hidden){
   const bar=list.querySelector('.suggestionBar')
   bar.querySelector('small')?.remove()

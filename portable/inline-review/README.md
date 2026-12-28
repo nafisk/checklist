@@ -30,7 +30,7 @@ out="$(sh build.sh)"
 "$out/sample" read
 ```
 
-For a temporary MCP host registration, use `/usr/bin/python3` with `-IB` and the absolute path to `server.py` in that output directory. The OS can remove this temporary directory. For the browser smoke test, render the output of `python3 -IB test_compact.py` and check the console for `PASS compact review`.
+For a temporary MCP host registration, use `/usr/bin/python3` with `-IB` and the absolute path to `server.py` in that output directory. The OS can remove this temporary directory. Run `sh verify.sh mac` from the repository root to exercise the compact view in WebKit at 360 and 728 pixels.
 
 The stdio adapter exposes review_sample and five app-only writes. The fixed sample suggestion queue never restages. The task path checks the revision, submits the batch to ChecklistStore.decide and reads the bytes back. Task undo requires an exact match to the last write.
 
