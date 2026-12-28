@@ -36,7 +36,7 @@ struct ChecklistCard: View {
     let entry: Entry
     private var palette: Palette { entry.appearance.theme.palette(scheme) }
     var body: some View {
-        VStack(alignment: .leading, spacing: 9) {
+        VStack(alignment: .leading, spacing: family == .systemSmall ? 3 : 6) {
             if let state = entry.state, let list = try? state.list {
                 let tasks = list.agenda(in: 1)
                 let rows = tasks.flatMap { [$0] + $0.checkpoints.map(\.displayRow) }
@@ -45,10 +45,28 @@ struct ChecklistCard: View {
                 HStack {
                     Text(entry.cached ? (list.date == SharedList.today() ? "Cached" : "Cached · " + list.date) : (list.date == SharedList.today() ? "Today" : list.date)).bold()
                     Spacer()
+                    if rows.count > limit {
+                        Text("+\(rows.count - limit)").font(.caption).foregroundStyle(palette.accent)
+                            .accessibilityLabel("\(rows.count - limit) more")
+                    }
                 }
                 Rectangle().fill(palette.line).frame(height: 1)
                 ForEach(rows.prefix(limit)) { row in
                     HStack(spacing: 7) {
+                        let event = list.events?[row.id]
+                        let time = event?.label(for: row.time, day: list.date, local: entry.appearance.localEvents) ?? TaskClock.label(row.time)
+                        let chip = AgendaTime(text: time, palette: palette, habit: row.title.marksHabit, linked: event != nil)
+                        let clock = Group {
+                            if !time.isEmpty { chip }
+                            else if parents.contains(row.id) {
+                                Button(intent: ScheduleItem(row.id, token: state.token)) { chip }
+                                    .buttonStyle(.plain).accessibilityLabel("Set time for " + row.title.taskTitle)
+                            } else if family != .systemSmall {
+                                Image(systemName: "arrow.turn.down.right").font(.caption).foregroundStyle(palette.muted)
+                                    .frame(width: 102, alignment: .trailing)
+                            }
+                        }
+                        if family != .systemSmall { clock }
                         if row.isBreak {
                             Image(systemName: "cup.and.saucer").foregroundStyle(palette.muted).accessibilityLabel("Break")
                         } else {
@@ -63,29 +81,18 @@ struct ChecklistCard: View {
                             }.buttonStyle(.plain).accessibilityLabel(row.done ? "Reopen " + row.title : "Complete " + row.title)
                         }
                         VStack(alignment: .leading, spacing: 1) {
-                            Text(row.title).lineLimit(1).foregroundStyle(row.isBreak ? palette.muted : row.done ? palette.accent : palette.ink)
-                            if family == .systemSmall, !row.time.isEmpty {
-                                let event = list.events?[row.id]
-                                let time = event?.label(for: row.time, day: list.date, local: entry.appearance.localEvents) ?? TaskClock.label(row.time)
-                                Text(time).font(.caption2).foregroundStyle(palette.muted).lineLimit(1).minimumScaleFactor(0.75)
-                            }
+                            if family == .systemSmall { clock }
+                            Text(row.title.taskTitle).lineLimit(1).foregroundStyle(row.isBreak || row.done ? palette.muted : palette.ink)
                         }
+                        if family != .systemSmall && row.title.marksHabit { Image(systemName: "repeat").font(.caption).foregroundStyle(.purple) }
                         Spacer(minLength: 0)
-                        if family != .systemSmall {
-                            let event = list.events?[row.id]
-                            let day = SharedList.resolvedDay(row.day, group: 1, base: list.date)
-                            let time = event?.label(for: row.time, day: day, local: entry.appearance.localEvents) ?? TaskClock.label(row.time)
-                            if let url = event?.destination {
-                                Link((time.isEmpty ? "Calendar" : time) + " ↗", destination: url)
-                                    .foregroundStyle(palette.accent).font(.caption).lineLimit(1)
-                            } else if !time.isEmpty {
-                                Text(time).foregroundStyle(palette.muted).font(.caption2).lineLimit(1).minimumScaleFactor(0.8)
-                            }
+                        if family != .systemSmall, let url = event?.destination {
+                            Link(destination: url) { Image(systemName: "calendar").foregroundStyle(palette.accent) }
+                                .accessibilityLabel("Open calendar event for " + row.title.taskTitle)
                         }
-                    }.font(.subheadline).padding(.leading, parents.contains(row.id) ? 0 : 20)
+                    }.font(.subheadline).padding(.leading, parents.contains(row.id) ? 0 : 14)
                 }
                 if rows.isEmpty { Text("No tasks").foregroundStyle(.secondary) }
-                if rows.count > limit { Text("+\(rows.count - limit) more").font(.caption).foregroundStyle(palette.accent) }
             } else { Text("Open Checklist to refresh").font(.callout) }
             Spacer(minLength: 0)
         }.foregroundStyle(palette.ink)

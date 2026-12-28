@@ -172,7 +172,7 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
             }
             return
         }
-        if url == Snapshot.suggestionsURL || (url.scheme == "nafis-standup" && url.host == "edit" && UUID(uuidString: url.lastPathComponent) != nil) {
+        if url == Snapshot.suggestionsURL || (url.scheme == "nafis-standup" && (url.host == "edit" || url.host == "schedule") && UUID(uuidString: url.lastPathComponent) != nil) {
             revealTarget = url
             captureTarget = nil
             showEditor()
@@ -199,7 +199,7 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
                 Task {
                     let id = await Task.detached { try? editorRowID(url, selection: selection, document: document) }.value
                     guard let id, self.selection == selection, self.snapshot == document else { return }
-                    view.callAsyncJavaScript("await checklistHost.reveal(id)", arguments: ["id": id], in: nil, in: .page)
+                    view.callAsyncJavaScript("await checklistHost.reveal(id, schedule)", arguments: ["id": id, "schedule": url.host == "schedule"], in: nil, in: .page)
                 }
             }
             return
@@ -771,6 +771,7 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
     private func testCheckpointLinks() throws {
         let bytes = try store.read(selection)
         var list = try SharedList.read(bytes)
+        list.groups[1][0].time = ""
         list.groups[1][0].checkpoints = [
             Checkpoint(id: "private-step-one", title: "Review", done: false),
             Checkpoint(id: "private-step-two", title: "Review", done: false)
@@ -784,6 +785,13 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
               try Brief.displayData(fromInput: display) == display else { throw InvalidState() }
         let widget = try JSONDecoder().decode(Snapshot.self, from: Data(contentsOf: widgetFile))
         guard let first = widget.groups[1][1].completionURL, let second = widget.groups[1][2].completionURL
+        else { throw InvalidState() }
+        guard let schedule = widget.groups[1][0].scheduleURL,
+              try editorRowID(schedule, selection: selection, document: updated) == list.groups[1][0].id
+        else { throw InvalidState() }
+        var rescheduled = list
+        rescheduled.groups[1][0].time = "10:30"
+        guard try editorRowID(schedule, selection: selection, document: rescheduled.encoded()) == nil
         else { throw InvalidState() }
         guard let link = widget.groups[1][2].editorURL, !link.absoluteString.contains("private-step"),
               try editorRowID(link, selection: selection, document: updated) == "private-step-two",

@@ -56,7 +56,7 @@ final class Store {
                 android.net.Uri url=Appearance.destination(item);
                 if(url==null)item.remove("event");
                 else item.getJSONObject("event").put("url",url.toString());
-                original.put(new JSONObject(item,new String[]{"id","done"}));
+                original.put(new JSONObject(item,new String[]{"id","done","time"}));
                 rows.put(new JSONObject(item,new String[]{"id","day","title","time","done","kind","event","effectiveDay"}));
             }
         }
@@ -88,6 +88,21 @@ final class Store {
 
     boolean expired() { return base != null && !date.equals(today()); }
 
+    boolean canSchedule(int i) throws JSONException {
+        JSONObject row = rows.getJSONObject(i);
+        return !expired() && !isBreak(row) && row.optString("time").isEmpty();
+    }
+
+    void schedule(Context context, int i, String time) throws JSONException {
+        if (!canSchedule(i) || !time.matches("([01][0-9]|2[0-3]):[0-5][0-9]")) throw new JSONException("Invalid start time");
+        if (base!=null) {
+            JSONObject before = base.getJSONArray("groups").getJSONArray(1).optJSONObject(i);
+            if (before!=null && !before.has("time")) before.put("time","");
+        }
+        rows.getJSONObject(i).put("time",time);
+        save(context,token);
+    }
+
     void toggle(Context context, int i) throws JSONException {
         if (expired()) throw new JSONException("Expired");
         JSONObject row = rows.getJSONObject(i);
@@ -109,7 +124,17 @@ final class Store {
         for(int i=0;i<rows.length();i++) {
             JSONObject row = rows.getJSONObject(i);
             boolean add = i>=original.length();
-            if(!add && original.getJSONObject(i).getBoolean("done")==row.getBoolean("done")) continue;
+            if (!add) {
+                JSONObject before = original.getJSONObject(i);
+                if (before.has("time") && !before.getString("time").equals(row.getString("time"))) {
+                    if (isBreak(row) || !before.getString("time").isEmpty() || !row.getString("time").matches("([01][0-9]|2[0-3]):[0-5][0-9]"))
+                        throw new JSONException("Invalid start time");
+                    JSONObject change = new JSONObject(row,new String[]{"id","title","time","done"});
+                    changes.put(change.put("day",date).put("op","set"));
+                    continue;
+                }
+                if (before.getBoolean("done")==row.getBoolean("done")) continue;
+            }
             if(add) {
                 JSONObject change = new JSONObject(row,new String[]{"title","time","done","kind"});
                 changes.put(change.put("day",date).put("op","add"));

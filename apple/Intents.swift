@@ -19,6 +19,37 @@ struct CompleteItem: AppIntent {
     }
 }
 
+struct ScheduleItem: AppIntent {
+    static let title: LocalizedStringResource = "Set checklist time"
+    static let isDiscoverable = false
+    static let openAppWhenRun = true
+    @Parameter(title: "Task") var id: String
+    @Parameter(title: "List version") var token: String
+    init() {}
+    init(_ id: String, token: UUID) {
+        self.id = id
+        self.token = token.uuidString
+    }
+
+    @MainActor func perform() async throws -> some IntentResult {
+        let state = try MobileStore.shared().lastKnown()
+        guard state.token.uuidString == token, let row = try state.list.groups[1].first(where: { $0.id == id && $0.time.isEmpty })
+        else { throw ListIssue.changed }
+        ScheduleSheet.shared.selection = .init(row: row, token: state.token)
+        return .result()
+    }
+}
+
+@MainActor @Observable final class ScheduleSheet {
+    struct Selection: Identifiable {
+        let row: TaskRow
+        let token: UUID
+        var id: String { row.id }
+    }
+    static let shared = ScheduleSheet()
+    var selection: Selection?
+}
+
 // A file-picker grant belongs to the host. Shared-list edits run there.
 struct SharedCompletion: AppIntent {
     static let title: LocalizedStringResource = "Update shared checklist"

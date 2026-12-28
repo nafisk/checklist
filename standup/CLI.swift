@@ -107,7 +107,9 @@ func runCLI() {
             if command == "--export-json" {
                 FileHandle.standardOutput.write(display)
             } else {
-                print(try Brief.html(with: display, appearance: appearance))
+                var preview = appearance
+                preview.layout = .grouped
+                print(try Brief.html(with: display, appearance: preview))
             }
             exit(0)
         } catch {

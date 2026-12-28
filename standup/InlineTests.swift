@@ -23,6 +23,7 @@ final class InlineTests: NSObject, WKNavigationDelegate {
           [["Pick up groceries",false,"Wed","6 PM"],["Team check-in",false,"Tue","10 AM"],
            ["Return the library books",false,"2026-12-22",""],["Call the bike shop",false,"Fri","2 PM"],
            ["Plan the next workshop",false,"2026-12-29","11 AM"]]],
+         "calendarRows":["1/0"],
          "suggestions":[
           {"title":"Check the tickets","why":"The reservation expires this evening.","day":"2026-12-21","slots":["09:00-09:10"]},
           {"title":"Draft the agenda","why":"The team meets tomorrow morning.","day":"2026-12-21","slots":["15:15-15:30"]}]}
@@ -35,7 +36,7 @@ final class InlineTests: NSObject, WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         let script = compactWidth != nil ? "return window.compactPassed === true" : """
-        await checklistHost.setLayout('grouped');
+        if(layoutPicker.value!=='grouped')throw Error('Brief must start grouped');
         if(!document.querySelector('.today [data-band="Afternoon"]'))throw Error('Grouped view');
         await checklistHost.setLayout('single');
         const positions=[...document.querySelectorAll('.today .list>.row')].map(r=>r.getBoundingClientRect());
@@ -79,11 +80,17 @@ final class InlineTests: NSObject, WKNavigationDelegate {
           }
         }
         const [firstTask,otherTask]=sections[0].querySelectorAll('.row');
+        if(!firstTask.querySelector('.when.linked')||!firstTask.querySelector('.eventLink:disabled'))throw Error('Private calendar hint');
+        const habit=otherTask.querySelector('.markHabit');
+        habit.click();
+        if(!otherTask.querySelector('.taskLine.habit')||!savedRow(otherTask)[0].endsWith(' #habit'))throw Error('Mark habit');
+        habit.click();
+        if(savedRow(otherTask)[0]!=='Book a bike tune-up')throw Error('Remove habit');
         const reverse=()=>document.querySelector('#moveNote button').click();
         drag(otherTask,firstTask.querySelector('.taskLine'),.05);
         if(document.querySelector('.picker input[type=time]')?.value!=='12:15')throw Error('Proposed drop time');
         [...document.querySelectorAll('.picker .foot button')].find(b=>b.textContent==='Cancel').click();
-        if(otherTask.querySelector('.when').dataset.raw!=='')throw Error('Cancelled time edit');
+        if(otherTask.querySelector('.when').textContent!=='Set time'||otherTask.querySelector('.when').dataset.raw!=='')throw Error('Cancelled time edit');
         drag(steps[1],steps[0],.2);
         if(firstTask.querySelector('.checkpoint')!==steps[1])throw Error('Reorder checkpoints');
         reverse();
@@ -158,6 +165,7 @@ final class InlineTests: NSObject, WKNavigationDelegate {
         today.querySelector('.add').click();
         name.value='Draft the agenda';start.value='13:10';end.value='14:00';capture.requestSubmit();
         if(today.querySelector('.row:last-child .when').textContent!=='01:10 PM–02:00 PM'||today.querySelectorAll('.breakRow').length!==1)throw Error('Timed task');
+        await checklistHost.setLayout('grouped');
         return today.querySelector('.row:last-child').textContent.includes('Draft the agenda') &&
             document.querySelectorAll('.list .row').length===10;
         """

@@ -6,6 +6,17 @@ import Foundation
             from: Data(contentsOf: URL(fileURLWithPath: "../design/contracts.json")))
         for pair in vectors["clocks"]! { precondition(TaskClock.label(pair[0]) == pair[1]) }
         for pair in vectors["links"]! { precondition((CalendarEvent.canonical(pair[0]) ?? "") == pair[1]) }
+        precondition(TaskClock.compact("11:30 AM–12:00 PM") == "11:30–12:00 PM")
+        precondition(TaskClock.compact("08:00 AM–08:20 AM EDT") == "08:00–08:20 AM EDT")
+        precondition(TaskClock.compact("11:30 PM–12:00 AM") == "11:30 PM–12:00 AM")
+        precondition(["11:59","12:00","17:00",""].map(TaskClock.band) == ["Morning","Afternoon","Evening","Flexible"])
+        var flexible = SharedList(date: "2026-12-19")
+        try flexible.add("Read #habit")
+        let flexibleID = flexible.groups[1][0].id
+        try flexible.add("Call", time: "12:00")
+        try flexible.schedule(flexibleID, time: "08:00-08:20")
+        precondition(flexible.agenda(in: 1).first?.title.taskTitle == "Read")
+        do { try flexible.schedule(flexibleID, time: "08:30"); fatalError("Overwrote scheduled task") } catch ListIssue.changed {}
         var schedule = SharedList(date: "2026-12-19")
         schedule.groups[2] = [
             TaskRow(title: "Undated", day: "", time: "7 AM"),

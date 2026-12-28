@@ -26,8 +26,11 @@ const Checklist = {
   snapshot({base,rows}) {
     return {date:base.date,tasks:rows[1].map(({title,time,done,day,kind})=>({title,time,done,day,...(kind?{kind}:{})}))};
   },
+  changed(row,original) {
+    return !row.id || row.done!==original.done || row.time!==original.time;
+  },
   changeCount({base, rows}) {
-    return rows[1].filter((row,i)=>!row.id || row.done!==base.groups[1][i].done).length;
+    return rows[1].filter((row,i)=>this.changed(row,base.groups[1][i])).length;
   },
   proposal({base, rows}) {
     if (base.date !== this.today()) throw Error('This list has expired. Export a fresh base.');
@@ -35,7 +38,13 @@ const Checklist = {
     const changes = [];
     rows[1].forEach(({id,title,done,time,kind},i)=>{
       if (kind==='break' && done) throw Error('Breaks cannot be completed.');
-      if (id && done === base.groups[1][i].done) return;
+      const original = base.groups[1][i];
+      if (!this.changed(rows[1][i], original)) return;
+      if (id && time!==original.time) {
+        if (kind || original.time || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) throw Error('Choose a valid start time.');
+        changes.push({op:'set',id,title,done,time,day:date});
+        return;
+      }
       if (id) changes.push({op:'complete',id,done});
       else {
         if (!this.validTitle(title)) throw Error('Enter a single-line title up to 500 characters.');

@@ -1,5 +1,7 @@
 # Use Checklist with an agent
 
+HTML briefs start grouped by time of day. Leave the time empty for flexible tasks so the reader can choose **Set time**. Keep checkpoints with their parent. If the user identifies a task as a habit, end its title with `#habit` and preserve the tag when editing. The tag changes the appearance only. It does not repeat a task or create a calendar event.
+
 An agent can read a snapshot, suggest a plan and produce a standalone HTML file. You decide what goes on the saved list. The app doesn’t need to run in the background.
 
 ## Try a fictional brief

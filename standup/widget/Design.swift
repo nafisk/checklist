@@ -10,18 +10,6 @@ private func label(_ date: Date, _ format: String) -> String {
     return formatter.string(from: date)
 }
 
-// Keep both meridiems across noon or midnight. Only adjacent matching ones are redundant.
-func compactRange(_ value: String) -> String {
-    value.replacingOccurrences(of: #" (AM|PM)–(?=\d\d:\d\d \1\b)"#, with: "–", options: .regularExpression)
-}
-
-private extension Snapshot.Item {
-    func timeLabel(local: Bool) -> String {
-        let label = event?.label(for: time, day: effectiveDay ?? day, local: local) ?? TaskClock.label(time)
-        return event == nil ? label : (label.isEmpty ? "Calendar" : label) + " ↗"
-    }
-}
-
 struct WidgetSchedule {
     let days: [[String]]
     let next: (group: Int, index: Int, time: Date)?
@@ -112,13 +100,7 @@ struct RowLayout {
         var page = [Section]()
         var room = capacity
         for family in orderedFamilies(rows) {
-            let title: String? = switch family.minutes {
-            case 1440: "Flexible"
-            case _ where !grouped: nil
-            case ..<720: "Morning"
-            case ..<1020: "Afternoon"
-            default: "Evening"
-            }
+            let title = grouped || family.minutes == 1440 ? TaskClock.band(start: family.minutes) : nil
             let heading = title == nil ? 0 : 1
             let cost = family.range.count + (page.last?.title == title ? 0 : heading)
             if cost > room && family.range.count + heading <= capacity && !page.isEmpty {
@@ -225,14 +207,10 @@ struct RowLayout {
                 let font = NSFont.systemFont(ofSize: nested ? 14 : fullWidth ? Palette.body : 15)
                 let titleWidth = (item.title as NSString).size(withAttributes: [.font: font]).width
                 var available = columnWidth - 27 - (nested ? 27 : 0)
-                if families[section.group][index] != nil { available -= item.foldedTotal == nil ? 27 : 50 }
-                let label = item.timeLabel(local: model.appearance?.localEvents == true)
-                if !label.isEmpty {
-                    let chip = fullWidth ? label : compactRange(label)
-                    let detail = NSFont.monospacedDigitSystemFont(ofSize: fullWidth ? Palette.detail : 12, weight: .regular)
-                    available -= (chip as NSString).size(withAttributes: [.font: detail]).width + 16
-                    if fullWidth && next == [section.group, index] { available -= 44 }
-                }
+                if families[section.group][index] != nil && !nested { available -= 50 }
+                available -= fullWidth ? 137 : 107
+                if item.event?.destination != nil { available -= 27 }
+                if item.title.marksHabit { available -= 20 }
                 if titleWidth > available {
                     // A long title today takes priority over a clipped past section.
                     if spare < Self.extraLine {
@@ -397,6 +375,16 @@ struct StandupView: View {
         let context = nested ? family.map { $0.title + ", checkpoint: " } ?? "" : ""
         let progress = nested ? "" : family.map { ", \($0.done) of \($0.total) checkpoints complete. Toggle all." } ?? ""
         return HStack(spacing: 5) {
+            let time = item.event?.label(for: item.time, day: item.effectiveDay ?? item.day,
+                                         local: snapshot?.appearance?.localEvents == true) ?? TaskClock.label(item.time)
+            let chip = AgendaTime(text: time, palette: palette, habit: item.title.marksHabit, linked: item.event != nil, wide: wide)
+            if nested && time.isEmpty {
+                Image(systemName: "arrow.turn.down.right").font(.caption).foregroundStyle(palette.muted)
+                    .frame(width: wide ? 132 : 102, alignment: .trailing)
+            } else if time.isEmpty, let url = item.scheduleURL {
+                Link(destination: url) { chip.frame(height: 22) }.buttonStyle(.plain)
+                    .accessibilityLabel("Set time for " + item.title.taskTitle)
+            } else { chip }
             let check = checkbox(done: item.done, partial: !nested && family?.partial == true, nested: nested)
             if item.isBreak == true {
                 Image(systemName: "cup.and.saucer").foregroundStyle(palette.muted)
@@ -415,8 +403,9 @@ struct StandupView: View {
                         .font(.system(size: 12)).truncationMode(.middle)
                         .frame(width: wide ? 135 : 70, alignment: .leading).layoutPriority(2)
                 }
-                Text(verbatim: item.title).font(.system(size: nested ? 14 : wide ? Palette.body : 15))
-                    .foregroundStyle(item.isBreak == true ? palette.muted : item.done ? accent : palette.ink).minimumScaleFactor(wraps ? 0.92 : 1).layoutPriority(1)
+                Text(verbatim: item.title.taskTitle).font(.system(size: nested ? 14 : wide ? Palette.body : 15, weight: isNext ? .semibold : .regular))
+                    .foregroundStyle(item.isBreak == true || item.done ? palette.muted : palette.ink).minimumScaleFactor(wraps ? 0.92 : 1).layoutPriority(1)
+                if item.title.marksHabit { Image(systemName: "repeat").font(.caption).foregroundStyle(.purple) }
             }.lineLimit(wraps ? 2 : 1).frame(maxWidth: .infinity, minHeight: 22, alignment: .leading).contentShape(Rectangle())
             if let url = item.editorURL {
                 Link(destination: url) { title }.buttonStyle(.plain).accessibilityLabel("Edit " + context + item.title)
@@ -425,34 +414,21 @@ struct StandupView: View {
                 let folded = item.foldedTotal != nil
                 Link(destination: url) {
                     HStack(spacing: 4) {
-                        if folded { Text("\(family.done)/\(family.total)").font(.system(size: 11)).monospacedDigit() }
+                        Text("\(family.done)/\(family.total)").font(.system(size: 11)).monospacedDigit()
                         Image(systemName: folded ? "chevron.right" : "chevron.down").font(.system(size: 10, weight: .semibold))
                     }.foregroundStyle(palette.muted).padding(.horizontal, 4)
                         .frame(minWidth: 22, minHeight: 22).contentShape(Rectangle())
                 }.buttonStyle(.plain).fixedSize()
                     .accessibilityLabel((folded ? "Expand " : "Collapse ") + item.title + ", \(family.done) of \(family.total) complete")
             }
-            if !item.time.isEmpty || item.event != nil {
-                timeChip(item, wide: wide, isNext: isNext)
+            if let url = item.event?.destination {
+                Link(destination: url) {
+                    Image(systemName: "calendar").font(.system(size: 14)).foregroundStyle(accent).frame(width: 22, height: 22)
+                }.buttonStyle(.plain).accessibilityLabel("Open calendar event for " + item.title.taskTitle)
             }
-        }.padding(.leading, nested && !continuing ? 27 : 0)
-    }
-
-    @ViewBuilder
-    private func timeChip(_ item: Snapshot.Item, wide: Bool, isNext: Bool) -> some View {
-        let time = item.timeLabel(local: snapshot?.appearance?.localEvents == true)
-        let shown = wide ? (isNext ? "Next · " : "") + time : compactRange(time)
-        let chip = Text(verbatim: shown)
-            .font(.system(size: wide ? Palette.detail : 12, weight: isNext ? .semibold : .regular))
-            .monospacedDigit().foregroundStyle(isNext || item.event != nil ? accent : palette.muted)
-            .lineLimit(1).minimumScaleFactor(0.85)
-            .padding(.horizontal, 5).padding(.vertical, 1)
-            .background(isNext ? accent.opacity(0.12) : palette.panel, in: RoundedRectangle(cornerRadius: 4))
-            .frame(maxWidth: wide ? 260 : 148, alignment: .trailing)
-            .fixedSize(horizontal: true, vertical: false)
-            .accessibilityLabel((isNext ? "Next appointment, " : "") + time)
-        if let url = item.event?.destination {
-            Link(destination: url) { chip.frame(height: 22).contentShape(Rectangle()) }.buttonStyle(.plain)
-        } else { chip }
+        }.padding(.leading, nested && !continuing ? 18 : 0)
+        .overlay(alignment: .leading) {
+            if isNext { Capsule().fill(accent).frame(width: 2, height: 18).offset(x: -5) }
+        }
     }
 }

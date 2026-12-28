@@ -30,10 +30,14 @@ final class BrowserTest: NSObject, WKNavigationDelegate {
         if(order.join()!=='Morning,Afternoon,Flexible,Later day,Undated'||list.rows[2][0].title!=='Later day')
             throw Error('Expected display-only date and time ordering');
         const linked = list.rows[1][0];
-        linked.time=linked.event.time='';
+        list.base.groups[1][0].time=linked.time=linked.event.time='';
         render();
-        if(groups.querySelector('a time').textContent!=='Calendar')throw Error('Unnamed link');
-        linked.time=linked.event.time='14:00';
+        if(!groups.querySelector('a').getAttribute('aria-label').includes(item.title))throw Error('Unnamed link');
+        const pickerTime=groups.querySelector('input[type=time]');
+        pickerTime.value='09:30';pickerTime.onchange();
+        const scheduled=Checklist.proposal(list).changes[0];
+        if(scheduled.op!=='set'||scheduled.id!==item.id||scheduled.time!=='09:30'||scheduled.event)throw Error('Schedule wrong row');
+        list.base.groups[1][0].time=linked.time=linked.event.time='14:00';
         if(eventLabel(item.time,{...item.event,start:1e30},true,date)!=='02:00 PM')throw Error('Invalid start');
         const event={...item.event,day:'2026-12-19',start:1797706800};
         const local=end=>eventLabel(item.time,{...event,end},true,event.day);
@@ -43,7 +47,7 @@ final class BrowserTest: NSObject, WKNavigationDelegate {
         picker.value='Midnight';picker.onchange();
         if(document.querySelector('#note').textContent!=='Keep this message')throw Error('Lost note');
         if(document.documentElement.dataset.theme!=='Midnight'||groups.querySelectorAll('a').length!==1||
-           !groups.querySelector('a').textContent.includes('02:00 PM'))throw Error('Bad theme or calendar link');
+           groups.querySelector('.linked time').textContent!=='02:00 PM')throw Error('Bad theme or calendar link');
         if (groups.querySelector('b') || !groups.textContent.includes(literal.title)) throw Error('Expected literal text');
         [...groups.querySelectorAll('label')].find(e=>e.textContent.includes(item.title)).querySelector('input').click();
         document.querySelector('#title').value='Groceries';

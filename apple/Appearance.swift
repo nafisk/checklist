@@ -21,7 +21,7 @@ enum ChecklistLayout: String, Codable, Sendable {
 struct Appearance: Codable, Sendable {
     // Missing in older settings and in snapshots from before the Mac layout picker.
     var layout: ChecklistLayout? = nil
-    var displayLayout: ChecklistLayout { layout == .grouped ? .grouped : .single }
+    var displayLayout: ChecklistLayout { layout == nil || layout == .grouped ? .grouped : .single }
     var theme: ChecklistTheme = .system
     var localEvents = false
     var hideSuggestions: Bool? = nil
@@ -33,5 +33,35 @@ struct Appearance: Codable, Sendable {
     }
     func save(in folder: URL) throws {
         try JSONEncoder().encode(self).write(to: folder.appendingPathComponent("appearance.json"), options: .atomic)
+    }
+}
+
+struct AgendaTime: View {
+    let text: String
+    let palette: Palette
+    var habit = false
+    var linked = false
+    var wide = false
+
+    var body: some View {
+        let color = habit ? (palette.scheme == .dark ? Color(red: 0.76, green: 0.68, blue: 1) : .purple)
+            : linked ? palette.accent : palette.muted
+        let shape = RoundedRectangle(cornerRadius: 5)
+        HStack(spacing: 4) {
+            if text.isEmpty {
+                Image(systemName: "clock")
+                Text("Set time")
+            } else {
+                let label = wide && text.count <= 17 ? text : TaskClock.compact(text)
+                let start = label.prefix(label.first?.isNumber == true ? 5 : label.count)
+                Text("\(Text(verbatim: String(start)).fontWeight(.semibold))\(label.dropFirst(start.count))")
+                    .accessibilityLabel(text)
+            }
+        }
+        .font(.system(size: wide ? 12 : 11)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.73)
+        .foregroundStyle(color)
+        .frame(width: wide ? 132 : 102, height: 20)
+        .background(text.isEmpty ? .clear : color.opacity(0.11), in: shape)
+        .overlay { if text.isEmpty { shape.strokeBorder(color.opacity(0.5), style: StrokeStyle(lineWidth: 1, dash: [3, 2])) } }
     }
 }

@@ -1,5 +1,5 @@
 const prefix = 'checklist-static-' + self.registration.scope + '-';
-const cacheName = prefix + '6';
+const cacheName = prefix + '7';
 const files = ['./','index.html','app.js','clock.js','model.js','style.css','icon.svg','manifest.webmanifest','192.png','512.png'];
 const assets = new Set(files.map(path=>new URL(path,self.registration.scope).href));
 self.addEventListener('install',e=>e.waitUntil(caches.open(cacheName).then(c=>

@@ -218,6 +218,17 @@ struct SharedList: Codable, Sendable {
         groups = updated
     }
 
+    mutating func schedule(_ id: String, time: String) throws {
+        guard TaskClock.validRange(time) || TaskClock.minutes(time)?.count == 1 else { throw ListIssue.invalid }
+        for group in groups.indices {
+            if let index = groups[group].firstIndex(where: { $0.id == id && !$0.isBreak && $0.time.isEmpty }) {
+                groups[group][index].time = time
+                return
+            }
+        }
+        throw ListIssue.changed
+    }
+
     mutating func toggle(_ id: String) throws {
         for i in groups.indices {
             for j in groups[i].indices {
@@ -357,7 +368,29 @@ struct CalendarEvent: Codable, Equatable, Sendable {
     }
 }
 
+extension String {
+    // A portable title tag survives older clients and checkpoint promotion.
+    var marksHabit: Bool { count > 7 && hasSuffix(" #habit") }
+    var taskTitle: String { marksHabit ? String(dropLast(7)) : self }
+}
+
 enum TaskClock {
+    static func band(_ raw: String) -> String {
+        band(start: minutes(raw)?.first ?? 1440)
+    }
+
+    static func band(start: Int) -> String {
+        if start == 1440 { return "Flexible" }
+        return start < 720 ? "Morning" : start < 1020 ? "Afternoon" : "Evening"
+    }
+
+    static func compact(_ label: String) -> String {
+        // A single suffix works across noon for short ranges. Keep both for overnight or ambiguous spans.
+        guard let range = label.range(of: #"\d\d:\d\d [AP]M–\d\d:\d\d [AP]M"#, options: .regularExpression),
+              let pair = minutes(String(label[range])), pair[1] > pair[0], pair[1] - pair[0] < 720 else { return label }
+        return label.replacingCharacters(in: range, with: label[range].prefix(5) + label[range].suffix(9))
+    }
+
     // Stable sorting preserves drag order for equal starts and flexible tasks.
     static func sortKey(_ time: String, day: String) -> (undated: Int, day: String, minute: Int) {
         (day.isEmpty ? 1 : 0, day, minutes(time)?.first ?? 1440)

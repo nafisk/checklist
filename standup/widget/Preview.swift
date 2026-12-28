@@ -135,7 +135,7 @@ enum Preview {
         var one = Snapshot.sample
         one.appearance = Appearance(layout: .single)
         var grouped = Snapshot(date: one.date, groups: [past, [
-            open,.init("Late",false,"","5 PM"),.init("Lunch",false,"","12 PM"),.init("Start",false,"","8 AM")
+            open,.init("Late",false,"","5 PM"),.init("Plan the workshop",false,"","12 PM"),.init("Read #habit",false,"","8 AM")
         ],future])
         grouped.appearance = Appearance(layout: .grouped)
         let bands = RowLayout(grouped,height:320,now:now,wide:true).sections.filter { $0.group == 1 }
@@ -199,9 +199,8 @@ enum Preview {
         for section in paired.groups.indices {
             for index in paired.groups[section].indices { paired.groups[section][index].actionID = UUID() }
         }
-        precondition(compactRange("03:15 PM–05:00 PM ↗") == "03:15–05:00 PM ↗")
-        precondition(compactRange("11:30 AM–12:15 PM") == "11:30 AM–12:15 PM")
-        precondition(compactRange("11:30 PM–12:15 AM") == "11:30 PM–12:15 AM")
+        precondition(paired.groups[1][0].scheduleURL == nil && paired.groups[1][1].scheduleURL == nil)
+        precondition(paired.groups[1].last?.scheduleURL?.host == "schedule")
         var longList = try SharedList.read(Data(editorList.utf8))
         longList.groups[1][1].title = "Review the project timeline with the entire design team"
         longList.groups[1][1].time = "3:15 PM–5 PM"

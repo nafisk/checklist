@@ -25,6 +25,10 @@ struct Snapshot: Codable {
             let action = foldedTotal == nil ? "collapse" : "expand"
             return actionID.flatMap { URL(string: "nafis-standup://" + action + "/" + $0.uuidString) }
         }
+        var scheduleURL: URL? {
+            guard checkpointIndex == nil, time.isEmpty, isBreak != true else { return nil }
+            return actionID.flatMap { URL(string: "nafis-standup://schedule/" + $0.uuidString) }
+        }
         var editorURL: URL? {
             actionID.flatMap { URL(string: "nafis-standup://edit/" + $0.uuidString) }
         }

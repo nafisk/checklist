@@ -19,7 +19,9 @@ For a standalone list, skip the folder picker. Day labels use New York time for 
 
 ## Appearance and calendar
 
-Choose a theme in **List options**. The app and Today widget read the preference from the same App Group. Choose **Events in device time** for linked events that have a known start timestamp. The day boundary stays in New York. Tap the event time to open Calendar. Small widgets leave that action to the app.
+In **List options**, choose **Grouped** for Morning, Afternoon, Evening and Flexible, or **Timeline** for one chronological list. Tap **Set time** to give a flexible task a start and optional end. On the widget, this opens the app. Tap the progress count to fold or expand a task’s checkpoints in the app.
+
+Choose a theme in **List options**. The app and Today widget read the preference from the same App Group. Choose **Events in device time** for linked events that have a known start timestamp. The day boundary stays in New York. Tap the calendar icon on the right to open Calendar. Small widgets leave that action to the app.
 
 ## Verify
 

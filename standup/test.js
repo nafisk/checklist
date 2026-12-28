@@ -17,7 +17,7 @@ if (revisionOnLoad) {
  const task=data.groups[2][0];
  const sunday=dayLists.get('2026-12-20');
  check(data.events?.[task[4]]?.url.endsWith('eid=example') && sunday.querySelector('.when').classList.contains('linked'),'calendar link survived save');
-await sunday.querySelector('.when').onclick();
+await sunday.querySelector('.eventLink').onclick();
 check(revision===revisionOnLoad&&notice.hidden,'event click does not edit');
 const [openedID,openedURL]=await bridge.postMessage({action:'calendarFixture'});
 check(openedID===task[4]&&openedURL===data.events[task[4]].url,'open the saved calendar event');
@@ -79,13 +79,13 @@ check(task[0]==='Changed <example>' && task[1]===true && task[2]==='2026-12-20' 
  nestTask(linkedTask,parent);await pending;
  const nestedTask=parent.querySelector('.checkpoint');
  check(!failed&&nestedTask.dataset.id===linkedID&&nestedTask.dataset.time==='6 PM'&&
-  nestedTask.querySelector('.stepTime').textContent==='06:00 PM · Check event ↗'&&
+  nestedTask.querySelector('.stepTime').textContent==='06:00 PM · Check event'&&!nestedTask.querySelector('.eventLink').hidden&&
   baseline.events[linkedID].url===events[linkedID].url,'nest keeps time, id and calendar link');
  moveNote.querySelector('button').click();await pending;
- check(!failed&&linkedTask.isConnected&&linkedTask.querySelector('.when').textContent==='06:00 PM ↗','undo restores exact schedule');
+ check(!failed&&linkedTask.isConnected&&linkedTask.querySelector('.when').textContent==='06:00 PM'&&!linkedTask.querySelector('.eventLink').hidden,'undo restores exact schedule');
  parent.querySelector('.more').click();
  const actions=[...activeMenu.panel.querySelectorAll('button')].map(b=>b.textContent).sort();
- check(actions.join('|')==='Add checkpoint|Date and time|Delete|Rename','task menu actions');
+ check(actions.join('|')==='Add checkpoint|Date and time|Delete|Mark as habit|Rename','task menu actions');
  activeMenu.panel.querySelector('.edit').click();
  check(!activeMenu&&parent.classList.contains('editing'),'menu invokes action');
  parent.querySelector('.task').dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
@@ -120,7 +120,7 @@ check(task[0]==='Changed <example>' && task[1]===true && task[2]==='2026-12-20' 
  await refreshFolds();
  check((await bridge.postMessage({action:'collapsedParents'})).includes(restored.dataset.id)&&restored.querySelector('.checkpoints').hidden&&JSON.stringify(state())===beforeFold,'fold persists without saving task state');
  fold.click();await pending;
- check(!restored.querySelector('.checkpoints').hidden&&JSON.stringify(state())===beforeFold,'expand restores steps');
+ check(!restored.querySelector('.checkpoints').hidden&&fold.textContent.includes('1/2')&&JSON.stringify(state())===beforeFold,'expand restores steps');
  const moving=second.closest('.checkpoint'),other=lists[1].children[1]||dayLists.get('2026-12-20').firstElementChild;
  const originalOwner=restored.dataset.id,otherID=other.dataset.id,priorRevision=revision;
  moveCheckpoint(moving,other,null);await pending;
@@ -176,7 +176,8 @@ for(const [raw,begin,end] of [['11–12 AM','23:00','00:00'],['2','',''],['0 AM'
  else check(result===raw,'date-only change');picker.remove();
 }
 data.previewDate='2026-12-19';updateDay();
-check(layoutPicker.value==='single','timeline is the default');
+check(layoutPicker.value==='grouped','grouped is the default');
+await checklistHost.setLayout('single');
 const oldGroups=state().groups;
 const pause=['Lunch',false,date,'12:00-12:30','lunch',[],'break'];
 loadRows([[],[pause],[]]);updateDay();applyLayout();
@@ -187,6 +188,10 @@ check(!breakPlan[0].reviewable&&breakPlan[0].destination===0,'past breaks stay i
 const dayRows=[['Errands',false,'','','float'],['Review',false,'','5 PM','late'],['Call',false,'','8 AM','early'],['Lunch',false,'','12 PM','noon']];
 loadRows([[],dayRows,[]]);updateDay();applyLayout();
 const [floating,late,early,noon]=lists[1].children;
+check(floating.querySelector('.when').textContent==='Set time','flexible schedule button');
+await checklistHost.reveal('float',true);
+check(floating.classList.contains('scheduling')&&document.querySelector('.picker input[type=time]'),'widget opens time editor');
+activePicker(true);
 const y=row=>row.getBoundingClientRect().top;
 check(y(early)<y(noon)&&y(noon)<y(late)&&y(late)<y(floating),'chronological timeline then flexible');
 check(!early.dataset.band&&floating.dataset.band==='Flexible','no time-of-day headers on timeline');
@@ -272,7 +277,7 @@ const long=lists[1].firstElementChild;
 long.style.width='336px';
 for(const [title,time] of [['.name','.when'],['.stepTitle','.stepTime']]){
  const text=long.querySelector(title).getBoundingClientRect(),chip=long.querySelector(time).getBoundingClientRect();
- check(chip.top>=text.bottom-1&&chip.right<=long.getBoundingClientRect().right+1,'range fits below title '+title);
+ check(chip.right<=text.left&&chip.width===102&&chip.height===20,'fixed time column before title '+title);
 }
 loadRows(original.groups);updateDay();applyLayout();
 await bridge.postMessage({action:'stageFixture'});
@@ -399,7 +404,7 @@ eventURL.value='https://calendar.google.com.evil.example/calendar/event?eid=fake
 check(document.querySelector('.apply').disabled,'reject foreign calendar link');
 eventURL.value='https://www.google.com/calendar/event?action=VIEW&eid=example&ctz=America/New_York&tok=dummy';eventURL.oninput();
 document.querySelector('.apply').click();
-await row.querySelector('.when').onclick();
+await row.querySelector('.eventLink').onclick();
 check(!saving && notice.hidden,'opening a fresh link waits for save');
 const opened=await bridge.postMessage({action:'calendarFixture'});
 check(opened[0]===row.dataset.id&&opened[1]==='https://calendar.google.com/calendar/event?eid=example','open sanitized link');
