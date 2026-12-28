@@ -1,7 +1,7 @@
 import AppKit
 
-@main enum ProposalTests {
-    @MainActor static func main() async throws {
+enum ProposalTests {
+    @MainActor static func run() async throws {
         umask(0o077)
         _ = NSApplication.shared
         let fm = FileManager.default
@@ -41,8 +41,8 @@ import AppKit
         try store.stage(raw, selection: list)
         rejects { try store.stage(raw, selection: list) }
         func capture(_ alert: NSAlert, as name: String) {
-            guard CommandLine.arguments.count == 2 else { return }
-            let url = URL(fileURLWithPath: CommandLine.arguments[1]).appendingPathComponent(name)
+            guard CommandLine.arguments.count == 3 else { return }
+            let url = URL(fileURLWithPath: CommandLine.arguments[2]).appendingPathComponent(name)
             alert.layout()
             guard let view = alert.window.contentView else { fatalError("Missing alert content") }
             view.layoutSubtreeIfNeeded()

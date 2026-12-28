@@ -1,8 +1,7 @@
 import AppKit
 
-@main
 enum StorageUITests {
-    @MainActor static func main() async throws {
+    @MainActor static func run() async throws {
         umask(0o077)
         _ = NSApplication.shared
         let fm = FileManager.default

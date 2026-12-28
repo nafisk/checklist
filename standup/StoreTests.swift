@@ -1,8 +1,7 @@
 import Foundation
 
-@main
 enum StoreTests {
-    static func main() throws {
+    static func run() throws {
         umask(0o077)
         let entitlement = try Data(contentsOf: URL(fileURLWithPath: "widget/Widget.entitlements"))
         let plist = try PropertyListSerialization.propertyList(from: entitlement, format: nil) as? [String: Any]

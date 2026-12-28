@@ -1,8 +1,7 @@
 import Foundation
 
-@main
 enum RepositoryTests {
-    static func main() throws {
+    static func run() throws {
         umask(0o077)
         let fm = FileManager.default
         let home = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
