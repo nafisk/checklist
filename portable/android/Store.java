@@ -53,12 +53,11 @@ final class Store {
                     || item.getString("id").isEmpty() || !ids.add(item.getString("id"))
                     || !(item.get("title") instanceof String) || !(item.get("time") instanceof String)
                     || item.getString("title").isEmpty()) throw new JSONException("Invalid row");
-                item.getString("time");
                 android.net.Uri url=Appearance.destination(item);
                 if(url==null)item.remove("event");
                 else item.getJSONObject("event").put("url",url.toString());
                 original.put(new JSONObject(item,new String[]{"id","done"}));
-                rows.put(new JSONObject(item,new String[]{"id","day","title","time","done","kind","kind","event","effectiveDay"}));
+                rows.put(new JSONObject(item,new String[]{"id","day","title","time","done","kind","event","effectiveDay"}));
             }
         }
         return new Store(new JSONObject().put("base",base).put("rows",rows)

@@ -96,14 +96,21 @@ struct SuggestionQueue: Codable {
     var seen: [String: Seen] = [:]
 
     func token(_ selection: Selection, _ data: Data, _ now: Date) -> String {
-        let parts = [selection.id.uuidString, generation, Proposal.today(now), Proposal.digest(data)]
+        let parts = [selection.id.uuidString, generation, SharedList.today(now), Proposal.digest(data)]
         return Proposal.digest(Data(parts.joined(separator: "|").utf8))
     }
 
+    private func exclusions(_ list: SharedList) -> (Set<String>, Set<String>) {
+        let tasks = list.groups.joined().filter { !$0.isBreak }
+        let titles = tasks.flatMap { [$0.title] + $0.checkpoints.map(\.title) }
+        return (Set(list.deleted + list.activeIDs), Set(titles.map(Suggestion.normalize)))
+    }
+
     // The full shortlist is replaced on each successful review. Never carry a stale time across midnight.
-    mutating func stage(_ request: SuggestionRequest, for selection: Selection, list: Data, now: Date) throws {
+    @discardableResult
+    mutating func stage(_ request: SuggestionRequest, for selection: Selection, list: Data, now: Date) throws -> Int {
         let saved = try SharedList.read(list)
-        let today = Proposal.today(now)
+        let today = SharedList.today(now)
         guard saved.date == today else { throw SuggestionError.rollover }
         guard request.base == token(selection, list, now) else { throw StorageError.changed }
         guard request.items.count <= 12 else { throw ProposalError.invalid }
@@ -114,7 +121,7 @@ struct SuggestionQueue: Codable {
         }
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "America/New_York")!
-        func plus(_ days: Int) -> String { Proposal.today(calendar.date(byAdding: .day, value: days, to: now)!) }
+        func plus(_ days: Int) -> String { SharedList.today(calendar.date(byAdding: .day, value: days, to: now)!) }
         let horizon = plus(7), cutoff = plus(-90), yesterday = plus(-1)
         seen = seen.filter { $0.value.first >= cutoff }
         date = today
@@ -122,9 +129,7 @@ struct SuggestionQueue: Codable {
         generation = UUID().uuidString
         entries = []
         lastDismissed = nil
-        let rows = Array(saved.groups.joined())
-        var keys = Set(saved.deleted + saved.activeIDs)
-        var titles = Set(rows.filter { !$0.isBreak }.flatMap { [$0.title] + $0.checkpoints.map(\.title) }.map(Suggestion.normalize))
+        var (keys, titles) = exclusions(saved)
         for input in request.items {
             let item = Suggestion(title: input.title, day: input.day, why: input.why, slots: input.slots, kind: input.kind)
             let f = Suggestion.clock()
@@ -146,6 +151,7 @@ struct SuggestionQueue: Codable {
             seen[evidence] = history
             entries.append(Entry(id: id, evidence: evidence, item: item))
         }
+        return try visible(saved, now: now).count
     }
 
     func projection(_ selection: Selection, _ bytes: Data, now: Date = Date()) throws -> [String: Any] {
@@ -155,10 +161,8 @@ struct SuggestionQueue: Codable {
     }
 
     func visible(_ list: SharedList, now: Date) throws -> [Entry] {
-        guard date == Proposal.today(now), list.date == date else { return [] }
-        let rows = Array(list.groups.joined())
-        let ids = Set(list.deleted + list.activeIDs)
-        let titles = Set(rows.filter { !$0.isBreak }.flatMap { [$0.title] + $0.checkpoints.map(\.title) }.map(Suggestion.normalize))
+        guard date == SharedList.today(now), list.date == date else { return [] }
+        let (ids, titles) = exclusions(list)
         var booked = (list.events ?? [:]).values.compactMap { event -> DateInterval? in
             guard !event.cancelled, let start = event.start, let end = event.end else { return nil }
             return DateInterval(start: Date(timeIntervalSince1970: Double(start)), end: Date(timeIntervalSince1970: Double(end)))
@@ -226,8 +230,7 @@ extension ChecklistStore {
             let data = try read(selection)
             var queue = try suggestionQueue(selection)
             let recovering = queue.generation.hasPrefix("recover-")
-            try queue.stage(request, for: selection, list: data, now: now)
-            let count = try queue.visible(SharedList.read(data), now: now).count
+            let count = try queue.stage(request, for: selection, list: data, now: now)
             guard try read(selection) == data else { throw StorageError.changed }
             if !preview {
                 if recovering {

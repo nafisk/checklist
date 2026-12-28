@@ -21,7 +21,6 @@ struct Proposal {
     let agent: String
     let changes: [String]
 
-    static func today(_ now: Date) -> String { SharedList.today(now) }
 
     static func digest(_ data: Data) -> String {
         Data(SHA256.hash(data: data)).base64EncodedString()
@@ -43,7 +42,7 @@ struct Proposal {
         }
         let base: [String: Any] = ["version": 1, "selectionID": selection.id.uuidString,
             "baseRevision": list.revision, "baseDigest": digest(bytes),
-            "savedDate": list.date, "date": today(now), "groups": groups]
+            "savedDate": list.date, "date": SharedList.today(now), "groups": groups]
         return try JSONSerialization.data(withJSONObject: base, options: .sortedKeys)
     }
 
@@ -67,7 +66,7 @@ struct Proposal {
               let edits = input["changes"] as? [[String: Any]], (1...250).contains(edits.count)
         else { throw ProposalError.invalid }
         var list = try SharedList.read(before)
-        let date = Self.today(now)
+        let date = SharedList.today(now)
         guard input["selectionID"] as? String == selection.id.uuidString,
               input["baseDigest"] as? String == Self.digest(before),
               revision as? Int == list.revision, input["date"] as? String == date, list.date <= date

@@ -103,7 +103,7 @@ func testSuggestions(_ store: ChecklistStore) throws {
         var queue = staged
         let bytes = try ChecklistStore.empty(now: day)
         let moved = SuggestionRequest.Input(key: row.key, evidence: row.evidence, title: row.title,
-                                            day: Proposal.today(day), why: row.why, slots: [])
+                                            day: SharedList.today(day), why: row.why, slots: [])
         try queue.stage(.init(base: queue.token(selection, bytes, day), items: [moved, future]),
                         for: selection, list: bytes, now: day)
         precondition(queue.entries.count == [2, 0, 1][n - 1])

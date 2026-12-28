@@ -46,3 +46,11 @@ function eventLabel(raw,event,local,taskDay){
  }
  return clockLabel(raw);
 }
+function rangeError(from,until,isBreak){
+ if(!from&&(until||isBreak))return 'Choose a start time.';
+ if(isBreak&&!until)return 'Choose an end time for the break.';
+ return until&&until<=from?'End must be after start.':'';
+}
+function refreshTimeField(input){
+ input.classList.toggle('emptyTime',!input.value&&!input.validity.badInput);
+}

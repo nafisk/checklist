@@ -22,7 +22,7 @@ import Foundation
             let target = try store.select(store.local, action: .create(now), expected: nil)
             let bytes = try store.read(target)
             let base = try store.suggestionQueue(target).token(target, bytes, now)
-            let day = Proposal.today(now)
+            let day = SharedList.today(now)
             let examples: [SuggestionRequest.Input] = [
                 .init(key:"outline", evidence:"a", title:"Share the project outline", day:day,
                       why:"The team needs a day to review the outline.", slots:["09:45-10:00","11:30-11:45"]),

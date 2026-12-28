@@ -8,7 +8,6 @@ h3:after{content:"";height:1px;background:var(--line);flex:1}
 button,input{font:inherit;border:1px solid var(--line);border-radius:11px;padding:9px 13px;background:transparent;color:inherit}
 button,summary,label{cursor:pointer}
 button:hover{border-color:var(--blue)}
-form button,#save{color:white;background:#006bc0}
 form{flex-wrap:wrap}
 #title{flex:1;min-width:0}
 .times{display:flex;gap:10px;align-items:center;flex:1 1 100%;min-width:0}
@@ -23,7 +22,7 @@ form{flex-wrap:wrap}
 label{padding:8px 0;overflow-wrap:anywhere}
 input[type=checkbox]{width:21px;height:21px;flex-shrink:0;accent-color:var(--blue)}
 label:has(:checked){color:var(--blue)}
-time{margin-left:auto;font-size:.85rem;white-space:nowrap}
+time{margin-left:auto;white-space:nowrap}
 #note,details{opacity:.8;font-size:.89rem}
 footer,details{margin-top:28px;border-top:1px solid var(--line);padding-top:18px}
 

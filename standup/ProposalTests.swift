@@ -10,7 +10,7 @@ import AppKit
         let store = ChecklistStore(home: home)
         try testSuggestions(ChecklistStore(home: home.appendingPathComponent("suggestion-test")))
         let now = Date()
-        let date = Proposal.today(now)
+        let date = SharedList.today(now)
         let yesterday = SharedList.eastern.date(byAdding: .day, value: -1, to: now)!
         let list = try store.select(store.local, action: .create(yesterday), expected: nil)
         let original = try store.read(list)
@@ -124,7 +124,7 @@ import AppKit
         rejects { _ = try Proposal(changes, selection: Selection(list.file), before: after) }
         rejects { _ = try Proposal(changes, selection: list, before: after, now: SharedList.eastern.date(byAdding: .day, value: 1, to: now)!) }
         var stale = state
-        stale["date"] = Proposal.today(yesterday)
+        stale["date"] = SharedList.today(yesterday)
         let older = try JSONSerialization.data(withJSONObject: stale)
         rejects { _ = try Proposal(payload(older, [add]), selection: list, before: older) }
         try store.stage(changes, selection: list)
@@ -150,7 +150,7 @@ import AppKit
         let restored = try await restore.history()
         let prior = try store.read(list)
         let priorState = try checked(prior)
-        precondition(restored && priorState["revision"] as? Int == 2 && priorState["date"] as? String == Proposal.today(yesterday))
+        precondition(restored && priorState["revision"] as? Int == 2 && priorState["date"] as? String == SharedList.today(yesterday))
         rejects { try store.save(preview.result, replacing: after, selection: list, proposal: preview) }
         try store.discard(changes, selection: list)
         try fm.removeItem(at: badFile)
