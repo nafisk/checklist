@@ -157,6 +157,18 @@ enum StoreTests {
         let retained = try page(SharedList.today())
         let versions = try store.versions(selection)
         precondition(retained.entries.first?.task.title == "Archive example" && versions.count == 30)
+        var current = try SharedList.read(saved)
+        current.groups[1] = [TaskRow(title: "Restore example", day: day, done: true)]
+        current.revision += 1
+        let completed = try current.encoded()
+        try store.save(completed, replacing: saved, selection: selection)
+        let reopenedID = current.groups[1][0].id
+        try current.toggle(reopenedID)
+        current.revision += 1
+        try store.save(current.encoded(), replacing: completed, selection: selection, source: .restore(0))
+        let live = try SharedList.read(store.read(selection))
+        let archive = try page(SharedList.today())
+        precondition(!live.groups[1][0].done && archive.entries.contains { $0.task.id == reopenedID && $0.task.done })
         print("PASS: daily history, Eastern completion date, moves, undo, failed writes and retention beyond 30 saves")
     }
 }

@@ -128,6 +128,17 @@ enum ProposalTests {
         let older = try JSONSerialization.data(withJSONObject: stale)
         rejects { _ = try Proposal(payload(older, [add]), selection: list, before: older) }
         try store.stage(changes, selection: list)
+        let replacement = try payload(after, [add])
+        let inbox = store.inbox(list)
+        let versionsBefore = try store.versions(list)
+        try replacement.write(to: inbox, options: .atomic)
+        do {
+            try store.save(preview.result, replacing: after, selection: list, source: .approval(preview))
+            fatalError("Accepted a replaced proposal")
+        } catch StorageError.changed {}
+        guard try store.read(list) == after, try Data(contentsOf: inbox) == replacement,
+              try store.versions(list) == versionsBefore else { throw InvalidState() }
+        try changes.write(to: inbox, options: .atomic)
         let rejected = try await display(after, .alertThirdButtonReturn).review()
         let retained = try store.read(list)
         precondition(!rejected && retained == after)
