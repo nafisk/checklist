@@ -789,6 +789,14 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
               try editorRowID(link, selection: selection, document: updated) == "private-step-two",
               try editorRowID(second, selection: selection, document: updated) == nil
         else { throw InvalidState() }
+        var reordered = list
+        reordered.groups[1].swapAt(0, 1)
+        guard try editorRowID(link, selection: selection, document: reordered.encoded()) == "private-step-two"
+        else { throw InvalidState() }
+        var changedEvent = list
+        changedEvent.events = ["private-step-two": CalendarEvent(url: "https://calendar.google.com/calendar/event?eid=changed",
+                                                                day: list.date, time: "")]
+        guard try editorRowID(link, selection: selection, document: changedEvent.encoded()) == nil else { throw InvalidState() }
         try setCompletion(from: second)
         guard try editorRowID(link, selection: selection, document: updated) == nil else { throw InvalidState() }
         print("PASS: widget editor links distinguish duplicate checkpoint titles and reject stale links")
@@ -888,11 +896,14 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
         print("PASS: two rapid taps on separate widget rows")
         try testCheckpointLinks()
         let oldWidget = try JSONDecoder().decode(Snapshot.self, from: Data(contentsOf: widgetFile))
-        guard let oldLink = oldWidget.groups[1][0].completionURL else { throw InvalidState() }
+        guard let oldLink = oldWidget.groups[1][0].completionURL,
+              let oldFold = oldWidget.groups[1][0].disclosureURL else { throw InvalidState() }
         let copy = base.appendingPathComponent("copy/standup.json")
         let original = try store.read(selection)
         selection = try store.select(copy, action: .copy(selection, original), expected: selection)
         do { try setCompletion(from: oldLink); throw StorageError.changed } catch is InvalidState {}
+        do { try setWidgetDisclosure(oldFold); throw StorageError.changed } catch is InvalidState {}
+        guard collapsedParents(selection).isEmpty else { throw InvalidState() }
         try publishWidget(selection)
         let republished = try JSONDecoder().decode(Snapshot.self, from: Data(contentsOf: widgetFile))
         guard republished.selectionID == selection.id,

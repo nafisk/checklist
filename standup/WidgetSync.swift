@@ -40,19 +40,26 @@ private func writeSnapshot(_ selection: Selection) throws {
     try saveSnapshot(summary)
 }
 
+// Resolve positions from the current list. The widget may still show an older order.
+private func widgetRow(_ token: String, in list: SharedList) throws -> (group: Int, index: Int, item: Snapshot.Item)? {
+    for (group, rows) in try Snapshot.filtered(list).groups.enumerated() {
+        if let item = rows.first(where: { $0.token == token }), let index = item.taskIndex {
+            return (group, index, item)
+        }
+    }
+    return nil
+}
+
 // Resolve against the current editor document. A stale link just opens the editor.
 func editorRowID(_ url: URL, selection: Selection, document: Data) throws -> String? {
     let rendered = try JSONDecoder().decode(Snapshot.self, from: Data(contentsOf: widgetFile))
     guard rendered.selectionID == selection.id,
           let token = rendered.groups.joined().first(where: { $0.editorURL == url })?.token else { return nil }
     let list = try SharedList.read(document)
-    for (group, rows) in try Snapshot.filtered(list).groups.enumerated() {
-        guard let item = rows.first(where: { $0.token == token }), let index = item.taskIndex else { continue }
-        let task = list.groups[group][index]
-        if let child = item.checkpointIndex { return task.checkpoints[child].id }
-        return task.id
-    }
-    return nil
+    guard let row = try widgetRow(token, in: list) else { return nil }
+    let task = list.groups[row.group][row.index]
+    if let child = row.item.checkpointIndex { return task.checkpoints[child].id }
+    return task.id
 }
 
 // Local presentation only. Neither the synced list nor its revision changes.
@@ -91,16 +98,12 @@ func setWidgetDisclosure(_ url: URL) throws {
               let token = rendered.groups.joined().first(where: { $0.disclosureURL == url && $0.checkpointIndex == nil })?.token
         else { throw InvalidState() }
         let list = try SharedList.read(store.read(selection))
-        for (group, rows) in try Snapshot.filtered(list).groups.enumerated() {
-            guard let index = rows.first(where: { $0.token == token })?.taskIndex else { continue }
-            let id = list.groups[group][index].id
-            let collapse = url.host == "collapse"
-            guard collapsedParents(selection).contains(id) != collapse else { throw InvalidState() }
-            try saveDisclosure(selection, list: list, id: id, collapsed: collapse)
-            try writeSnapshot(selection)
-            return
-        }
-        throw InvalidState()
+        guard let row = try widgetRow(token, in: list), row.item.checkpointIndex == nil else { throw InvalidState() }
+        let id = list.groups[row.group][row.index].id
+        let collapse = url.host == "collapse"
+        guard collapsedParents(selection).contains(id) != collapse else { throw InvalidState() }
+        try saveDisclosure(selection, list: list, id: id, collapsed: collapse)
+        try writeSnapshot(selection)
     }
     if !testing { WidgetCenter.shared.reloadTimelines(ofKind: Snapshot.kind) }
 }
@@ -135,23 +138,18 @@ func setCompletion(from url:URL) throws {
     let completed = !item.done
     let bytes=try store.read(selection)
     var list = try SharedList.read(bytes)
-    let snapshot = try Snapshot.filtered(list)
-    for (section, rows) in snapshot.groups.enumerated() {
-        if let match = rows.first(where: { $0.token == token && $0.isBreak != true && $0.done != completed }),
-           let index = match.taskIndex {
-            if let child = match.checkpointIndex {
-                list.groups[section][index].checkpoints[child].done = completed
-            } else {
-                list.groups[section][index].setDone(completed)
-            }
-            list.revision += 1
-            try store.save(list.encoded(), replacing: bytes, selection: selection, source: .edit("Widget"))
-            try publishWidget(selection)
-            return
-        }
+    guard let row = try widgetRow(token, in: list), row.item.isBreak != true, row.item.done != completed else {
+        try publishWidget(selection)
+        throw InvalidState()
     }
+    if let child = row.item.checkpointIndex {
+        list.groups[row.group][row.index].checkpoints[child].done = completed
+    } else {
+        list.groups[row.group][row.index].setDone(completed)
+    }
+    list.revision += 1
+    try store.save(list.encoded(), replacing: bytes, selection: selection, source: .edit("Widget"))
     try publishWidget(selection)
-    throw InvalidState()
 }
 
 // reloadTimelines has no completion handler. Keep the CLI connection alive
