@@ -151,7 +151,7 @@ enum StoreTests {
             else { list.groups[1] = [] }
             list.revision += 1
             let bytes = try list.encoded()
-            try store.save(bytes, replacing: saved, selection: selection, actor: "Widget")
+            try store.save(bytes, replacing: saved, selection: selection, source: .edit("Widget"))
             saved = bytes
         }
         let retained = try page(SharedList.today())

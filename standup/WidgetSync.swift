@@ -145,7 +145,7 @@ func setCompletion(from url:URL) throws {
                 list.groups[section][index].setDone(completed)
             }
             list.revision += 1
-            try store.save(list.encoded(), replacing: bytes, selection: selection, actor: "Widget")
+            try store.save(list.encoded(), replacing: bytes, selection: selection, source: .edit("Widget"))
             try publishWidget(selection)
             return
         }

@@ -54,7 +54,7 @@ struct ReviewUI {
         case .alertSecondButtonReturn:
             try await Task.detached { [store, selection, snapshot] in
                 try store.save(proposal.result, replacing: snapshot, selection: selection,
-                                   actor: "Approved proposal · " + proposal.agent, proposal: proposal)
+                               source: .approval(proposal))
             }.value
             return true
         case .alertThirdButtonReturn:
@@ -104,7 +104,7 @@ struct ReviewUI {
         guard ask(preview) == .alertSecondButtonReturn else { return false }
         try await Task.detached { [store, selection, snapshot] in
             try store.save(restored, replacing: snapshot, selection: selection,
-                               actor: "Restored revision \(version.revision)")
+                           source: .restore(version.revision))
         }.value
         return true
     }

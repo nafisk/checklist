@@ -1,5 +1,19 @@
 import Foundation
 
+enum SaveSource {
+    case edit(String)
+    case approval(Proposal)
+    case restore(Int)
+
+    var actor: String {
+        switch self {
+        case .edit(let name): name
+        case .approval(let proposal): "Approved proposal · " + proposal.agent
+        case .restore(let revision): "Restored revision \(revision)"
+        }
+    }
+}
+
 struct Version: Codable, Sendable {
     let timestamp: Date
     let actor: String
@@ -28,23 +42,27 @@ extension ChecklistStore {
     }
 
     // Capture before replacing the list. If the write fails, remove the unused version.
-    func commit(_ next: ListDocument, replacing previous: ListDocument, selection: Selection, actor: String) throws {
+    func commit(_ next: ListDocument, replacing previous: ListDocument, selection: Selection, source: SaveSource) throws {
         let folder = historyFolder(selection)
         try createFolder(folder)
-        let version = Version(timestamp: Date(), actor: actor, revision: previous.list.revision, before: previous.bytes,
+        let version = Version(timestamp: Date(), actor: source.actor, revision: previous.list.revision, before: previous.bytes,
                               changes: differences(previous.list, next.list))
         // A file restored outside Checklist can have a lower revision. Retention follows save order.
         let existing = try versions(selection)
         let last = existing.compactMap { UInt64($0.lastPathComponent.prefix(20)) }.max() ?? 0
         guard last < UInt64.max else { throw InvalidState() }
-        let milestone = actor.hasPrefix("Approved proposal") || actor.hasPrefix("Restored revision")
+        let suffix: String
+        switch source {
+        case .edit: suffix = ".json"
+        case .approval, .restore: suffix = ".review.json"
+        }
         let name = String(format: "%020llu-", last + 1) + UUID().uuidString
-        let url = folder.appendingPathComponent(name + (milestone ? ".review.json" : ".json"))
+        let url = folder.appendingPathComponent(name + suffix)
         try JSONEncoder().encode(version).write(to: url, options: .atomic)
         do {
             guard try read(selection) == previous.bytes else { throw StorageError.changed }
             let replace = { try CoordinatedList.replace(selection.file, expected: previous.bytes, with: next.bytes) }
-            if actor.hasPrefix("Restored revision") {
+            if case .restore = source {
                 try replace()
             } else {
                 try withDayHistory(selection, previous: previous.list, next: next.list, at: version.timestamp, write: replace)

@@ -151,12 +151,14 @@ enum ProposalTests {
         let prior = try store.read(list)
         let priorState = try checked(prior)
         precondition(restored && priorState["revision"] as? Int == 2 && priorState["date"] as? String == SharedList.today(yesterday))
-        rejects { try store.save(preview.result, replacing: after, selection: list, proposal: preview) }
+        rejects { try store.save(preview.result, replacing: after, selection: list, source: .approval(preview)) }
         try store.discard(changes, selection: list)
         try fm.removeItem(at: badFile)
         let history = try store.versions(list)
         let version = try JSONDecoder().decode(Version.self, from: Data(contentsOf: history.last!))
         precondition(history.count == 2 && version.actor == "Approved proposal · Example assistant" && version.before == original)
+        let restoreRecord = try JSONDecoder().decode(Version.self, from: Data(contentsOf: history[0]))
+        precondition(restoreRecord.actor == "Restored revision 0" && restoreRecord.before == after)
         var previous = prior
         for revision in 3...33 {
             var next = priorState
@@ -171,7 +173,7 @@ enum ProposalTests {
         try store.save(after, replacing: original, selection: list)
         let latest = try store.versions(list)
         let newest = try JSONDecoder().decode(Version.self, from: Data(contentsOf: latest[0]))
-        precondition(newest.before == original && latest.contains(history.last!) && latest.count == 30)
+        precondition(newest.before == original && history.allSatisfy(latest.contains) && latest.count == 30)
         print("PASS: private staging, native review, explicit approval, stale and invalid changes, rollover, history and restore")
     }
 }

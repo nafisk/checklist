@@ -196,20 +196,20 @@ struct ChecklistStore: Sendable {
         }
     }
 
-    func save(_ bytes: Data, replacing previous: Data, selection: Selection, actor: String = "Editor", proposal: Proposal? = nil) throws {
+    func save(_ bytes: Data, replacing previous: Data, selection: Selection, source: SaveSource = .edit("Editor")) throws {
         let old = try ListDocument(previous)
         let new = try ListDocument(bytes)
         try locked {
             try Repository.verify(selection.file)
             guard new.list.revision == old.list.revision + 1, try read(selection) == previous
             else { throw StorageError.changed }
-            if let proposal {
+            if case .approval(let proposal) = source {
                 guard proposal.result == bytes, try Data(contentsOf: inbox(selection)) == proposal.raw
                 else { throw StorageError.changed }
                 _ = try Proposal(proposal.raw, selection: selection, before: previous)
             }
-            try commit(new, replacing: old, selection: selection, actor: actor)
-            if proposal != nil { try? fm.removeItem(at: inbox(selection)) }
+            try commit(new, replacing: old, selection: selection, source: source)
+            if case .approval = source { try? fm.removeItem(at: inbox(selection)) }
         }
     }
 }

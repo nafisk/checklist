@@ -293,7 +293,7 @@ extension ChecklistStore {
             updated.revision += 1
             let next = try ListDocument(updated.encoded())
             try Repository.verify(selection.file)
-            try commit(next, replacing: previous, selection: selection, actor: "Approved suggestions")
+            try commit(next, replacing: previous, selection: selection, source: .edit("Approved suggestions"))
             return next.bytes
         }
     }
