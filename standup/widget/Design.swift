@@ -10,21 +10,8 @@ private func label(_ date: Date, _ format: String) -> String {
     return formatter.string(from: date)
 }
 
-// Keep both meridiems across noon or midnight. Only adjacent matching ones are redundant.
-func compactRange(_ value: String) -> String {
-    value.replacingOccurrences(of: #" (AM|PM)–(?=\d\d:\d\d \1\b)"#, with: "–", options: .regularExpression)
-}
-
-private extension Snapshot.Item {
-    func timeLabel(local: Bool) -> String {
-        let label = event?.label(for: time, day: effectiveDay ?? day, local: local) ?? TaskClock.label(time)
-        return event == nil ? label : (label.isEmpty ? "Calendar" : label) + " ↗"
-    }
-}
-
 struct WidgetSchedule {
     let days: [[String]]
-    let appointments: [[Int: Date]]
     let next: (group: Int, index: Int, time: Date)?
 
     init(_ model: Snapshot, now: Date) {
@@ -40,7 +27,6 @@ struct WidgetSchedule {
             }
         }
         var upcoming: (group: Int, index: Int, time: Date)?
-        var appointments = [[Int: Date]](repeating: [:], count: model.groups.count)
         for group in model.groups.indices {
             for (index, item) in model.groups[group].enumerated() {
                 let day = days[group][index]
@@ -50,12 +36,10 @@ struct WidgetSchedule {
                       let date = formatter.date(from: day + "T12:00:00Z"),
                       let time = calendar.date(bySettingHour: minutes / 60, minute: minutes % 60, second: 0, of: date),
                       time >= now else { continue }
-                appointments[group][index] = time
                 if time < (upcoming?.time ?? .distantFuture) { upcoming = (group, index, time) }
             }
         }
         self.days = days
-        self.appointments = appointments
         next = upcoming
     }
 
@@ -101,23 +85,22 @@ struct RowLayout {
 
     // Group a parent and its visible checkpoints before sorting. Indices always refer
     // to the original snapshot, including on a continuation page.
-    private static func agenda(_ rows: [Snapshot.Item], grouped: Bool, day: String, capacity: Int) -> [[Section]] {
+    private static func orderedFamilies(_ rows: [Snapshot.Item], days: [String]? = nil) -> [(minutes: Int, range: Range<Int>)] {
         let parents = rows.indices.filter { rows[$0].checkpointIndex == nil }
-        let families = parents.enumerated().map { position, index in
+        let entries = parents.enumerated().map { position, index in
             let end = position + 1 < parents.count ? parents[position + 1] : rows.count
-            return (minutes: TaskClock.minutes(rows[index].time)?.first ?? 1440, range: index..<end)
-        }.sorted { $0.minutes < $1.minutes }
+            let key = TaskClock.sortKey(rows[index].time, day: days?[index] ?? "")
+            return (key: key, range: index..<end)
+        }
+        return entries.sorted { $0.key < $1.key }.map { ($0.key.minute, $0.range) }
+    }
+
+    private static func agenda(_ rows: [Snapshot.Item], grouped: Bool, day: String, capacity: Int) -> [[Section]] {
         var pages = [[Section]]()
         var page = [Section]()
         var room = capacity
-        for family in families {
-            let title: String? = switch family.minutes {
-            case 1440: "Flexible"
-            case _ where !grouped: nil
-            case ..<720: "Morning"
-            case ..<1020: "Afternoon"
-            default: "Evening"
-            }
+        for family in orderedFamilies(rows) {
+            let title = grouped || family.minutes == 1440 ? TaskClock.band(start: family.minutes) : nil
             let heading = title == nil ? 0 : 1
             let cost = family.range.count + (page.last?.title == title ? 0 : heading)
             if cost > room && family.range.count + heading <= capacity && !page.isEmpty {
@@ -191,34 +174,24 @@ struct RowLayout {
         let end = consumed + result.reduce(0) { $0 + $1.indices.count }
         pageURL = model.pageURL(wide: wide, start: page == pageCount ? 0 : end)
         remainingToday = today.count - end
-        var sections = [Section]()
-        // A family moved to the next page can leave a gap. Don't fill it with later dates.
+        // Fill spare room in priority order, after sorting whole families by date and time.
         if remainingToday == 0 {
-            let future = Dictionary(grouping: days[2].indices) { days[2][$0] }
-            let dated = future.keys.filter { !$0.isEmpty }.sorted()
-            for day in dated + [""] {
-                if let rows = future[day] { sections.append(Section(group: 2, day: day, indices: rows)) }
-            }
-            if !days[0].isEmpty {
-                let day = days[0].allSatisfy { $0 == yesterday } ? yesterday : ""
-                sections.append(Section(group: 0, day: day, indices: Array(days[0].indices)))
-            }
-        }
-        let appointments = schedule.appointments
-        var free = capacity - Self.height(result)
-        for var section in sections {
-            guard free >= 2 else { break }
-            let group = section.group
-            let rows = model.groups[group]
-            if section.indices.count >= free && !section.indices.contains(where: { rows[$0].checkpointIndex != nil }) {
-                section.indices.sort { a, b in
-                    if rows[a].done != rows[b].done { return !rows[a].done }
-                    return (appointments[group][a] ?? .distantFuture) < (appointments[group][b] ?? .distantFuture)
+            var free = capacity - Self.height(result)
+            for group in [2, 0] where free >= 2 {
+                let ordered = Self.orderedFamilies(model.groups[group], days: days[group]).flatMap(\.range)
+                let pastLabel = days[0].allSatisfy { $0 == yesterday } ? yesterday : ""
+                for row in ordered {
+                    let day = group == 2 ? days[group][row] : pastLabel
+                    if result.last?.group != group || result.last?.day != day {
+                        guard free >= 2 else { break }
+                        result.append(Section(group: group, day: day, indices: []))
+                        free -= 1
+                    }
+                    result[result.count - 1].indices.append(row)
+                    free -= 1
+                    if free == 0 { break }
                 }
             }
-            section.indices = Array(section.indices.prefix(free - 1))
-            result.append(section)
-            free -= section.indices.count + 1
         }
         let fullWidth = wide
         let columnWidth = width ?? (wide ? 668 : 308)
@@ -234,14 +207,10 @@ struct RowLayout {
                 let font = NSFont.systemFont(ofSize: nested ? 14 : fullWidth ? Palette.body : 15)
                 let titleWidth = (item.title as NSString).size(withAttributes: [.font: font]).width
                 var available = columnWidth - 27 - (nested ? 27 : 0)
-                if families[section.group][index] != nil { available -= item.foldedTotal == nil ? 27 : 50 }
-                let label = item.timeLabel(local: model.appearance?.localEvents == true)
-                if !label.isEmpty {
-                    let chip = fullWidth ? label : compactRange(label)
-                    let detail = NSFont.monospacedDigitSystemFont(ofSize: fullWidth ? Palette.detail : 12, weight: .regular)
-                    available -= (chip as NSString).size(withAttributes: [.font: detail]).width + 16
-                    if fullWidth && next == [section.group, index] { available -= 44 }
-                }
+                if families[section.group][index] != nil && !nested { available -= 50 }
+                available -= fullWidth ? 137 : 107
+                if item.event?.destination != nil { available -= 27 }
+                if item.title.marksHabit { available -= 20 }
                 if titleWidth > available {
                     // A long title today takes priority over a clipped past section.
                     if spare < Self.extraLine {
@@ -406,6 +375,16 @@ struct StandupView: View {
         let context = nested ? family.map { $0.title + ", checkpoint: " } ?? "" : ""
         let progress = nested ? "" : family.map { ", \($0.done) of \($0.total) checkpoints complete. Toggle all." } ?? ""
         return HStack(spacing: 5) {
+            let time = item.event?.label(for: item.time, day: item.effectiveDay ?? item.day,
+                                         local: snapshot?.appearance?.localEvents == true) ?? TaskClock.label(item.time)
+            let chip = AgendaTime(text: time, palette: palette, habit: item.title.marksHabit, linked: item.event != nil, wide: wide)
+            if nested && time.isEmpty {
+                Image(systemName: "arrow.turn.down.right").font(.caption).foregroundStyle(palette.muted)
+                    .frame(width: wide ? 132 : 102, alignment: .trailing)
+            } else if time.isEmpty, let url = item.scheduleURL {
+                Link(destination: url) { chip.frame(height: 22) }.buttonStyle(.plain)
+                    .accessibilityLabel("Set time for " + item.title.taskTitle)
+            } else { chip }
             let check = checkbox(done: item.done, partial: !nested && family?.partial == true, nested: nested)
             if item.isBreak == true {
                 Image(systemName: "cup.and.saucer").foregroundStyle(palette.muted)
@@ -424,8 +403,9 @@ struct StandupView: View {
                         .font(.system(size: 12)).truncationMode(.middle)
                         .frame(width: wide ? 135 : 70, alignment: .leading).layoutPriority(2)
                 }
-                Text(verbatim: item.title).font(.system(size: nested ? 14 : wide ? Palette.body : 15))
-                    .foregroundStyle(item.isBreak == true ? palette.muted : item.done ? accent : palette.ink).minimumScaleFactor(wraps ? 0.92 : 1).layoutPriority(1)
+                Text(verbatim: item.title.taskTitle).font(.system(size: nested ? 14 : wide ? Palette.body : 15, weight: isNext ? .semibold : .regular))
+                    .foregroundStyle(item.isBreak == true || item.done ? palette.muted : palette.ink).minimumScaleFactor(wraps ? 0.92 : 1).layoutPriority(1)
+                if item.title.marksHabit { Image(systemName: "repeat").font(.caption).foregroundStyle(.purple) }
             }.lineLimit(wraps ? 2 : 1).frame(maxWidth: .infinity, minHeight: 22, alignment: .leading).contentShape(Rectangle())
             if let url = item.editorURL {
                 Link(destination: url) { title }.buttonStyle(.plain).accessibilityLabel("Edit " + context + item.title)
@@ -434,34 +414,21 @@ struct StandupView: View {
                 let folded = item.foldedTotal != nil
                 Link(destination: url) {
                     HStack(spacing: 4) {
-                        if folded { Text("\(family.done)/\(family.total)").font(.system(size: 11)).monospacedDigit() }
+                        Text("\(family.done)/\(family.total)").font(.system(size: 11)).monospacedDigit()
                         Image(systemName: folded ? "chevron.right" : "chevron.down").font(.system(size: 10, weight: .semibold))
                     }.foregroundStyle(palette.muted).padding(.horizontal, 4)
                         .frame(minWidth: 22, minHeight: 22).contentShape(Rectangle())
                 }.buttonStyle(.plain).fixedSize()
                     .accessibilityLabel((folded ? "Expand " : "Collapse ") + item.title + ", \(family.done) of \(family.total) complete")
             }
-            if !item.time.isEmpty || item.event != nil {
-                timeChip(item, wide: wide, isNext: isNext)
+            if let url = item.event?.destination {
+                Link(destination: url) {
+                    Image(systemName: "calendar").font(.system(size: 14)).foregroundStyle(accent).frame(width: 22, height: 22)
+                }.buttonStyle(.plain).accessibilityLabel("Open calendar event for " + item.title.taskTitle)
             }
-        }.padding(.leading, nested && !continuing ? 27 : 0)
-    }
-
-    @ViewBuilder
-    private func timeChip(_ item: Snapshot.Item, wide: Bool, isNext: Bool) -> some View {
-        let time = item.timeLabel(local: snapshot?.appearance?.localEvents == true)
-        let shown = wide ? (isNext ? "Next · " : "") + time : compactRange(time)
-        let chip = Text(verbatim: shown)
-            .font(.system(size: wide ? Palette.detail : 12, weight: isNext ? .semibold : .regular))
-            .monospacedDigit().foregroundStyle(isNext || item.event != nil ? accent : palette.muted)
-            .lineLimit(1).minimumScaleFactor(0.85)
-            .padding(.horizontal, 5).padding(.vertical, 1)
-            .background(isNext ? accent.opacity(0.12) : palette.panel, in: RoundedRectangle(cornerRadius: 4))
-            .frame(maxWidth: wide ? 260 : 148, alignment: .trailing)
-            .fixedSize(horizontal: true, vertical: false)
-            .accessibilityLabel((isNext ? "Next appointment, " : "") + time)
-        if let url = item.event?.destination {
-            Link(destination: url) { chip.frame(height: 22).contentShape(Rectangle()) }.buttonStyle(.plain)
-        } else { chip }
+        }.padding(.leading, nested && !continuing ? 18 : 0)
+        .overlay(alignment: .leading) {
+            if isNext { Capsule().fill(accent).frame(width: 2, height: 18).offset(x: -5) }
+        }
     }
 }

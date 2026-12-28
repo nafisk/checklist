@@ -80,12 +80,25 @@ struct ChecklistView: View {
         Task { await update(clear: true) { try $0.edit(token: token) { try $0.add(title, time: time, isBreak: pause) } } }
     }
 
+    @State private var folded = Set<String>()
+    @State private var scheduleSheet = ScheduleSheet.shared
+
     private func task(_ row: TaskRow, group: Int, state: MobileState, list: SharedList, parentDay: String? = nil) -> some View {
         let event = list.events?[row.id]
         let day = SharedList.resolvedDay(parentDay ?? row.day, group: group, base: list.date)
         let clock = event?.label(for: row.time, day: day, local: appearance.localEvents) ?? TaskClock.label(row.time)
-        let subtitle = [group == 1 ? "" : row.day, clock].filter { !$0.isEmpty }.joined(separator: " ")
-        return HStack(spacing: Palette.spacing) {
+        let child = parentDay != nil
+        let done = row.checkpoints.filter(\.done).count
+        let chip = AgendaTime(text: clock, palette: palette, habit: row.title.marksHabit, linked: event != nil)
+        return HStack(spacing: 6) {
+            if !clock.isEmpty { chip }
+            else if !child {
+                Button { scheduleSheet.selection = .init(row: row, token: state.token) } label: { chip.frame(minHeight: 32) }
+                    .buttonStyle(.plain).accessibilityLabel("Set time for " + row.title.taskTitle)
+            } else {
+                Image(systemName: "arrow.turn.down.right").font(.caption).foregroundStyle(palette.muted)
+                    .frame(width: 102, alignment: .trailing)
+            }
             if row.isBreak {
                 Label(row.title, systemImage: "cup.and.saucer").foregroundStyle(palette.muted)
                 Spacer(minLength: 0)
@@ -93,23 +106,53 @@ struct ChecklistView: View {
                 Button {
                     Task { await update { try $0.edit(token: state.token) { try $0.toggle(row.id) } } }
                 } label: {
-                    HStack(spacing: Palette.spacing) {
-                        Image(systemName: row.done ? "checkmark.square.fill" : "square")
-                            .font(.title3).foregroundStyle(row.done ? palette.accent : palette.muted)
-                        Text(row.title).foregroundStyle(row.done ? palette.accent : palette.ink)
+                    HStack(spacing: 6) {
+                        Image(systemName: row.done ? "checkmark.square.fill" : done > 0 ? "minus.square.fill" : "square")
+                            .font(child ? .body : .title3).foregroundStyle(row.done || done > 0 ? palette.accent : palette.muted)
+                        Text(row.title.taskTitle).foregroundStyle(row.done ? palette.muted : palette.ink)
+                            .multilineTextAlignment(.leading)
+                        if row.title.marksHabit { Image(systemName: "repeat").font(.caption).foregroundStyle(.purple) }
                         Spacer(minLength: 0)
                     }.contentShape(Rectangle())
-                }.buttonStyle(.plain).accessibilityLabel(row.title).accessibilityValue(row.done ? "Done" : "Open")
+                }.buttonStyle(.plain).accessibilityLabel(row.title.taskTitle).accessibilityValue(row.done ? "Done" : "Open")
             }
-            if let event, let url = event.destination {
-                Link(destination: url) {
+            if !row.checkpoints.isEmpty {
+                let closed = folded.contains(row.id)
+                Button {
+                    if closed { folded.remove(row.id) } else { folded.insert(row.id) }
+                } label: {
                     HStack(spacing: 3) {
-                        Text(subtitle.isEmpty ? "Calendar" : subtitle)
-                        Image(systemName: "arrow.up.right")
-                    }.font(.caption)
-                }.buttonStyle(.borderless).accessibilityLabel("Open calendar event for " + row.title)
-            } else if !subtitle.isEmpty {
-                Text(subtitle).foregroundStyle(palette.muted).font(.caption)
+                        Text("\(done)/\(row.checkpoints.count)").monospacedDigit()
+                        Image(systemName: closed ? "chevron.right" : "chevron.down")
+                    }.font(.caption).foregroundStyle(palette.muted).fixedSize().frame(minHeight: 32)
+                }.buttonStyle(.plain).accessibilityLabel((closed ? "Expand " : "Collapse ") + row.title.taskTitle + ", \(done) of \(row.checkpoints.count)")
+            }
+            if let url = event?.destination {
+                Link(destination: url) { Image(systemName: "calendar").frame(minHeight: 32) }
+                    .buttonStyle(.borderless).accessibilityLabel("Open calendar event for " + row.title.taskTitle)
+            }
+        }
+    }
+
+    private func section(_ row: TaskRow, group: Int) -> String {
+        if group != 1 { return row.day }
+        let band = TaskClock.band(row.time)
+        return appearance.displayLayout == .grouped || band == "Flexible" ? band : ""
+    }
+
+    @ViewBuilder private func rows(_ list: SharedList, group: Int, state: MobileState) -> some View {
+        let entries = list.agenda(in: group)
+        ForEach(Array(entries.enumerated()), id: \.element.id) { index, row in
+            let label = section(row, group: group)
+            if !label.isEmpty && (index == 0 || section(entries[index-1], group: group) != label) {
+                Text(label).font(.subheadline.weight(.semibold)).foregroundStyle(palette.muted)
+            }
+            task(row, group: group, state: state, list: list)
+            if !folded.contains(row.id) {
+                ForEach(row.checkpoints) { step in
+                    task(step.displayRow, group: group, state: state, list: list, parentDay: row.day)
+                        .padding(.leading, 16)
+                }
             }
         }
     }
@@ -175,13 +218,7 @@ struct ChecklistView: View {
                         if group == 1 || !list.groups[group].isEmpty {
                             Section(["Earlier", current ? "Today" : "Saved day", "Upcoming"][group]) {
                                 if list.groups[group].isEmpty { Text("No tasks").foregroundStyle(.secondary) }
-                                ForEach(group == 1 ? list.agenda : list.groups[group]) { row in
-                                    task(row, group: group, state: state, list: list)
-                                    ForEach(row.checkpoints) { step in
-                                        task(step.displayRow, group: group, state: state, list: list, parentDay: row.day)
-                                            .padding(.leading, 26)
-                                    }
-                                }
+                                rows(list, group: group, state: state)
                             }.listRowBackground(palette.panel)
                         }
                     }
@@ -197,13 +234,25 @@ struct ChecklistView: View {
             .navigationTitle("Checklist")
             .toolbar {
                 Menu {
+                    Picker("Layout", selection: Binding(get: { appearance.displayLayout }, set: {
+                        var next = appearance
+                        next.layout = $0
+                        persist(next)
+                    })) {
+                        Text("Grouped").tag(ChecklistLayout.grouped)
+                        Text("Timeline").tag(ChecklistLayout.single)
+                    }.pickerStyle(.menu)
                     Picker("Theme", selection: Binding(get: { appearance.theme }, set: {
-                        persist(Appearance(theme: $0, localEvents: appearance.localEvents))
+                        var next = appearance
+                        next.theme = $0
+                        persist(next)
                     })) {
                         ForEach(ChecklistTheme.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                     }.pickerStyle(.menu)
                     Toggle("Events in device time", isOn: Binding(get: { appearance.localEvents }, set: {
-                        persist(Appearance(theme: appearance.theme, localEvents: $0))
+                        var next = appearance
+                        next.localEvents = $0
+                        persist(next)
                     }))
                     Button("Open iCloud Drive folder…") { picking = true }
                     if state?.bookmark != nil { Button("Return to on-device list") { disconnect = true } }
@@ -212,6 +261,12 @@ struct ChecklistView: View {
                 .accessibilityValue(appearance.theme == .system
                     ? (scheme == .dark ? "System (Dark)" : "System (Light)") : appearance.theme.rawValue)
                 .disabled(busy)
+            }
+            .sheet(item: $scheduleSheet.selection) { selection in
+                TimeForm(title: selection.row.title.taskTitle, start: Self.suggestedStart) { time in
+                    let id = selection.row.id, token = selection.token
+                    Task { await update { try $0.edit(token: token) { try $0.schedule(id, time: time) } } }
+                }
             }
             .fileImporter(isPresented: $picking, allowedContentTypes: [.folder]) { result in
                 do {
@@ -232,5 +287,38 @@ struct ChecklistView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: .sharedListUpdated)) { _ in Task { await refresh() } }
         .onChange(of: phase) { _, value in if value == .active { Task { await refresh() } } }
+    }
+}
+
+private struct TimeForm: View {
+    @Environment(\.dismiss) private var dismiss
+    let title: String
+    @State var start: Date
+    @State private var includeEnd = false
+    @State private var end = Date()
+    let save: (String) -> Void
+
+    var body: some View {
+        let time = TaskClock.easternTime(start) + (includeEnd ? "-" + TaskClock.easternTime(end) : "")
+        NavigationStack {
+            Form {
+                Text(title)
+                DatePicker("Start · ET", selection: $start, displayedComponents: .hourAndMinute)
+                Toggle("Add end time", isOn: $includeEnd)
+                if includeEnd {
+                    DatePicker("End · ET", selection: $end, displayedComponents: .hourAndMinute)
+                    if !TaskClock.validRange(time) { Text("End must be after start.").foregroundStyle(.red) }
+                }
+            }
+            .environment(\.timeZone, SharedList.eastern.timeZone)
+            .onAppear { end = start.addingTimeInterval(900) }
+            .navigationTitle("Set time").navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") { save(time); dismiss() }.disabled(includeEnd && !TaskClock.validRange(time))
+                }
+            }
+        }.presentationDetents([.medium, .large])
     }
 }

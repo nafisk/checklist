@@ -79,6 +79,21 @@ final class Appearance {
         return Uri.parse("https://calendar.google.com/calendar/"+(edit?"r/eventedit/":"event?eid=")+id);
     }
 
+    static boolean habit(JSONObject row) {
+        String title = row.optString("title");
+        return title.length()>7 && title.endsWith(" #habit");
+    }
+
+    static String title(JSONObject row) {
+        String title = row.optString("title");
+        return habit(row) ? title.substring(0,title.length()-7)+" ⟳" : title;
+    }
+
+    static int timeColor(JSONObject row, Palette palette) {
+        if (habit(row)) return palette==Palette.Daylight ? 0xff7350be : 0xffbeacff;
+        return destination(row)==null ? palette.muted : palette.accent;
+    }
+
     static String time(Context c, JSONObject item) {
         String raw=item.optString("time");
         if(destination(item)==null)return clock(raw);

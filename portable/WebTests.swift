@@ -17,17 +17,27 @@ final class BrowserTest: NSObject, WKNavigationDelegate {
         item.event={url:'https://calendar.google.com/calendar/event?eid=example',time:'14:00',day:date};
         item.time='14:00';
         const literal = {...item, id:'y', event:{url:'https://example.com'}, title:'Check the <b>Example</b> tag'};
+        const future = [['Later day','2027-04-05','7 AM'],['Flexible','2027-04-04',''],
+            ['Afternoon','2027-04-04','1 PM'],['Morning','2027-04-04','09:00-09:30'],['Undated','','6 AM']]
+            .map(([title,day,time])=>({title,day,time,id:title,done:false}));
         list = Checklist.load({version:1,baseRevision:1,baseDigest:'abc',selectionID:'demo',
-            savedDate:date,date,groups:[[],[item,literal],[]]});
+            savedDate:date,date,groups:[[],[item,literal],future]});
         render();
         const groups = document.querySelector('#groups');
         if(calendarURL('https://calendar.google.com/calendar/event?action=VIEW&eid=example&ctz=America/New_York&tok=dummy')!==item.event.url)throw Error('Unsafe event');
         if(!eventLabel(item.time,{...item.event,day:'2026-12-19',start:1797706800,end:1797708600},true,'2026-12-19').includes('–'))throw Error('Missing device time');
+        const order=[...groups.querySelectorAll('.line label')].slice(2).map(label=>label.childNodes[1].textContent);
+        if(order.join()!=='Morning,Afternoon,Flexible,Later day,Undated'||list.rows[2][0].title!=='Later day')
+            throw Error('Expected display-only date and time ordering');
         const linked = list.rows[1][0];
-        linked.time=linked.event.time='';
+        list.base.groups[1][0].time=linked.time=linked.event.time='';
         render();
-        if(groups.querySelector('a time').textContent!=='Calendar')throw Error('Unnamed link');
-        linked.time=linked.event.time='14:00';
+        if(!groups.querySelector('a').getAttribute('aria-label').includes(item.title))throw Error('Unnamed link');
+        const pickerTime=groups.querySelector('input[type=time]');
+        pickerTime.value='09:30';pickerTime.onchange();
+        const scheduled=Checklist.proposal(list).changes[0];
+        if(scheduled.op!=='set'||scheduled.id!==item.id||scheduled.time!=='09:30'||scheduled.event)throw Error('Schedule wrong row');
+        list.base.groups[1][0].time=linked.time=linked.event.time='14:00';
         if(eventLabel(item.time,{...item.event,start:1e30},true,date)!=='02:00 PM')throw Error('Invalid start');
         const event={...item.event,day:'2026-12-19',start:1797706800};
         const local=end=>eventLabel(item.time,{...event,end},true,event.day);
@@ -37,7 +47,7 @@ final class BrowserTest: NSObject, WKNavigationDelegate {
         picker.value='Midnight';picker.onchange();
         if(document.querySelector('#note').textContent!=='Keep this message')throw Error('Lost note');
         if(document.documentElement.dataset.theme!=='Midnight'||groups.querySelectorAll('a').length!==1||
-           !groups.querySelector('a').textContent.includes('02:00 PM'))throw Error('Bad theme or calendar link');
+           groups.querySelector('.linked time').textContent!=='02:00 PM')throw Error('Bad theme or calendar link');
         if (groups.querySelector('b') || !groups.textContent.includes(literal.title)) throw Error('Expected literal text');
         [...groups.querySelectorAll('label')].find(e=>e.textContent.includes(item.title)).querySelector('input').click();
         document.querySelector('#title').value='Groceries';

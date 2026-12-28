@@ -54,7 +54,7 @@ private func widgetRow(_ token: String, in list: SharedList) throws -> (group: I
 func editorRowID(_ url: URL, selection: Selection, document: Data) throws -> String? {
     let rendered = try JSONDecoder().decode(Snapshot.self, from: Data(contentsOf: widgetFile))
     guard rendered.selectionID == selection.id,
-          let token = rendered.groups.joined().first(where: { $0.editorURL == url })?.token else { return nil }
+          let token = rendered.groups.joined().first(where: { $0.editorURL == url || $0.scheduleURL == url })?.token else { return nil }
     let list = try SharedList.read(document)
     guard let row = try widgetRow(token, in: list) else { return nil }
     let task = list.groups[row.group][row.index]

@@ -82,6 +82,14 @@ public class WidgetTest extends Instrumentation {
             Store offline = new Store(new JSONObject().put("date","2001-01-01").put("token","local")
                 .put("rows",new JSONArray()));
             if(!offline.date.equals(date))throw new AssertionError("Stale local date");
+            JSONObject copy = new JSONObject(base.toString());
+            copy.getJSONArray("groups").getJSONArray(1).getJSONObject(0).put("time","").remove("event");
+            Store flexible = Store.fresh(copy);
+            flexible.save(c,Store.read(c).token);
+            Store.read(c).schedule(c,0,"08:15");
+            JSONObject scheduled = Store.read(c).export().getJSONArray("changes").getJSONObject(0);
+            if (!scheduled.getString("op").equals("set") || !scheduled.getString("time").equals("08:15") ||
+                !scheduled.getString("id").equals("example") || scheduled.has("event")) throw new AssertionError("Wrong schedule");
             Store imported = Store.fresh(base);
             if(imported.base.toString().contains("event"))throw new AssertionError("Private comparison copy");
             Store expired = new Store(new JSONObject().put("date","2001-01-01").put("token","old")

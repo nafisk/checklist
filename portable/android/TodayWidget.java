@@ -48,13 +48,23 @@ public final class TodayWidget extends AppWidgetProvider {
                 JSONObject row = state.rows.getJSONObject(index);
                 boolean done = row.getBoolean("done");
                 RemoteViews cell = new RemoteViews(context.getPackageName(), R.layout.task);
-                cell.setTextViewText(R.id.row,(Store.isBreak(row)?"☕  ":done?"☑  ":"☐  ")+row.getString("title"));
-                cell.setTextColor(R.id.row,done?palette.accent:palette.ink);
+                cell.setTextViewText(R.id.row,(Store.isBreak(row)?"☕  ":done?"☑  ":"☐  ")+Appearance.title(row));
+                cell.setTextColor(R.id.row,done?palette.muted:palette.ink);
                 android.net.Uri event=Appearance.destination(row);
-                cell.setTextViewText(R.id.time,Appearance.time(context,row)+(event==null?"":" ↗"));
-                cell.setTextColor(R.id.time,event==null?palette.muted:palette.accent);
-                if(event!=null)cell.setOnClickPendingIntent(R.id.time,PendingIntent.getActivity(context,100+i,
-                    new Intent(Intent.ACTION_VIEW,event),PendingIntent.FLAG_IMMUTABLE));
+                cell.setTextColor(R.id.time,Appearance.timeColor(row,palette));
+                cell.setTextViewText(R.id.time,Appearance.time(context,row));
+                if (state.canSchedule(index) && event==null) {
+                    cell.setTextViewText(R.id.time,"Set time");
+                    Intent setTime = new Intent(context,Home.class).putExtra("schedule",state.token).putExtra("row",index);
+                    cell.setOnClickPendingIntent(R.id.time,PendingIntent.getActivity(context,200+i,setTime,
+                        PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_CANCEL_CURRENT));
+                }
+                if(event!=null){
+                    cell.setViewVisibility(R.id.calendar,android.view.View.VISIBLE);
+                    cell.setTextColor(R.id.calendar,palette.accent);
+                    cell.setOnClickPendingIntent(R.id.calendar,PendingIntent.getActivity(context,100+i,
+                        new Intent(Intent.ACTION_VIEW,event),PendingIntent.FLAG_IMMUTABLE));
+                }
                 Intent toggle = new Intent(context,TodayWidget.class).setAction(TOGGLE).putExtra("token",state.token).putExtra("row",index);
                 if (!state.expired() && !Store.isBreak(row)) cell.setOnClickPendingIntent(R.id.row, PendingIntent.getBroadcast(context,i,toggle,
                     PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_CANCEL_CURRENT));

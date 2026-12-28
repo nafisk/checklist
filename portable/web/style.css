@@ -22,7 +22,13 @@ form{flex-wrap:wrap}
 label{padding:8px 0;overflow-wrap:anywhere}
 input[type=checkbox]{width:21px;height:21px;flex-shrink:0;accent-color:var(--blue)}
 label:has(:checked){color:var(--blue)}
-time{margin-left:auto;white-space:nowrap}
+time,.line .clockField{width:132px;flex:none;text-align:center}
+time{color:var(--muted-foreground);font-variant-numeric:tabular-nums;background:var(--secondary);border-radius:5px;overflow-wrap:anywhere}
+.linked time{color:var(--blue)}
+.habit time{color:light-dark(#7350be,#beacff)}
+.line .clockField input{box-sizing:border-box;width:100%;padding:3px;font-size:12px}
+.line .clockField::after{border-style:dashed}
+.line a{flex:none}
 #note,details{opacity:.8;font-size:.89rem}
 footer,details{margin-top:28px;border-top:1px solid var(--line);padding-top:18px}
 
@@ -43,4 +49,4 @@ select{font:inherit;font-size:.875rem;border:1px solid var(--border);border-radi
 a{color:var(--blue);font-size:.9rem}
 time{font-size:var(--check-detail)}
 form button,#save{background:var(--blue);color:var(--background);font-weight:600}
-@media(max-width:440px){main{margin:0 auto;padding:10px}header,footer,.line{flex-wrap:wrap}.line label{flex-basis:150px;flex-wrap:wrap;gap:6px}}
+@media(max-width:440px){main{margin:0 auto;padding:10px}header,footer{flex-wrap:wrap}.line label{gap:5px}.line time,.line .clockField{width:102px;font-size:11px}.line a{font-size:12px}}

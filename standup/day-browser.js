@@ -1,6 +1,8 @@
 // Installed by the Mac editor after the checklist loads. The date being
 // inspected is independent of the live list's date, revision and save queue.
 window.dayBrowser = (function () {
+ // Only the native editor fills the window. Embedded briefs size to their content.
+ document.body.style.minHeight='100vh';
  const header=document.querySelector('header'), title=header.querySelector('h1');
  const controls=make('nav',header,'dayControls');
  controls.setAttribute('aria-label','Browse checklist dates');
@@ -104,6 +106,7 @@ window.dayBrowser = (function () {
    if(!items.length)return;
    const section=make('section',page);
    make('small',make('h2',section,'',name),'',right);
+   items.sort((a,b)=>startMinute(a.task[3])-startMinute(b.task[3]));
    for(const {task:[text,done,,time,,steps=[],kind],movedTo,timestamp} of items){
     const tag=movedTo?'→ '+label(asDay(movedTo)):clockLabel(time);
     const line=row(section,text,done,tag,false,kind==='break');

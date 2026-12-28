@@ -23,7 +23,7 @@ Widget missing? Open the installed app once, then [check the widget registration
 
 Click **+** in the editor or on the Mac widget. Choose **Task** or **Break**. A task can be flexible, have just a start time, or run from start to end. A break needs both times. Leave its name blank to use **Break**. Times use New York time and end on the same day.
 
-Click a time to change it. For an untimed task, open **•••** and choose **Date and time**. A cup marks a break. It has no checkbox and stays on its original day when you start tomorrow.
+Click a time to change it. Choose **Set time** beside a flexible task to schedule it. On the Mac widget, this opens the editor for that task. A cup marks a break. It has no checkbox and stays on its original day when you start tomorrow.
 
 Update every app that reads your shared file before adding the first break. Older apps can read existing tasks but may reject a list containing breaks.
 
@@ -91,15 +91,19 @@ A checkpoint inherits its parent’s date and keeps its own time and calendar li
 
 ### Calendar events
 
-Choose **••• → Date and time**, paste a Google Calendar event link, and click **Set**. Click the time with the arrow to open the event. Use the event page URL, since a Meet link won’t work. Checklist doesn’t poll Calendar or book meetings. **Check event** means the saved task differs from the event details supplied by your assistant.
+Choose **••• → Date and time**, paste a Google Calendar event link, and click **Set**. Click the calendar icon on the right to open the event. The time on the left edits the checklist entry. Use the event page URL, since a Meet link won’t work. Checklist doesn’t poll Calendar or book meetings. **Check event** means the saved task differs from the event details supplied by your assistant.
 
 Manual times use Eastern time. For events with exact timestamps, choose **Event times → Device time** in the gear menu. A pasted link alone provides no timestamps. Keep [exports with event links](portable/README.md#transfer-todays-list) private.
 
 ### Choose a layout
 
-**Timeline** shows a single column sorted by start time. Tasks without a start time follow under **Flexible**. Checkpoints stay with their parent. Drag between tasks at different times to review a proposed time, then click **Set** or **Cancel**.
+Each day shows tasks and breaks in start-time order, even after you check them off. Items with the same start time keep their manual order. Checkpoints stay with their parent.
 
-Prefer time-of-day headings? Choose **Grouped** under the gear’s **Layout** setting or **View → Layout** on Mac. The editor, both Mac widget sizes and new HTML copies use that choice. Switching layouts in an HTML copy lasts until reload.
+**Timeline** shows a single column with untimed tasks at the end under **Flexible**. Drag between tasks at different times to review a proposed time, then click **Set** or **Cancel**.
+
+**Grouped** adds Morning, Afternoon, Evening and Flexible headings. New editors and agent HTML copies start grouped. Switch using **Layout** in the gear menu on Mac or **List options** on iPhone and iPad. The Mac widget starts in Timeline and follows your saved layout choice. Changes in an HTML copy last until reload.
+
+For a routine, choose **••• → Mark as habit** in the editor or end the title with `#habit`. This adds a repeat symbol and a purple time label. It does not create recurring tasks. Linked events keep their calendar button.
 
 ### Appearance
 

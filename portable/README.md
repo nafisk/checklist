@@ -12,9 +12,9 @@ folder="$(mktemp -d)"
 "$cli" --proposal-base > "$folder/checklist-base.json" && open "$folder"
 ```
 
-To include calendar links, replace `--proposal-base` with `--calendar-base`. This opt-in export includes private Google Calendar URLs and timing details. Transfer it only to a trusted device. An event time with an arrow opens Calendar. The checkbox still toggles the task.
+To include calendar links, replace `--proposal-base` with `--calendar-base`. This opt-in export includes private Google Calendar URLs and timing details. Transfer it only to a trusted device. Use the link on the right to open Calendar. The checkbox still toggles the task.
 
-Open the file in the web or Android app. Check off tasks or add to Today, then save a proposal. On the Mac run these commands with the downloaded file.
+Open the file in the web or Android app. Check off tasks, add to Today, or use **Set time** for a flexible task, then save a proposal. Scheduling and checking the same item produces one combined edit for review. On the Mac run these commands with the downloaded file.
 
 ```sh
 draft="$HOME/Downloads/checklist-proposal.json"

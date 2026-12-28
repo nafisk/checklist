@@ -15,10 +15,12 @@ enum Brief {
         // A device-time label or a cancellation isn't a sortable Eastern clock.
         // Only HTML needs these display hints. Keep the task JSON contract intact.
         var easternMinutes = [String: Int]()
+        var calendarRows = [String]()
         let groups: [[[Any]]] = list.groups.enumerated().map { section, group in
             group.enumerated().map { index, row -> [Any] in
                 var time = row.time
                 if let appearance, let event = list.events?[row.id] {
+                    calendarRows.append("\(section)/\(index)")
                     let day = SharedList.resolvedDay(row.day, group: section, base: list.date)
                     time = event.label(for: row.time, day: day, local: appearance.localEvents)
                     if let minute = TaskClock.minutes(row.time)?.first, TaskClock.minutes(time)?.first != minute {
@@ -28,10 +30,11 @@ enum Brief {
                 var fields: [Any] = [row.title, row.done, row.day, time]
                 if row.isBreak { fields += [[], "break"] }
                 else if !row.checkpoints.isEmpty {
-                    fields.append(row.checkpoints.map { step -> [String: Any] in
+                    fields.append(row.checkpoints.enumerated().map { child, step -> [String: Any] in
                         var item: [String: Any] = ["title": step.title, "done": step.done]
                         let raw = step.time ?? ""
                         if let appearance, let event = list.events?[step.id] {
+                            calendarRows.append("\(section)/\(index)/\(child)")
                             let day = SharedList.resolvedDay(row.day, group: section, base: list.date)
                             item["time"] = event.label(for: raw, day: day, local: appearance.localEvents)
                         } else if !raw.isEmpty { item["time"] = raw }
@@ -41,7 +44,7 @@ enum Brief {
                 return fields
             }
         }
-        return try encode(date: list.date, groups: groups, easternMinutes: easternMinutes)
+        return try encode(date: list.date, groups: groups, easternMinutes: easternMinutes, calendarRows: calendarRows)
     }
 
     static func displayData(fromInput input: Data) throws -> Data {
@@ -52,7 +55,7 @@ enum Brief {
         return try encode(date: date, groups: groups)
     }
 
-    private static func encode(date: String, groups: [[[Any]]], easternMinutes: [String: Int] = [:]) throws -> Data {
+    private static func encode(date: String, groups: [[[Any]]], easternMinutes: [String: Int] = [:], calendarRows: [String] = []) throws -> Data {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.timeZone = TimeZone(secondsFromGMT: 0)
@@ -77,6 +80,7 @@ enum Brief {
             }
         }
         var display: [String: Any] = ["date": date, "groups": groups]
+        if !calendarRows.isEmpty { display["calendarRows"] = calendarRows }
         if !easternMinutes.isEmpty { display["easternMinutes"] = easternMinutes }
         return try JSONSerialization.data(withJSONObject: display, options: [.sortedKeys])
     }

@@ -48,9 +48,14 @@ function render() {
     const h = document.createElement('h3');
     h.textContent = ['Earlier · view only','Today','Upcoming · view only'][i];
     $('groups').append(h);
-    const minute=row=>clockMinutes(row.time)?.[0]??1440;
-    const rows=i===1?[...list.rows[i]].sort((a,b)=>minute(a)-minute(b)):list.rows[i];
-    for (const row of rows) {
+    const rows=list.rows[i].map(row=>({
+      row, day:i===1?list.base.date:agendaDay(row.day,i,list.base.date), minute:startMinute(row.time)
+    })).sort((a,b)=>Number(!a.day)-Number(!b.day)||a.day.localeCompare(b.day)||a.minute-b.minute);
+    for (const {row} of rows) {
+      const habit=row.title.endsWith(' #habit')&&row.title.length>7;
+      const title=habit?row.title.slice(0,-7)+' ⟳':row.title;
+      const original=list.base.groups[i][list.rows[i].indexOf(row)];
+      const atLimit=()=>!Checklist.changed(row,original)&&Checklist.changeCount(list)>=250;
       const label = document.createElement('label');
       const time = document.createElement('time');
       const url=calendarURL(row.event?.url);
@@ -58,27 +63,42 @@ function render() {
       time.textContent = [i===1?'':row.day,value].filter(Boolean).join(' ') || (url?'Calendar':'');
       if(row.kind==='break'){
         label.className='pause';
-        label.append('☕︎ ',row.title,time);
+        label.append('☕︎ ',title);
       }else{
         const input = document.createElement('input');
         input.type='checkbox'; input.checked=row.done; input.disabled=i!==1;
         input.onchange=()=>{
           if(expired()){render();return;}
-          if(row.id && row.done===list.base.groups[i][list.rows[i].indexOf(row)].done && Checklist.changeCount(list)>=250){
+          if(atLimit()){
             input.checked=row.done;note('Save this batch before making more changes.');return;
           }
           row.done=input.checked;dirty=true;render();
         };
-        label.append(input,row.title,time);
+        label.append(input,title);
       }
       const line=document.createElement('div');
       line.className='line';
+      if(habit)line.classList.add('habit');
+      if(url)line.classList.add('linked');
+      if(i===1&&!value&&row.kind!=='break'){
+        const field=document.createElement('span'), picker=document.createElement('input');
+        field.className='clockField';
+        picker.type='time';
+        picker.setAttribute('aria-label','Set time in ET for '+title);
+        refreshTimeField(picker);
+        picker.onchange=()=>{
+          if(!picker.value||expired()){render();return}
+          if(atLimit()){render();note('Save this batch before making more changes.');return}
+          row.time=picker.value;dirty=true;render();
+        };
+        field.append(picker);line.append(field);
+      }else line.append(time);
       line.append(label);
       if(url){
         const open=document.createElement('a');
         open.href=url;open.rel='noopener noreferrer';open.target='_blank';
         open.setAttribute('aria-label','Open calendar event for '+row.title);
-        open.append(time,' ↗');line.append(open);
+        open.textContent='Calendar ↗';line.append(open);
       }
       $('groups').append(line);
     }

@@ -43,6 +43,15 @@ final class ChecklistUITests: XCTestCase {
         app.buttons["Add task"].tap()
         XCTAssertTrue(row.waitForExistence(timeout: 6))
         verify("Open", "01-added")
+        let schedule = app.buttons["Set time for " + name]
+        XCTAssertTrue(schedule.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Flexible"].exists)
+        schedule.tap()
+        let save = app.buttons["Save"]
+        XCTAssertTrue(save.waitForExistence(timeout: 5))
+        save.tap()
+        XCTAssertTrue(schedule.waitForNonExistence(timeout: 6))
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label IN %@", ["Morning", "Afternoon", "Evening"])).firstMatch.waitForExistence(timeout: 6))
         row.tap()
         verify("Done", "02-completed")
         chooseTheme("Midnight", expected: "Midnight")

@@ -28,6 +28,18 @@ public final class Home extends Activity {
         picker.show();
     }
 
+    private void schedule(Store current, int index) {
+        java.time.LocalTime now = java.time.LocalTime.now(java.time.ZoneId.of("America/New_York"));
+        TimePickerDialog picker = new TimePickerDialog(this, (view,h,m) -> {
+            try {
+                current.schedule(this,index,String.format(java.util.Locale.US,"%02d:%02d",h,m));
+                render();
+            } catch(JSONException e) { failed(); }
+        }, now.getHour(),now.getMinute(),false);
+        picker.setTitle("Start · ET");
+        picker.show();
+    }
+
     private void showTimes() {
         start.setText(times[0].isEmpty() ? "Start · ET" : "Start " + Appearance.clock(times[0]));
         end.setText(times[1].isEmpty() ? "End · ET" : "End " + Appearance.clock(times[1]));
@@ -138,7 +150,17 @@ public final class Home extends Activity {
         setContentView(page);
     }
 
-    @Override protected void onResume() { super.onResume(); render(); }
+    @Override protected void onResume() {
+        super.onResume();
+        render();
+        Intent intent=getIntent();
+        if (list==null || !list.token.equals(intent.getStringExtra("schedule"))) return;
+        intent.removeExtra("schedule");
+        int index=intent.getIntExtra("row",-1);
+        try {
+            if (index>=0 && index<list.rows.length() && list.canSchedule(index)) schedule(list,index);
+        } catch(JSONException e) { failed(); }
+    }
 
     private void colorActions(LinearLayout group) {
         for(int i=0;i<group.getChildCount();i++){
@@ -183,9 +205,9 @@ public final class Home extends Activity {
                     CheckBox box = new CheckBox(this);
                     box.setTextSize(Palette.body);
                     box.setButtonTintList(android.content.res.ColorStateList.valueOf(palette.accent));
-                    box.setTextColor(item.getBoolean("done")?palette.accent:palette.ink);
+                    box.setTextColor(item.getBoolean("done")?palette.muted:palette.ink);
                     box.setEnabled(!list.expired());
-                    box.setText(item.getString("title"));
+                    box.setText(Appearance.title(item));
                     box.setChecked(item.getBoolean("done"));
                     box.setOnClickListener(v -> {
                         try { list.toggle(this,index); render(); } catch(JSONException e) { failed(); }
@@ -193,18 +215,32 @@ public final class Home extends Activity {
                     line.addView(box,new LinearLayout.LayoutParams(0,-2,1));
                 }
                 TextView time=new TextView(this);
-                time.setTextSize(Palette.detail);time.setTextColor(palette.muted);
+                time.setTextSize(12);
+                time.setTextColor(Appearance.timeColor(item,palette));
                 android.net.Uri event=Appearance.destination(item);
-                time.setText(Appearance.time(this,item)+(event==null?"":" ↗"));
-                time.setMaxWidth((int)(getResources().getDisplayMetrics().widthPixels*0.44));
+                time.setText(Appearance.time(this,item));
+                float density=getResources().getDisplayMetrics().density;
+                time.setGravity(android.view.Gravity.CENTER);
+                time.setMinHeight((int)(40*density));
+                if (list.canSchedule(index) && event==null) {
+                    time.setText("Set time");
+                    time.setContentDescription("Set time for "+Appearance.title(item));
+                    time.setOnClickListener(v->schedule(list,index));
+                }
+                line.addView(time,0,new LinearLayout.LayoutParams((int)(124*density),-2));
                 if(event!=null){
-                    time.setTextColor(palette.accent);
-                    time.setOnClickListener(v->{
+                    TextView calendar=new TextView(this);
+                    calendar.setText("↗");
+                    calendar.setTextSize(20);
+                    calendar.setTextColor(palette.accent);
+                    calendar.setGravity(android.view.Gravity.CENTER);
+                    calendar.setContentDescription("Open calendar event for "+Appearance.title(item));
+                    line.addView(calendar,new LinearLayout.LayoutParams((int)(40*density),(int)(40*density)));
+                    calendar.setOnClickListener(v->{
                         try { startActivity(new Intent(Intent.ACTION_VIEW,event)); }
                         catch(ActivityNotFoundException e){ message("No app available to open Calendar."); }
                     });
                 }
-                line.addView(time);
                 rows.addView(line);
             }
             if(list.rows.length()==0){

@@ -1,5 +1,7 @@
 # Use Checklist with an agent
 
+HTML briefs start grouped by time of day. Leave the time empty for flexible tasks so the reader can choose **Set time**. Keep checkpoints with their parent. If the user identifies a task as a habit, end its title with `#habit` and preserve the tag when editing. The tag changes the appearance only. It does not repeat a task or create a calendar event.
+
 An agent can read a snapshot, suggest a plan and produce a standalone HTML file. You decide what goes on the saved list. The app doesn’t need to run in the background.
 
 ## Try a fictional brief
@@ -69,6 +71,8 @@ Open Checklist once to finish setup. The local CLI can prepare one pending propo
 Use the smallest change that describes the request. On Checklist 2.7 or later, to check a task send only `{"op":"complete","id":"task-1","done":true}`. Use `false` to reopen it. Replace the example ID with the alias from your current MCP draft or the ID from the private CLI base. This preserves the section, date, title, time and calendar link.
 
 Use `add` for a new task and `set` with an existing `id` for a full edit. Both require `title`, Boolean `done`, an absolute YYYY-MM-DD `day` and a `time` string, empty if unknown. The date places the row in Earlier, Today or Upcoming. The app assigns new IDs. Proposals cannot delete tasks.
+
+To correct a task that should have been a break in Checklist 2.16.1 or later, copy the row from a fresh `--proposal-base`, add `"op":"set"` and `"kind":"break"`, and keep every other field unchanged. The list must be on today’s date. Only unchecked tasks with an ISO date, a valid time range, no calendar link and no checkpoints qualify. Review shows **Open** changing to **Break**. If validation fails, leave the original in place. Adding a second row would duplicate it.
 
 To add a break, include `"kind":"break"`. Keep that field when using `set` on an existing break. Use `done:false` and an end later than the start. Never send `complete` for a break. Keep the time free when suggesting work.
 
