@@ -37,6 +37,9 @@ with tempfile.TemporaryDirectory() as home:
     assert not run("proposal-base", ok=False, code=6)
     check_limit("render-html", json.dumps(dict(date=today, groups=[[], [], []])).encode(), 1_999_999)
     (folder / "location.json").write_text(json.dumps(dict(file=file.as_uri(), id=str(uuid.uuid4()))))
+    file.unlink()
+    for flag in ("check-suggestions", "stage-suggestions", "propose", "check-proposal"):
+        run(flag, b"{", ok=False, code=6)
     event = dict(url="https://calendar.google.com/calendar/event?eid=example",day=today,time="2 PM",cancelled=False)
     linked = dict(date=today, revision=0, groups=[[], [["Meeting",False,today,"2 PM","key"]], []],
                   deleted=[], events={"key":event})

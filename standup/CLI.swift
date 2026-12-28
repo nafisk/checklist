@@ -29,12 +29,12 @@ func runCLI() {
         do {
             guard CommandLine.arguments.count == 2 else { throw ProposalError.invalid }
             guard let selection = try store.configured() else { throw ProposalError.unconfigured }
-            let before = try store.read(selection)
-            let inbox = store.inbox(selection)
             switch command {
             case "--suggestion-base":
-                print(try store.suggestionQueue(selection).token(selection, before, Date()))
+                print(try store.suggestionQueue(selection).token(selection, store.read(selection), Date()))
             case "--check-suggestions", "--stage-suggestions":
+                // Preserve missing-file errors before parsing stdin. Staging reads under the writer lock.
+                try store.requireFile(selection)
                 let raw = try readInput(limit: 65_536)
                 let request = try JSONDecoder().decode(SuggestionRequest.self, from: raw)
                 let preview = command == "--check-suggestions"
@@ -42,18 +42,21 @@ func runCLI() {
                 if !preview { try? publishWidget(selection) }
                 print(preview ? "Available for review:" : "Staged for review:", count, "· No tasks changed.")
             case "--proposal-base", "--calendar-base":
-                FileHandle.standardOutput.write(try Proposal.base(before, selection: selection, includeEvents: command == "--calendar-base"))
+                FileHandle.standardOutput.write(try Proposal.base(store.read(selection), selection: selection, includeEvents: command == "--calendar-base"))
             case "--proposal-status":
+                let before = try store.read(selection)
+                let inbox = store.inbox(selection)
                 if !FileManager.default.fileExists(atPath: inbox.path) { print("none") }
                 else if (try? Proposal(Data(contentsOf: inbox), selection: selection, before: before)) != nil { print("pending") }
                 else { print("stale") }
             default:
+                try store.requireFile(selection)
                 let raw = try readInput(limit: 512_000)
-                let draft = try Proposal(raw, selection: selection, before: before)
                 if command == "--propose" {
                     try store.stage(raw, selection: selection)
                     print("Pending review in Checklist. No tasks changed.")
                 } else {
+                    let draft = try Proposal(raw, selection: selection, before: store.read(selection))
                     print("Valid proposal. Review lines:", draft.changes.count)
                 }
             }
@@ -72,17 +75,18 @@ func runCLI() {
             guard CommandLine.arguments.count == 2 else { throw InvalidState() }
             if command == "--data-path" {
                 let current = try store.active()
-                _ = try checked(store.read(current))
+                _ = try SharedList.read(store.read(current))
                 print(current.file.path)
                 exit(0)
             }
+            lazy var appearance = Appearance.load(in: store.support)
             let display: Data
             if command == "--review-html" {
                 let input = try Brief.displayData(fromInput: readInput(limit: SharedList.byteLimit - 1))
                 let selection = try store.active()
                 let saved = try store.read(selection)
                 guard try Brief.displayData(from: saved) == input else { throw StorageError.changed }
-                let projected = try Brief.calendarDisplay(saved, appearance: Appearance.load(in: store.support))
+                let projected = try Brief.calendarDisplay(saved, appearance: appearance)
                 guard var view = try JSONSerialization.jsonObject(with: projected) as? [String: Any] else { throw InvalidState() }
                 if let queue = try? store.suggestionQueue(selection), !queue.generation.hasPrefix("recover-"),
                    let projection = try? queue.projection(selection, saved) {
@@ -97,13 +101,13 @@ func runCLI() {
             } else {
                 let saved = try store.read(store.active())
                 display = command == "--export-html"
-                    ? try Brief.calendarDisplay(saved, appearance: Appearance.load(in: store.support))
+                    ? try Brief.calendarDisplay(saved, appearance: appearance)
                     : try Brief.displayData(from: saved)
             }
             if command == "--export-json" {
                 FileHandle.standardOutput.write(display)
             } else {
-                print(try Brief.html(with: display, appearance: Appearance.load(in: store.support)))
+                print(try Brief.html(with: display, appearance: appearance))
             }
             exit(0)
         } catch {

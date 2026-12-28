@@ -106,10 +106,14 @@ struct ChecklistStore: Sendable {
         return try CoordinatedList.read(file)
     }
 
-    func read(_ selection: Selection) throws -> Data {
+    func requireFile(_ selection: Selection) throws {
         guard try active() == selection else { throw StorageError.changed }
         try validatePath(selection.file)
         guard fm.fileExists(atPath: selection.file.path) else { throw StorageError.missing }
+    }
+
+    func read(_ selection: Selection) throws -> Data {
+        try requireFile(selection)
         return try contents(selection.file)
     }
 

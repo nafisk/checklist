@@ -21,7 +21,6 @@ struct Proposal {
     let agent: String
     let changes: [String]
 
-
     static func digest(_ data: Data) -> String {
         Data(SHA256.hash(data: data)).base64EncodedString()
     }
