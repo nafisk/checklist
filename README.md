@@ -97,7 +97,9 @@ Manual times use Eastern time. For events with exact timestamps, choose **Event 
 
 ### Choose a layout
 
-**Timeline** shows a single column sorted by start time. Tasks without a start time follow under **Flexible**. Checkpoints stay with their parent. Drag between tasks at different times to review a proposed time, then click **Set** or **Cancel**.
+Each day shows tasks and breaks in start-time order, even after you check them off. Items with the same start time keep their manual order. Checkpoints stay with their parent.
+
+**Timeline** shows a single column with untimed tasks at the end under **Flexible**. Drag between tasks at different times to review a proposed time, then click **Set** or **Cancel**.
 
 Prefer time-of-day headings? Choose **Grouped** under the gear’s **Layout** setting or **View → Layout** on Mac. The editor, both Mac widget sizes and new HTML copies use that choice. Switching layouts in an HTML copy lasts until reload.
 

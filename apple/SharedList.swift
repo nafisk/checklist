@@ -139,8 +139,12 @@ struct SharedList: Codable, Sendable {
         return f.string(from: now)
     }
 
-    var agenda: [TaskRow] {
-        groups[1].sorted { (TaskClock.minutes($0.time)?.first ?? 1440) < (TaskClock.minutes($1.time)?.first ?? 1440) }
+    func agenda(in group: Int) -> [TaskRow] {
+        let entries = groups[group].map { row in
+            let day = group == 1 ? date : Self.resolvedDay(row.day, group: group, base: date)
+            return (row: row, key: TaskClock.sortKey(row.time, day: day))
+        }
+        return entries.sorted { $0.key < $1.key }.map { $0.row }
     }
 
     var activeIDs: [String] { groups.joined().flatMap { [$0.id] + $0.checkpoints.map(\.id) } }
@@ -354,6 +358,11 @@ struct CalendarEvent: Codable, Equatable, Sendable {
 }
 
 enum TaskClock {
+    // Stable sorting preserves drag order for equal starts and flexible tasks.
+    static func sortKey(_ time: String, day: String) -> (undated: Int, day: String, minute: Int) {
+        (day.isEmpty ? 1 : 0, day, minutes(time)?.first ?? 1440)
+    }
+
     static func easternTime(_ date: Date) -> String {
         let cal = SharedList.eastern
         return String(format: "%02d:%02d", cal.component(.hour, from: date), cal.component(.minute, from: date))

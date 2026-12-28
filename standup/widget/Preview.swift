@@ -62,6 +62,19 @@ enum Preview {
         let open=Snapshot.Item("Open")
         let ten=Array(repeating:open,count:10)
         let meeting = Snapshot.Item("Meeting",false,"Sun","11:30–12 PM")
+        let later = Snapshot.Item("Later",false,"Sun","4 PM")
+        let early = Snapshot.Item("Done",true,"Sun","9 AM")
+        let flexible = Snapshot.Item("Flexible",false,"Sun")
+        var child = Snapshot.Item("Checkpoint",false,"Sun","7 PM")
+        child.checkpointIndex = 0
+        let dated = [later,flexible,early,child,Snapshot.Item("Same",false,"Sun","09:00-09:15")]
+        for group in [0,2] {
+            var groups = [[],[open],[]]
+            groups[group] = dated
+            precondition(layout(groups,wide:true).sections.last?.indices == [2,3,4,0,1])
+        }
+        let limited = layout([[],Array(ten.prefix(9)),[later,early,flexible]])
+        precondition(limited.sections.last?.indices == [1])
         let crowdedDay = Snapshot(date: "2026-12-19", groups: [[checked,open],[checked]+Array(ten.prefix(5)),[open,open,open,meeting]])
         let crowded = layout(crowdedDay.groups)
         let blocks = crowded.sections

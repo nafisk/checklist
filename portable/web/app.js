@@ -48,9 +48,10 @@ function render() {
     const h = document.createElement('h3');
     h.textContent = ['Earlier · view only','Today','Upcoming · view only'][i];
     $('groups').append(h);
-    const minute=row=>clockMinutes(row.time)?.[0]??1440;
-    const rows=i===1?[...list.rows[i]].sort((a,b)=>minute(a)-minute(b)):list.rows[i];
-    for (const row of rows) {
+    const rows=list.rows[i].map(row=>({
+      row, day:i===1?list.base.date:agendaDay(row.day,i,list.base.date), minute:startMinute(row.time)
+    })).sort((a,b)=>Number(!a.day)-Number(!b.day)||a.day.localeCompare(b.day)||a.minute-b.minute);
+    for (const {row} of rows) {
       const label = document.createElement('label');
       const time = document.createElement('time');
       const url=calendarURL(row.event?.url);

@@ -175,7 +175,7 @@ struct ChecklistView: View {
                         if group == 1 || !list.groups[group].isEmpty {
                             Section(["Earlier", current ? "Today" : "Saved day", "Upcoming"][group]) {
                                 if list.groups[group].isEmpty { Text("No tasks").foregroundStyle(.secondary) }
-                                ForEach(group == 1 ? list.agenda : list.groups[group]) { row in
+                                ForEach(list.agenda(in: group)) { row in
                                     task(row, group: group, state: state, list: list)
                                     ForEach(row.checkpoints) { step in
                                         task(step.displayRow, group: group, state: state, list: list, parentDay: row.day)

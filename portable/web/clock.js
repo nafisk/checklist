@@ -16,6 +16,24 @@ function clockMinutes(raw){
  if(!parsed[0][3]&&parsed[1]?.[3]&&values[0]>values[1])values[0]=(values[0]+720)%1440;
  return values;
 }
+function startMinute(raw){
+ return clockMinutes(raw)?.[0]??1440;
+}
+// Calendar arithmetic uses noon UTC and treats dates as local calendar days, not instants.
+const iso=d=>d.toISOString().slice(0,10);
+const offset=(d,n)=>new Date(+d+86400000*n);
+const asDay=s=>new Date(s+'T12:00:00Z');
+const exact=s=>/^\d{4}-\d\d-\d\d$/.test(s)&&Number.isFinite(+asDay(s));
+function agendaDay(s,group,date){
+ if(exact(s))return s;
+ const start=asDay(date);
+ const wd=['sun','mon','tue','wed','thu','fri','sat'].indexOf(s.slice(0,3).toLowerCase());
+ if(wd>=0){
+  const delta=(wd-start.getUTCDay()+7)%7;
+  return iso(offset(start,group===0?delta-7:delta||(group===2?7:0)));
+ }
+ return group===0?iso(offset(start,-1)):group===1?date:'';
+}
 function clockLabel(raw){
  const values=clockMinutes(raw);
  if(!values)return raw;

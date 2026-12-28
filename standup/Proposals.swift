@@ -111,7 +111,7 @@ struct Proposal {
             if adding {
                 additions.append(TaskRow(title: title, day: day, done: done.boolValue, time: time, isBreak: isBreak))
             } else {
-                guard let id = edit["id"] as? String, ids.contains(id), breaks.contains(id) == isBreak,
+                guard let id = edit["id"] as? String, ids.contains(id),
                       modified[id] == nil, completions[id] == nil else { throw ProposalError.invalid }
                 modified[id] = TaskRow(title: title, day: day, done: done.boolValue, time: time, id: id, isBreak: isBreak)
             }
@@ -124,6 +124,14 @@ struct Proposal {
         for (index, group) in list.groups.enumerated() {
             for var row in group {
                 if var replacement = modified[row.id] {
+                    if row.isBreak != replacement.isBreak {
+                        // Conversion only changes the kind. Never move the row or discard work.
+                        guard list.date == date, replacement.isBreak, !row.done, row.checkpoints.isEmpty,
+                              list.events?[row.id] == nil, row.title == replacement.title,
+                              row.day == replacement.day, row.time == replacement.time else { throw ProposalError.invalid }
+                        groups[index].append(TaskRow(title: row.title, day: row.day, time: row.time, id: row.id, isBreak: true))
+                        continue
+                    }
                     let requested = replacement.done
                     replacement.checkpoints = row.checkpoints
                     replacement.setDone(requested)

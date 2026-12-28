@@ -24,7 +24,6 @@ private extension Snapshot.Item {
 
 struct WidgetSchedule {
     let days: [[String]]
-    let appointments: [[Int: Date]]
     let next: (group: Int, index: Int, time: Date)?
 
     init(_ model: Snapshot, now: Date) {
@@ -40,7 +39,6 @@ struct WidgetSchedule {
             }
         }
         var upcoming: (group: Int, index: Int, time: Date)?
-        var appointments = [[Int: Date]](repeating: [:], count: model.groups.count)
         for group in model.groups.indices {
             for (index, item) in model.groups[group].enumerated() {
                 let day = days[group][index]
@@ -50,12 +48,10 @@ struct WidgetSchedule {
                       let date = formatter.date(from: day + "T12:00:00Z"),
                       let time = calendar.date(bySettingHour: minutes / 60, minute: minutes % 60, second: 0, of: date),
                       time >= now else { continue }
-                appointments[group][index] = time
                 if time < (upcoming?.time ?? .distantFuture) { upcoming = (group, index, time) }
             }
         }
         self.days = days
-        self.appointments = appointments
         next = upcoming
     }
 
@@ -101,16 +97,21 @@ struct RowLayout {
 
     // Group a parent and its visible checkpoints before sorting. Indices always refer
     // to the original snapshot, including on a continuation page.
-    private static func agenda(_ rows: [Snapshot.Item], grouped: Bool, day: String, capacity: Int) -> [[Section]] {
+    private static func orderedFamilies(_ rows: [Snapshot.Item], days: [String]? = nil) -> [(minutes: Int, range: Range<Int>)] {
         let parents = rows.indices.filter { rows[$0].checkpointIndex == nil }
-        let families = parents.enumerated().map { position, index in
+        let entries = parents.enumerated().map { position, index in
             let end = position + 1 < parents.count ? parents[position + 1] : rows.count
-            return (minutes: TaskClock.minutes(rows[index].time)?.first ?? 1440, range: index..<end)
-        }.sorted { $0.minutes < $1.minutes }
+            let key = TaskClock.sortKey(rows[index].time, day: days?[index] ?? "")
+            return (key: key, range: index..<end)
+        }
+        return entries.sorted { $0.key < $1.key }.map { ($0.key.minute, $0.range) }
+    }
+
+    private static func agenda(_ rows: [Snapshot.Item], grouped: Bool, day: String, capacity: Int) -> [[Section]] {
         var pages = [[Section]]()
         var page = [Section]()
         var room = capacity
-        for family in families {
+        for family in orderedFamilies(rows) {
             let title: String? = switch family.minutes {
             case 1440: "Flexible"
             case _ where !grouped: nil
@@ -191,34 +192,24 @@ struct RowLayout {
         let end = consumed + result.reduce(0) { $0 + $1.indices.count }
         pageURL = model.pageURL(wide: wide, start: page == pageCount ? 0 : end)
         remainingToday = today.count - end
-        var sections = [Section]()
-        // A family moved to the next page can leave a gap. Don't fill it with later dates.
+        // Fill spare room in priority order, after sorting whole families by date and time.
         if remainingToday == 0 {
-            let future = Dictionary(grouping: days[2].indices) { days[2][$0] }
-            let dated = future.keys.filter { !$0.isEmpty }.sorted()
-            for day in dated + [""] {
-                if let rows = future[day] { sections.append(Section(group: 2, day: day, indices: rows)) }
-            }
-            if !days[0].isEmpty {
-                let day = days[0].allSatisfy { $0 == yesterday } ? yesterday : ""
-                sections.append(Section(group: 0, day: day, indices: Array(days[0].indices)))
-            }
-        }
-        let appointments = schedule.appointments
-        var free = capacity - Self.height(result)
-        for var section in sections {
-            guard free >= 2 else { break }
-            let group = section.group
-            let rows = model.groups[group]
-            if section.indices.count >= free && !section.indices.contains(where: { rows[$0].checkpointIndex != nil }) {
-                section.indices.sort { a, b in
-                    if rows[a].done != rows[b].done { return !rows[a].done }
-                    return (appointments[group][a] ?? .distantFuture) < (appointments[group][b] ?? .distantFuture)
+            var free = capacity - Self.height(result)
+            for group in [2, 0] where free >= 2 {
+                let ordered = Self.orderedFamilies(model.groups[group], days: days[group]).flatMap(\.range)
+                let pastLabel = days[0].allSatisfy { $0 == yesterday } ? yesterday : ""
+                for row in ordered {
+                    let day = group == 2 ? days[group][row] : pastLabel
+                    if result.last?.group != group || result.last?.day != day {
+                        guard free >= 2 else { break }
+                        result.append(Section(group: group, day: day, indices: []))
+                        free -= 1
+                    }
+                    result[result.count - 1].indices.append(row)
+                    free -= 1
+                    if free == 0 { break }
                 }
             }
-            section.indices = Array(section.indices.prefix(free - 1))
-            result.append(section)
-            free -= section.indices.count + 1
         }
         let fullWidth = wide
         let columnWidth = width ?? (wide ? 668 : 308)

@@ -6,6 +6,18 @@ import Foundation
             from: Data(contentsOf: URL(fileURLWithPath: "../design/contracts.json")))
         for pair in vectors["clocks"]! { precondition(TaskClock.label(pair[0]) == pair[1]) }
         for pair in vectors["links"]! { precondition((CalendarEvent.canonical(pair[0]) ?? "") == pair[1]) }
+        var schedule = SharedList(date: "2026-12-19")
+        schedule.groups[2] = [
+            TaskRow(title: "Undated", day: "", time: "7 AM"),
+            TaskRow(title: "Later day", day: "Mon", time: "7 AM"),
+            TaskRow(title: "Flexible", day: "Sun"),
+            TaskRow(title: "Afternoon", day: "Sun", time: "1 PM"),
+            TaskRow(title: "Done", day: "2026-12-20", done: true, time: "9 AM"),
+            TaskRow(title: "Break", day: "Sun", time: "09:00-09:30", isBreak: true)
+        ]
+        let originalIDs = schedule.activeIDs
+        precondition(schedule.agenda(in: 2).map(\.title) == ["Done","Break","Afternoon","Flexible","Later day","Undated"])
+        precondition(schedule.activeIDs == originalIDs)
         var agenda = SharedList(date: SharedList.today())
         try agenda.add("Break", time: "09:30-09:45", isBreak: true)
         try agenda.add("Break", time: "10:00-10:30")

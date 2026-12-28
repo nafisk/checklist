@@ -198,7 +198,8 @@ activePicker(true);
 check(JSON.stringify(state().groups[1])===JSON.stringify(dayRows)&&revision===0,'display and cancelled time change do not reorder or save');
 loadRows(oldGroups);updateDay();applyLayout();
 const original=state();
-const mixed={...original,groups:[original.groups[0],[['Plan the day',false,'','','today']],[
+const earlier=[...original.groups[0],['Finish',false,'','5 PM','late'],['Start',false,'','09:00-10:00','early']];
+const mixed={...original,groups:[earlier,[['Plan the day',false,'','','today']],[
  ['Call',false,'Tue','','t1'],['Brunch',false,'Sun','','su'],['Review',true,'2026-12-22','','t2'],['No date',false,'','','any']
 ]]};
 loadRows(mixed.groups);updateDay();applyLayout();
@@ -220,6 +221,7 @@ const nav=document.querySelector('.dayControls'),page=document.querySelector('.d
 const browse=document.querySelector('.browseCalendar');
 check(nav&&page.hidden&&browse.hidden,'date picker installed only in editor');
 await nav.querySelector('[title="Previous day"]').onclick();
+check([...page.querySelectorAll('.pastRow span')].map(el=>el.textContent).join()==='Start,Finish,Example','history sorts by start with flexible tasks last');
 check(page.textContent.includes('Example')&&page.textContent.includes('Scheduled')&&
  !page.textContent.includes('Completed')&&page.querySelector('input').disabled,'scheduled rows do not invent completion dates');
 await nav.querySelector('[title="Next day"]').onclick();

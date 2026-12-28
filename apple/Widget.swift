@@ -38,7 +38,7 @@ struct ChecklistCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 9) {
             if let state = entry.state, let list = try? state.list {
-                let tasks = list.agenda
+                let tasks = list.agenda(in: 1)
                 let rows = tasks.flatMap { [$0] + $0.checkpoints.map(\.displayRow) }
                 let parents = Set(tasks.map(\.id))
                 let limit = max(1,(family == .systemSmall ? 2 : family == .systemMedium ? 3 : 8) / (textSize >= .xxLarge ? 2 : 1))

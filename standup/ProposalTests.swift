@@ -36,6 +36,48 @@ enum ProposalTests {
         func rejects(_ run: () throws -> Void) {
             do { try run(); fatalError("Invalid proposal accepted") } catch {}
         }
+        let lunch = TaskRow(title: "Lunch", day: date, time: "12:00-12:40")
+        let convert: [String: Any] = ["op":"set", "id":lunch.id, "title":lunch.title, "day":date,
+                                      "time":lunch.time, "done":false, "kind":"break"]
+        var day = SharedList(date: date)
+        day.groups[1] = [TaskRow(title:"Notes", day:date), lunch, TaskRow(title:"Review", day:date)]
+        func conversion(_ listData: SharedList, _ edits: [[String: Any]]) throws -> Proposal {
+            let bytes = try listData.encoded()
+            return try Proposal(payload(bytes, edits), selection:list, before:bytes)
+        }
+        let converted = try conversion(day, [convert])
+        var result = try SharedList.read(converted.result)
+        var expectedGroups = day.groups
+        expectedGroups[1][1] = TaskRow(title:lunch.title, day:date, time:lunch.time, id:lunch.id, isBreak:true)
+        precondition(result.groups == expectedGroups && converted.changes.count == 1)
+        precondition(converted.changes[0].contains("Today · Open") && converted.changes[0].contains("Today · Break"))
+        let snapshot = try Snapshot.filtered(result)
+        precondition(snapshot.total == 2 && snapshot.groups[1][1].isBreak == true)
+        rejects { try result.toggle(lunch.id) }
+        var reverse = convert
+        reverse.removeValue(forKey: "kind")
+        rejects { _ = try conversion(result, [reverse]) }
+        try result.startLocalDay(now: SharedList.eastern.date(byAdding:.day, value:1, to:now)!)
+        precondition(result.groups[0].map(\.id) == [lunch.id] && result.groups[1].count == 2)
+        for (key,value) in ["title":"Rename", "day":"2099-01-01", "time":"12:00-12:45"] {
+            var altered = convert
+            altered[key] = value
+            rejects { _ = try conversion(day, [altered]) }
+        }
+        var unsafe = day
+        unsafe.groups[1][1].setDone(true)
+        rejects { _ = try conversion(unsafe, [convert]) }
+        unsafe = day
+        unsafe.events = [lunch.id:CalendarEvent(url:"https://calendar.google.com/calendar/event?eid=example", day:date, time:lunch.time)]
+        rejects { _ = try conversion(unsafe, [convert]) }
+        unsafe = day
+        unsafe.groups[1][1].checkpoints = [Checkpoint(id:"part",title:"Prep",done:false)]
+        rejects { _ = try conversion(unsafe, [convert]) }
+        unsafe = day
+        unsafe.groups[1][1].time = "12:40-12:00"
+        var invalid = convert
+        invalid["time"] = unsafe.groups[1][1].time
+        rejects { _ = try conversion(unsafe, [invalid]) }
         let add: [String: Any] = ["op":"add", "title":"Plan <notes>", "done":false, "day":date, "time":"9 AM"]
         let raw = try payload(original, [add,add])
         try store.stage(raw, selection: list)
