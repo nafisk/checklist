@@ -110,13 +110,24 @@ For a real request, use only confirmed actions. Never infer completion from elap
 
 The [stdio adapter](../portable/README.md#local-agents) offers display-only access by default. With proposal tools enabled, call `checklist_base` once. Use its temporary `draft` token and task aliases in `{"proposal":{"draft":"…","agent":"…","changes":[…]}}` for `checklist_validate` and `checklist_propose`. Use the same change fields described above. The adapter adds the private header and real IDs locally. A new base invalidates older aliases. Tool output contains task text, so only use an authorized client.
 
+## Review in chat
+
+Use Checklist 2.19 or later on the same Mac as an MCP Apps host. In the [local adapter](../portable/README.md#local-agents) configuration, use command `/usr/bin/python3` with three arguments, `-IB`, the absolute path to [checklist.py](../portable/mcp/checklist.py) and `--allow-review`. Keep the repository together so the adapter can load the HTML and scripts. Restart the adapter after changing flags. Only enable this for a trusted conversation. Display rows, suggestion reasons and answers are visible to the host.
+
+1. Stage suggestions using the workflow below. Call `checklist_review` with `{}` or include up to six short questions and one update. For example, use `{"questions":["Prepare a first draft?","Review this next week?"],"debrief":"The review moved to Thursday."}`. Pass plain text. Include changed dates or facts in a revised prompt.
+2. The user selects suggestions, adjusts times and chooses **Add**. The host may ask for permission. Checklist then shows the exact changes on the Mac. **Cancel** leaves the list alone. The agent cannot confirm on the user's behalf. If a different proposal is pending, resolve it in Checklist first.
+3. After confirmation, the app reads back the saved list and requests a widget refresh. **Undo addition** restores the previous list only while the last chat addition is unchanged. If a connection drops, use **Refresh** and inspect the saved rows before trying again. If the day or list changed, request a new review.
+4. **Submit** records only selected answers. **×** marks the update read and **Restore** brings it back. To see recorded answers, call `checklist_review` again with the same questions. Receipts are local to this list and Eastern day and match the exact prompt text. A recorded answer never authorizes an external action.
+
+The displayed schedule is read-only. Edit tasks in the Mac app or check them on the widget. The adapter checks saved time ranges and offered slots. It cannot see a live calendar change on its own. If the host only renders HTML, use the editor for approval.
+
 ## Suggest tasks for individual review
 
 In the Mac editor, **Suggested** appears inside Today. Check the ideas you want and click **Add**. Each becomes an open task on its own date. Pick another suggested time or **No time** before adding. Use **Undo** immediately or open Change History later. The widget and ordinary exports show only saved tasks.
 
 1. Read the current list with `--export-json`. Reconcile work across sources, including earlier edits, completed tasks and deletions. Use the intended work date in New York, today through seven days ahead. Make the action distinct from a confirmed appointment. For instance, preparation can be due before the meeting.
 2. Get `--suggestion-base` for the reconciled list. Pass the same JSON on stdin to `--check-suggestions` and then `--stage-suggestions`. A stale base requires another review. Each stage replaces the shortlist. An empty array clears it.
-3. To show the review in chat, pipe the current `--export-json` into `--review-html`. Treat the HTML as private. The app verifies the list, selection and review again on approval. Chat is a preview.
+3. To show the review in chat, pipe the current `--export-json` into `--review-html`. Treat the HTML as private. The app verifies the list, selection and review again on approval. This exported HTML is a preview. Use [connected review](#review-in-chat) for persistent changes.
 
 Example payload with fictional values. Substitute a current date and the opaque base.
 

@@ -3,7 +3,9 @@ import WebKit
 import WidgetKit
 
 // A single, offline WKWebView. The script can update only the list opened by the host.
-#if SELF_TEST
+#if CLI_FIXTURE
+nonisolated let testing = true
+#elseif SELF_TEST
 nonisolated let testing = CommandLine.arguments.contains("--self-test")
 #else
 nonisolated let testing = false

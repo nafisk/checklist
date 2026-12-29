@@ -82,6 +82,7 @@ If the executable points to a backup, quit that OrganizerWidget process in Activ
 | [CLI.swift](CLI.swift) | Command routing, bounded input and exit codes |
 | [WidgetSync.swift](WidgetSync.swift) | Publishes snapshots and checks widget actions against the latest row |
 | [Proposals.swift](Proposals.swift) and [ReviewUI.swift](ReviewUI.swift) | Validate changes and show the native review before approval |
+| [InlineReview.swift](InlineReview.swift) | Confirm chat selections, verify saves and refresh the widget |
 | [Suggestions.swift](Suggestions.swift) and [History.swift](History.swift) | Manage suggested tasks and preserve earlier versions |
 | [day-browser.js](day-browser.js) and [DayHistory.swift](DayHistory.swift) | Browse dates in the Mac editor and record daily activity |
 | [Brief.swift](Brief.swift) | Produces display-only HTML and JSON |
@@ -151,6 +152,8 @@ If the volume is offline, reconnect it and reopen Checklist. **Locate** lets you
 [History.swift](History.swift) saves the prior list, time, source label and changes before replacing the active file. Restoring advances the revision and creates a new history entry. The history is local and bounded. It is not a synchronized backup or an authenticated audit log.
 
 Application Support holds private task text in `Pending/` and `History/`, separated by selection ID. Moving or reopening a different list creates a new selection. Old history and drafts stay in the former selection’s folder. The widget can read neither directory. Exports omit both.
+
+[Connected review](../docs/agents.md#review-in-chat) keeps question answers and update visibility in a separate `Review-<selection>.json` file under Application Support. It stores prompt hashes, answers and read markers. Only the current Eastern day is displayed. A new day's first response replaces the previous day's records. These records stay on the Mac. The latest chat addition can be undone only while its saved content matches the digest in history.
 
 ## Shared display settings
 

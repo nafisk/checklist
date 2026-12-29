@@ -9,11 +9,13 @@ final class InlineTests: NSObject, WKNavigationDelegate {
 
     let compactWidth = CommandLine.arguments.count > 2 ? Int(CommandLine.arguments[2]) : nil
 
+    let live = CommandLine.arguments.last == "live"
+
     func run() throws {
         web.navigationDelegate = self
         if let compactWidth {
             web.frame.size.width = CGFloat(compactWidth)
-            web.loadHTMLString(try String(contentsOf: folder.appendingPathComponent("compact.html"), encoding: .utf8), baseURL: nil)
+            web.loadHTMLString(try String(contentsOf: folder.appendingPathComponent(live ? "live.html" : "compact.html"), encoding: .utf8), baseURL: nil)
             return
         }
         let fixture = #"""
@@ -35,7 +37,7 @@ final class InlineTests: NSObject, WKNavigationDelegate {
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-        let script = compactWidth != nil ? "return window.compactPassed === true" : """
+        let script = live ? "return await window.liveTest" : compactWidth != nil ? "return window.compactPassed === true" : """
         if(layoutPicker.value!=='grouped')throw Error('Brief must start grouped');
         if(!document.querySelector('.today [data-band="Afternoon"]'))throw Error('Grouped view');
         await checklistHost.setLayout('single');
@@ -221,7 +223,7 @@ final class InlineTests: NSObject, WKNavigationDelegate {
         """
         webView.callAsyncJavaScript(script, arguments: [:], in: nil, in: .page) { result in
             guard (try? result.get() as? Bool) == true else { print(result); exit(1) }
-            if let width = self.compactWidth { print("PASS compact review at", width); exit(0) }
+            if let width = self.compactWidth { print(self.live ? "PASS connected review at" : "PASS compact review at", width); exit(0) }
             webView.takeSnapshot(with: nil) { image, error in
                 guard let tiff = image?.tiffRepresentation, let bitmap = NSBitmapImageRep(data: tiff),
                       let png = bitmap.representation(using: .png, properties: [:]) else { exit(1) }

@@ -50,6 +50,15 @@ func testSuggestions(_ store: ChecklistStore) throws {
     scheduled.groups[1][1].time = "11:45-12:15"
     let duringBreak = try staged.visible(scheduled, now: now)
     precondition(duringBreak[0].item.slots.isEmpty)
+    var nested = list
+    var parent = TaskRow(title: "Prepare", day: row.day)
+    parent.checkpoints = [Checkpoint(id: "step", title: "Read", done: false, time: "11:45-12:05")]
+    nested.groups[1].append(parent)
+    let occupied = try staged.visible(nested, now: now)
+    precondition(occupied[0].item.slots.isEmpty)
+    nested.groups[1][0].checkpoints[0].time = "12:15"
+    let startsInside = try staged.visible(nested, now: now)
+    precondition(startsInside[0].item.slots.isEmpty)
     let stale = try staged.visible(list, now: now.addingTimeInterval(7200))
     precondition(stale[0].item.slots.isEmpty)
     let nextDay = try staged.visible(list, now: now.addingTimeInterval(86400))

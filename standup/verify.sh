@@ -66,3 +66,5 @@ echo "$out"
 swiftc -DCLI_FIXTURE -swift-version 6 -warnings-as-errors $app_sources -o "$out/cli-fixture"
 cp ../assets/standup.html "$out/standup.html"
 /usr/bin/python3 -IB ProposalCLI.py "$out/cli-fixture"
+/usr/bin/python3 -IB ../portable/mcp/test_review.py "$out"
+for width in 360 728; do "$out/inline-tests" "$out" "$width" live; done

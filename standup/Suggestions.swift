@@ -154,6 +154,30 @@ struct SuggestionQueue: Codable {
         return try visible(saved, now: now).count
     }
 
+    static func adding(_ choices: [SuggestionChoice], from items: [Entry], to list: SharedList) throws -> ListDocument {
+        guard !choices.isEmpty, choices.count <= items.count,
+              Set(choices.map(\.index)).count == choices.count,
+              choices.allSatisfy({ items.indices.contains($0.index) }) else { throw ProposalError.invalid }
+        var updated = list
+        var chosen = [DateInterval]()
+        for choice in choices {
+            let entry = items[choice.index]
+            if entry.item.isBreak && choice.slot.isEmpty { throw SuggestionError.expired }
+            var time = ""
+            if !choice.slot.isEmpty {
+                guard entry.item.slots.contains(choice.slot) else { throw SuggestionError.expired }
+                let interval = try entry.item.interval(choice.slot)
+                guard !chosen.contains(where: { $0.start < interval.end && interval.start < $0.end }) else { throw SuggestionError.overlap }
+                chosen.append(interval)
+                time = Suggestion.label(interval)
+            }
+            updated.groups[entry.item.day == list.date ? 1 : 2].append(
+                TaskRow(title: entry.item.title, day: entry.item.day, time: time, id: entry.id, isBreak: entry.item.isBreak))
+        }
+        updated.revision += 1
+        return try ListDocument(updated.encoded())
+    }
+
     func projection(_ selection: Selection, _ bytes: Data, now: Date = Date()) throws -> [String: Any] {
         let items = try visible(SharedList.read(bytes), now: now).map(\.item)
         return ["token": token(selection, bytes, now),
@@ -170,14 +194,18 @@ struct SuggestionQueue: Codable {
         // A scheduled range reserves the slot even without a linked calendar event.
         let clock = Suggestion.clock()
         for (group, tasks) in list.groups.enumerated() {
-            for row in tasks where list.events?[row.id] == nil {
-                guard let ends = TaskClock.minutes(row.time), ends.count == 2, ends[0] < ends[1] else { continue }
+            for row in tasks {
                 let day = SharedList.resolvedDay(row.day, group: group, base: list.date)
                 func instant(_ minute: Int) -> Date? {
                     clock.date(from: day + String(format: " %02d:%02d", minute / 60, minute % 60))
                 }
-                if let start = instant(ends[0]), let end = instant(ends[1]), start < end {
-                    booked.append(DateInterval(start: start, end: end))
+                for item in [row] + row.checkpoints.map(\.displayRow) {
+                    if let event = list.events?[item.id], event.cancelled || (event.start != nil && event.end != nil) { continue }
+                    guard let minutes = TaskClock.minutes(item.time), let first = minutes.first,
+                          let start = instant(first) else { continue }
+                    // A start-only task blocks a slot containing that instant, without guessing its duration.
+                    let end = minutes.count == 2 ? instant(minutes[1]) : start.addingTimeInterval(1)
+                    if let end, start < end { booked.append(DateInterval(start: start, end: end)) }
                 }
             }
         }
@@ -260,11 +288,8 @@ extension ChecklistStore {
                 try writeQueue(queue, selection)
                 return before
             }
-            guard !choices.isEmpty, choices.count <= items.count,
-                  Set(choices.map(\.index)).count == choices.count,
-                  choices.allSatisfy({ items.indices.contains($0.index) }) else { throw ProposalError.invalid }
             if request.action == "dismiss" {
-                guard choices.count == 1 else { throw ProposalError.invalid }
+                guard choices.count == 1, items.indices.contains(choices[0].index) else { throw ProposalError.invalid }
                 let key = items[choices[0].index].evidence
                 queue.seen[key]?.dismissed = true
                 queue.lastDismissed = key
@@ -274,24 +299,7 @@ extension ChecklistStore {
             }
             guard request.action == "add" else { throw ProposalError.invalid }
             guard !FileManager.default.fileExists(atPath: inbox(selection).path) else { throw ProposalError.pending }
-            var updated = list
-            var chosen = [DateInterval]()
-            for choice in choices {
-                let entry = items[choice.index]
-                if entry.item.isBreak && choice.slot.isEmpty { throw SuggestionError.expired }
-                var time = ""
-                if !choice.slot.isEmpty {
-                    guard entry.item.slots.contains(choice.slot) else { throw SuggestionError.expired }
-                    let interval = try entry.item.interval(choice.slot)
-                    guard !chosen.contains(where: { $0.start < interval.end && interval.start < $0.end }) else { throw SuggestionError.overlap }
-                    chosen.append(interval)
-                    time = Suggestion.label(interval)
-                }
-                updated.groups[entry.item.day == list.date ? 1 : 2].append(
-                    TaskRow(title: entry.item.title, day: entry.item.day, time: time, id: entry.id, isBreak: entry.item.isBreak))
-            }
-            updated.revision += 1
-            let next = try ListDocument(updated.encoded())
+            let next = try SuggestionQueue.adding(choices, from: items, to: list)
             try Repository.verify(selection.file)
             try commit(next, replacing: previous, selection: selection, source: .edit("Approved suggestions"))
             return next.bytes

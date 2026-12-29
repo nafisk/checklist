@@ -1,5 +1,7 @@
 # Compact Checklist experiment
 
+To work with saved tasks, use [connected review](../../docs/agents.md#review-in-chat). Keep this experiment separate.
+
 This prototype uses a fictional Friday morning. It stores sample tasks and review answers in SampleData beside the executable. It cannot accept an invitation, move a chat or read your calendar. Calendar opens the Google Calendar website when clicked. The local MCP service uses standard input and output.
 
 ## Format a real review

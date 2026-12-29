@@ -41,6 +41,8 @@ Use an MCP client’s stdio settings with command `/usr/bin/python3` and argumen
 
 For a custom installation, set `CHECKLIST_CLI` to the absolute path of the trusted Standup executable. The adapter maps CLI errors to fixed messages without forwarding private paths. Exit codes 2 through 7 mean invalid input, stale base, pending review, rollover required, missing configuration and busy storage, respectively.
 
+Append `--allow-review` to enable the [interactive review](../docs/agents.md#review-in-chat) in an MCP Apps host. It reads the active list. Changes require a separate confirmation on the Mac. This flag works independently of proposal submission.
+
 Append `--allow-proposals` for validation and submission. The adapter keeps the real IDs and digest on the Mac. Use the returned draft identifier and task aliases for the current session. Reading another base replaces those aliases. Follow the [proposal contract](../docs/agents.md#propose-changes-for-approval). There is no approve or delete tool. The adapter runs no network listener.
 
 Run `node test.js` from this directory with Node 18+ and Python 3 to check the browser model and MCP tool boundaries using fictional data.
