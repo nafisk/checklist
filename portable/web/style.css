@@ -22,12 +22,12 @@ form{flex-wrap:wrap}
 label{padding:8px 0;overflow-wrap:anywhere}
 input[type=checkbox]{width:21px;height:21px;flex-shrink:0;accent-color:var(--blue)}
 label:has(:checked){color:var(--blue)}
-time,.line .clockField{width:132px;flex:none;text-align:center}
-time{color:var(--muted-foreground);font-variant-numeric:tabular-nums;background:var(--secondary);border-radius:5px;overflow-wrap:anywhere}
+time,.line .clockField{width:132px;flex:none;text-align:start}
+time{box-sizing:border-box;padding-inline:4px;color:var(--muted-foreground);font-variant-numeric:tabular-nums;background:var(--secondary);border-radius:5px;overflow-wrap:anywhere}
 .linked time{color:var(--blue)}
 .habit time{color:light-dark(#7350be,#beacff)}
 .line .clockField input{box-sizing:border-box;width:100%;padding:3px;font-size:12px}
-.line .clockField::after{border-style:dashed}
+.line .clockField:has(>input.emptyTime:not(:focus))::after{font-size:inherit;border-style:dashed;justify-items:start;padding-inline:3px}
 .line a{flex:none}
 #note,details{opacity:.8;font-size:.89rem}
 footer,details{margin-top:28px;border-top:1px solid var(--line);padding-top:18px}
@@ -47,6 +47,6 @@ html[data-theme]{--blue:var(--standup-accent);--line:var(--border);background:va
 select{font:inherit;font-size:.875rem;border:1px solid var(--border);border-radius:var(--check-radius);background:var(--secondary);color:var(--foreground);padding:6px 8px}
 .line label{flex:1;min-width:0}
 a{color:var(--blue);font-size:.9rem}
-time{font-size:var(--check-detail)}
+time,.line .clockField{font-size:12px;text-wrap:balance}
 form button,#save{background:var(--blue);color:var(--background);font-weight:600}
-@media(max-width:440px){main{margin:0 auto;padding:10px}header,footer{flex-wrap:wrap}.line label{gap:5px}.line time,.line .clockField{width:102px;font-size:11px}.line a{font-size:12px}}
+@media(max-width:440px){main{margin:0 auto;padding:10px}header,footer{flex-wrap:wrap}.line label{gap:5px}.line time,.line .clockField{width:102px;font-size:11px}.line time{padding-inline:2px}.line time .period{display:none}.line a{font-size:12px}}

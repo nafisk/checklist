@@ -37,7 +37,7 @@ cat "$out/self-test.log"
 grep -q 'PASS: widget link check' "$out/self-test.log"
 swiftc -swift-version 6 -warnings-as-errors -parse-as-library $widget_sources widget/Preview.swift -o "$out/preview"
 "$out/preview" "$out"
-echo "PASS: widget ranking, Today-only paging, next appointment, stale dates and seventeen layouts with pixel checks at 1x and 2x"
+echo "PASS: widget ranking, Today-only paging, next appointment, stale dates and eighteen layouts with pixel checks at 1x and 2x"
 swiftc -swift-version 6 -warnings-as-errors -parse-as-library $core_sources StorageUI.swift ReviewUI.swift \
     CoreTests.swift StoreTests.swift RepositoryTests.swift StorageUITests.swift SuggestionTests.swift ProposalTests.swift -o "$out/core-tests"
 for suite in store repository setup; do "$out/core-tests" "$suite"; done

@@ -9,6 +9,7 @@ import WidgetKit
 struct ChecklistView: View {
     @Environment(\.scenePhase) private var phase
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var appearance = Appearance()
     private var palette: Palette { appearance.theme.palette(scheme) }
 
@@ -89,7 +90,8 @@ struct ChecklistView: View {
         let clock = event?.label(for: row.time, day: day, local: appearance.localEvents) ?? TaskClock.label(row.time)
         let child = parentDay != nil
         let done = row.checkpoints.filter(\.done).count
-        let chip = AgendaTime(text: clock, palette: palette, habit: row.title.marksHabit, linked: event != nil)
+        let wide = sizeClass == .regular
+        let chip = AgendaTime(text: clock, palette: palette, habit: row.title.marksHabit, linked: event != nil, wide: wide)
         return HStack(spacing: 6) {
             if !clock.isEmpty { chip }
             else if !child {
@@ -97,7 +99,7 @@ struct ChecklistView: View {
                     .buttonStyle(.plain).accessibilityLabel("Set time for " + row.title.taskTitle)
             } else {
                 Image(systemName: "arrow.turn.down.right").font(.caption).foregroundStyle(palette.muted)
-                    .frame(width: 102, alignment: .trailing)
+                    .frame(width: wide ? 132 : 102, alignment: .trailing).offset(x: 16)
             }
             if row.isBreak {
                 Label(row.title, systemImage: "cup.and.saucer").foregroundStyle(palette.muted)
@@ -115,6 +117,7 @@ struct ChecklistView: View {
                         Spacer(minLength: 0)
                     }.contentShape(Rectangle())
                 }.buttonStyle(.plain).accessibilityLabel(row.title.taskTitle).accessibilityValue(row.done ? "Done" : "Open")
+                    .padding(.leading, child ? 16 : 0)
             }
             if !row.checkpoints.isEmpty {
                 let closed = folded.contains(row.id)
@@ -151,7 +154,6 @@ struct ChecklistView: View {
             if !folded.contains(row.id) {
                 ForEach(row.checkpoints) { step in
                     task(step.displayRow, group: group, state: state, list: list, parentDay: row.day)
-                        .padding(.leading, 16)
                 }
             }
         }

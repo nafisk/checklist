@@ -51,46 +51,47 @@ struct ChecklistCard: View {
                     }
                 }
                 Rectangle().fill(palette.line).frame(height: 1)
+                let line = family == .systemSmall
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 3))
+                    : AnyLayout(HStackLayout(spacing: 7))
                 ForEach(rows.prefix(limit)) { row in
-                    HStack(spacing: 7) {
+                    line {
+                        let child = !parents.contains(row.id)
                         let event = list.events?[row.id]
                         let time = event?.label(for: row.time, day: list.date, local: entry.appearance.localEvents) ?? TaskClock.label(row.time)
-                        let chip = AgendaTime(text: time, palette: palette, habit: row.title.marksHabit, linked: event != nil)
-                        let clock = Group {
-                            if !time.isEmpty { chip }
-                            else if parents.contains(row.id) {
-                                Button(intent: ScheduleItem(row.id, token: state.token)) { chip }
-                                    .buttonStyle(.plain).accessibilityLabel("Set time for " + row.title.taskTitle)
-                            } else if family != .systemSmall {
-                                Image(systemName: "arrow.turn.down.right").font(.caption).foregroundStyle(palette.muted)
-                                    .frame(width: 102, alignment: .trailing)
+                        let wide = family == .systemExtraLarge
+                        let chip = AgendaTime(text: time, palette: palette, habit: row.title.marksHabit, linked: event != nil, wide: wide)
+                        if !time.isEmpty { chip }
+                        else if !child {
+                            Button(intent: ScheduleItem(row.id, token: state.token)) { chip }
+                                .buttonStyle(.plain).accessibilityLabel("Set time for " + row.title.taskTitle)
+                        } else if family != .systemSmall {
+                            Image(systemName: "arrow.turn.down.right").font(.caption).foregroundStyle(palette.muted)
+                                .frame(width: wide ? 132 : 102, alignment: .trailing).offset(x: 14)
+                        }
+                        HStack(spacing: 7) {
+                            if row.isBreak {
+                                Image(systemName: "cup.and.saucer").foregroundStyle(palette.muted).accessibilityLabel("Break")
+                            } else {
+                                let icon = Image(systemName: row.done ? "checkmark.square.fill" : "square")
+                                    .foregroundStyle(row.done ? palette.accent : palette.muted)
+                                Group {
+                                    if entry.cached {
+                                        Button(intent: SharedCompletion(row.id, token: state.token)) { icon }
+                                    } else {
+                                        Button(intent: CompleteItem(row.id, token: state.token)) { icon }
+                                    }
+                                }.buttonStyle(.plain).accessibilityLabel(row.done ? "Reopen " + row.title : "Complete " + row.title)
                             }
-                        }
-                        if family != .systemSmall { clock }
-                        if row.isBreak {
-                            Image(systemName: "cup.and.saucer").foregroundStyle(palette.muted).accessibilityLabel("Break")
-                        } else {
-                            let icon = Image(systemName: row.done ? "checkmark.square.fill" : "square")
-                                .foregroundStyle(row.done ? palette.accent : palette.muted)
-                            Group {
-                                if entry.cached {
-                                    Button(intent: SharedCompletion(row.id, token: state.token)) { icon }
-                                } else {
-                                    Button(intent: CompleteItem(row.id, token: state.token)) { icon }
-                                }
-                            }.buttonStyle(.plain).accessibilityLabel(row.done ? "Reopen " + row.title : "Complete " + row.title)
-                        }
-                        VStack(alignment: .leading, spacing: 1) {
-                            if family == .systemSmall { clock }
                             Text(row.title.taskTitle).lineLimit(1).foregroundStyle(row.isBreak || row.done ? palette.muted : palette.ink)
-                        }
-                        if family != .systemSmall && row.title.marksHabit { Image(systemName: "repeat").font(.caption).foregroundStyle(.purple) }
-                        Spacer(minLength: 0)
-                        if family != .systemSmall, let url = event?.destination {
-                            Link(destination: url) { Image(systemName: "calendar").foregroundStyle(palette.accent) }
-                                .accessibilityLabel("Open calendar event for " + row.title.taskTitle)
-                        }
-                    }.font(.subheadline).padding(.leading, parents.contains(row.id) ? 0 : 14)
+                            if family != .systemSmall && row.title.marksHabit { Image(systemName: "repeat").font(.caption).foregroundStyle(.purple) }
+                            Spacer(minLength: 0)
+                            if family != .systemSmall, let url = event?.destination {
+                                Link(destination: url) { Image(systemName: "calendar").foregroundStyle(palette.accent) }
+                                    .accessibilityLabel("Open calendar event for " + row.title.taskTitle)
+                            }
+                        }.padding(.leading, child ? 14 : 0)
+                    }.font(.subheadline)
                 }
                 if rows.isEmpty { Text("No tasks").foregroundStyle(.secondary) }
             } else { Text("Open Checklist to refresh").font(.callout) }

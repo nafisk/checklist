@@ -72,7 +72,11 @@ Checklist uses New York time to group tasks by day. On Monday, for example, clic
 
 Use **‹** and **›** beside **Today** to move one day at a time. Click the date or calendar to choose a day. Click the year to type a distant year, then pick a month and day. Dots mark days with scheduled tasks or saved activity. **Today** returns to the current day.
 
-Choose a future day to add or edit its tasks. Select **Show other dates** to see the full list, including undated tasks. Past dates open as read-only history. **Completed** shows tasks checked off on this Mac that day. **Moved forward** shows where unfinished tasks went. **Scheduled** uses dates from the current list, so you can still find older tasks even when the day you checked them off is unknown. Hover over a completion to see when it was recorded.
+Use the arrows at the ends of the date strip to browse a week at a time. The open list stays in place. Drag a task by its handle onto a date to move it there. For example, drop Monday’s task on Thursday. A timed task keeps its time range and an untimed task lands in **Flexible**. Checkpoints travel with the task. Choose **Undo** to move it back. Linked calendar events stay on their original dates.
+
+Choose a future day to add or edit its tasks. Select **Show other dates** to see the full list, including undated tasks. On an earlier day, drag an unfinished **Scheduled** task to the saved day or a later date. Completed and moved entries are read-only.
+
+**Completed** shows tasks checked off on this Mac that day. **Moved forward** shows where unfinished tasks went. **Scheduled** uses dates from the current list, so you can still find older tasks even when the day you checked them off is unknown. Hover over a completion to see when it was recorded.
 
 Daily history starts with this version. It stays on this Mac for the selected list, even if you delete a completed task. Edits made elsewhere can change the schedule but do not create a local completion record. See [local storage](standup/README.md#daily-history) for backups and removal.
 

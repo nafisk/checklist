@@ -14,6 +14,7 @@ case "${1:-fast}" in
         sh standup/verify.sh "$out"
         (cd portable && python3 -B exchange_test.py "$out/cli-fixture" &&
             swiftc -swift-version 6 -warnings-as-errors WebTests.swift -o "$out/web-tests" &&
+            "$out/web-tests" --narrow &&
             "$out/web-tests" "$out/web.png")
         echo "Verified build and previews in $out"
         ;;

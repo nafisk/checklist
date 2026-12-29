@@ -60,7 +60,15 @@ function render() {
       const time = document.createElement('time');
       const url=calendarURL(row.event?.url);
       const value=eventLabel(row.time,url?row.event:null,$('zone').value==='local',row.effectiveDay??row.day);
-      time.textContent = [i===1?'':row.day,value].filter(Boolean).join(' ') || (url?'Calendar':'');
+      if(i!==1&&row.day)time.append(row.day+(value?' ':''));
+      const [start,end]=clockMinutes(value)||[];
+      if(end>start&&end-start<720&&/^\d\d:\d\d [AP]M/.test(value)){
+        const suffix=document.createElement('span');
+        suffix.className='period';
+        suffix.textContent=value.slice(5,8);
+        time.append(value.slice(0,5),suffix,value.slice(8));
+        time.setAttribute('aria-label',time.textContent);
+      }else time.append(value||(!time.textContent&&url?'Calendar':''));
       if(row.kind==='break'){
         label.className='pause';
         label.append('☕︎ ',title);

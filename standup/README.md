@@ -29,7 +29,7 @@ work="$(mktemp -d)" &&
   open "$out/wide.png"
 ```
 
-The output folder contains a signed local build, a test log and seventeen widget previews. The tests use fictional tasks in a temporary directory. They cover first launch, stale saves, rollover, duplicate clicks, editing and overflow in both widget sizes.
+The output folder contains a signed local build, a test log and eighteen widget previews. The tests use fictional tasks in a temporary directory. They cover first launch, stale saves, rollover, duplicate clicks, editing and overflow in both widget sizes.
 
 For changes across clients, use [verify.sh](../verify.sh) at the repository root. These commands also run the generator drift check, browser model tests and local MCP tests. They need Python 3 and Node 18 or later.
 
@@ -106,7 +106,7 @@ The app detects older lists in `Nafis Organizer/standup.json` under Application 
 
 Use `SharedList.read` to validate a saved list. Keep the original bytes until the save succeeds. A re-encoded list with identical tasks can still have a different digest. A writer must match the selection, original bytes and revision.
 
-The saved file keeps three groups in order (Earlier, Today and Upcoming). The Mac and HTML timelines show a selected date. **Show other dates** reveals the remaining sections. Viewing a date never advances the saved day. The widget fills today first, then future dates, then past tasks. The widget keeps its current page for each size in the disposable snapshot. Changing the saved day, list, Today count or layout resets those pages. A drag changes placement. Moving a top-level task between dated sections opens the calendar for confirmation. Checkpoints move directly to the receiving parent’s date and can be moved back with Undo. Setting a date changes the schedule. Checking a row changes only completion. New dates are YYYY-MM-DD in New York time, or empty for an unscheduled row. Resolve legacy weekdays against the saved date and section before carrying a task across days. A missing date in Upcoming stays unscheduled.
+The saved file keeps three groups in order (Earlier, Today and Upcoming). The Mac and HTML timelines show a selected date. **Show other dates** reveals the remaining sections. Viewing a date never advances the saved day. The widget fills today first, then future dates, then past tasks. The widget keeps its current page for each size in the disposable snapshot. Changing the saved day, list, Today count or layout resets those pages. The arrows on the date strip shift the visible dates by a week without changing the open list. Dropping a task or break on a date moves it immediately and keeps the time range. Undo restores the original date and position. Moving a top-level task between dated sections still opens the calendar for confirmation. Checkpoints move directly to the receiving parent’s date and can be moved back with Undo. Setting a date changes the schedule. Checking a row changes only completion. New dates are YYYY-MM-DD in New York time, or empty for an unscheduled row. Resolve legacy weekdays against the saved date and section before carrying a task across days. A missing date in Upcoming stays unscheduled.
 
 A saved task starts with `[title, done, day, time, id]`. A break uses `[title, false, day, time, id, [], "break"]`. It needs a same-day range and never counts toward completion or carries forward. A task named “Break” stays a task. Display exports omit the ID in both formats.
 

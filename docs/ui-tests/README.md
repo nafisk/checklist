@@ -88,7 +88,11 @@ Both layouts use one column. Choose **View → Layout** in the Mac app or use th
 
 The widget shows a dash for a partially completed task, two indented steps and a link to review suggestions. The tests verify page and time group boundaries, and check that clicking a title distinguishes two steps with identical names. In WebKit, the tests drag one task onto another, reorder steps, transfer a step to a different parent, undo the move and promote a checkpoint back to a task. They also verify that nesting preserves the time and calendar link. The tests check sibling taps, repeated taps, automatic parent completion, reopening, bulk toggling, editing, undo and export without IDs.
 
-![Two indented checkboxes under a scheduled task](checkpoints.png)
+The widget test checks the left edge of both time badges at 1× and 2×. The editor test compares grip and time positions at two widths, then checks that timed and untimed checkpoints share the same checkbox column.
+
+| Large | Extra Large |
+|---|---|
+| ![The parent title wraps while the time stays in its column](checkpoints-small.png) | ![Aligned time ranges with two indented checkboxes under a scheduled task](checkpoints.png) |
 
 ### Collapsing a parent and reading a long appointment
 
@@ -102,7 +106,7 @@ Each day has one divider above its heading. This single-column example fits twel
 
 ![Monday through Thursday with one divider above every heading](weekdays.png)
 
-The inline preview uses a fictional Monday. The date strip selects one day at a time. Each suggestion keeps its explanation and suggested time together. The **+** beside **Plan · ET** opens the task and break form for the selected date. The test rejects an end before the start, adds a break, edits its end and adds a timed task.
+The inline preview uses a fictional Monday. The test drags an open task from Sunday to Monday, then undoes the move. It also pages the date strip, drags a flexible task from December 28 to December 31, and checks that a timed task keeps its calendar link and checkpoints. Each suggestion keeps its explanation and suggested time together. The **+** beside **Plan · ET** opens the task and break form for the selected date. The test rejects an end before the start, adds a break, edits its end and adds a timed task.
 
 ![Inline checklist with bulleted suggestions and separate dates](inline.png)
 
