@@ -88,7 +88,11 @@ Both layouts use one column. Choose **View → Layout** in the Mac app or use th
 
 The widget shows a dash for a partially completed task, two indented steps and a link to review suggestions. The tests verify page and time group boundaries, and check that clicking a title distinguishes two steps with identical names. In WebKit, the tests drag one task onto another, reorder steps, transfer a step to a different parent, undo the move and promote a checkpoint back to a task. They also verify that nesting preserves the time and calendar link. The tests check sibling taps, repeated taps, automatic parent completion, reopening, bulk toggling, editing, undo and export without IDs.
 
-![Two indented checkboxes under a scheduled task](checkpoints.png)
+The widget test checks the left edge of both time badges at 1× and 2×. The editor test compares grip and time positions at two widths, then checks that timed and untimed checkpoints share the same checkbox column.
+
+| Large | Extra Large |
+|---|---|
+| ![The parent title wraps while the time stays in its column](checkpoints-small.png) | ![Aligned time ranges with two indented checkboxes under a scheduled task](checkpoints.png) |
 
 ### Collapsing a parent and reading a long appointment
 
