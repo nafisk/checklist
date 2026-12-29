@@ -748,7 +748,7 @@ final class Editor: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
         let day = "2026-12-17"
         var plan = SharedList(date: day)
         var parent = TaskRow(title: "Review the launch plan", day: day, time: "9 AM", id: "launch")
-        parent.checkpoints = [Checkpoint(id: "update", title: "Update the timeline", done: false),
+        parent.checkpoints = [Checkpoint(id: "update", title: "Update the timeline", done: false, time: "09:00-09:15"),
                               Checkpoint(id: "confirm", title: "Confirm the release date", done: false)]
         plan.groups[1] = [
             parent,

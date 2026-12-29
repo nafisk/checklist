@@ -372,19 +372,23 @@ struct StandupView: View {
     private func task(_ item: Snapshot.Item, note: String, wide: Bool, isNext: Bool,
                       family: RowLayout.Family?, continuing: Bool, wraps: Bool) -> some View {
         let nested = item.checkpointIndex != nil
+        let indent: CGFloat = nested && !continuing ? 18 : 0
         let context = nested ? family.map { $0.title + ", checkpoint: " } ?? "" : ""
         let progress = nested ? "" : family.map { ", \($0.done) of \($0.total) checkpoints complete. Toggle all." } ?? ""
         return HStack(spacing: 5) {
             let time = item.event?.label(for: item.time, day: item.effectiveDay ?? item.day,
                                          local: snapshot?.appearance?.localEvents == true) ?? TaskClock.label(item.time)
             let chip = AgendaTime(text: time, palette: palette, habit: item.title.marksHabit, linked: item.event != nil, wide: wide)
-            if nested && time.isEmpty {
-                Image(systemName: "arrow.turn.down.right").font(.caption).foregroundStyle(palette.muted)
-                    .frame(width: wide ? 132 : 102, alignment: .trailing)
-            } else if time.isEmpty, let url = item.scheduleURL {
-                Link(destination: url) { chip.frame(height: 22) }.buttonStyle(.plain)
-                    .accessibilityLabel("Set time for " + item.title.taskTitle)
-            } else { chip }
+            Group {
+                if nested && time.isEmpty {
+                    Image(systemName: "arrow.turn.down.right").font(.caption).foregroundStyle(palette.muted)
+                        .frame(width: wide ? 132 : 102, alignment: .trailing)
+                        .offset(x: indent)
+                } else if time.isEmpty, let url = item.scheduleURL {
+                    Link(destination: url) { chip.frame(height: 22) }.buttonStyle(.plain)
+                        .accessibilityLabel("Set time for " + item.title.taskTitle)
+                } else { chip }
+            }.padding(.trailing, indent)
             let check = checkbox(done: item.done, partial: !nested && family?.partial == true, nested: nested)
             if item.isBreak == true {
                 Image(systemName: "cup.and.saucer").foregroundStyle(palette.muted)
@@ -426,7 +430,7 @@ struct StandupView: View {
                     Image(systemName: "calendar").font(.system(size: 14)).foregroundStyle(accent).frame(width: 22, height: 22)
                 }.buttonStyle(.plain).accessibilityLabel("Open calendar event for " + item.title.taskTitle)
             }
-        }.padding(.leading, nested && !continuing ? 18 : 0)
+        }
         .overlay(alignment: .leading) {
             if isNext { Capsule().fill(accent).frame(width: 2, height: 18).offset(x: -5) }
         }

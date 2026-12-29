@@ -21,10 +21,10 @@ h2 small{font-size:12px;color:var(--muted-foreground);font-weight:430;order:1}
 section{--tone:var(--soft);padding:4px 0 5px}
 section.today{--tone:var(--blue)}
 section.future{--tone:var(--iris)}
-.taskLine{gap:8px;min-height:25px}
+.taskLine{min-height:25px}
 .row{position:relative;min-height:30px;padding:4px 3px 4px 0;border-radius:6px;cursor:grab;user-select:none;-webkit-user-select:none}
 .row:hover,.row:focus-within{background:color-mix(in srgb,var(--foreground) 4%,transparent)}
-.grip{background:none;border:0;padding:0;color:var(--muted-foreground);opacity:.75;cursor:grab;display:grid;place-items:center;width:18px;align-self:stretch;flex-shrink:0;touch-action:none}
+.grip{background:none;border:0;padding:0;color:var(--muted-foreground);opacity:.75;cursor:grab;display:grid;place-items:center;width:var(--grip,18px);align-self:stretch;flex-shrink:0;touch-action:none}
 .grip:focus-visible,input:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
 input[type=checkbox]{appearance:none;width:16px;height:16px;border:1.3px solid var(--muted-foreground);margin:0;cursor:pointer;border-radius:4px;display:grid;place-items:center;flex:none}
 input:checked{border-color:var(--standup-accent);background:var(--standup-accent)}
@@ -41,7 +41,7 @@ input:checked~span{color:var(--standup-accent)}
 #marker{position:fixed;background:var(--standup-accent);height:2px;pointer-events:none;z-index:11}
 footer{font-size:12px;color:var(--muted-foreground);margin-top:6px;justify-content:space-between;border-top:1px solid var(--border);padding-top:7px;gap:6px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-@media(max-width:500px){body{font-size:13.5px}.taskLine{gap:6px;min-height:32px}.grip{width:20px}.day{min-width:26px;font-size:12px}.when{font-size:12px}footer{font-size:11px}}
+@media(max-width:500px){body{font-size:13.5px}.taskLine{min-height:32px}.day{min-width:26px;font-size:12px}.when{font-size:12px}footer{font-size:11px}}
 button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;padding:0}
 button:focus-visible{outline:2px solid var(--ring);outline-offset:1px}
 form[hidden]{display:none}
@@ -129,7 +129,7 @@ html.local {
 .actions>.more{display:grid;place-items:center;flex:none;width:25px;height:25px;border-radius:5px;color:var(--muted-foreground)}
 
 .actions svg{pointer-events:none}
-.row:not(.ghost){padding-block:2px}
+.row{padding-block:2px}
 .row .task{
  flex:1;min-width:0;width:0;height:1.62em;padding:0 1px;font:inherit;color:inherit;
  background:transparent;border:0;border-bottom:1px solid var(--standup-accent);border-radius:0;
@@ -189,9 +189,7 @@ footer{flex-wrap:wrap;opacity:1}
  .local body{padding:12px}
  .actions{gap:0}
  .actions>.more{width:26px;height:30px}
- .taskLine{gap:5px}
  .row .day{min-width:23px}
- .row .when{padding-inline:3px}
 }
 #notice,#daybar{padding:10px 12px;margin:8px 0;border:1px solid var(--border);border-radius:12px;font-size:13px;background:var(--secondary)}
 #notice{position:sticky;top:4px;z-index:5}
@@ -300,17 +298,18 @@ ul.suggestionItems{margin:0;padding:0;list-style:none}
 .row .actions:focus-within{opacity:1;pointer-events:auto}
 /* A checkpoint is part of its row, so moving or undoing the parent keeps its steps. */
 .checkpoints:empty{display:none}
-.checkpoints{margin-left:24px;cursor:default}
-.checkpoint{display:flex;gap:8px;align-items:center;min-height:26px;font-size:14px}
-.checkpoint input[type=checkbox]{width:14px;height:14px}
+.checkpoints{cursor:default}
+.checkpoint{display:flex;align-items:center;min-height:26px;font-size:14px}
+.taskLine,.checkpoint,.pastRow{--clock:132px;--indent:24px;--row-gap:8px;gap:var(--row-gap)}
+.checkpoint input[type=checkbox]{margin-inline-start:var(--indent);width:14px;height:14px}
 .checkpoint .grip{opacity:.55}
+.checkpoint .grip:disabled{visibility:hidden}
 .checkpoint:hover .grip,.checkpoint .grip:focus-visible{opacity:1}
 input[type=checkbox]:indeterminate{background:var(--standup-accent);border-color:var(--standup-accent)}
 input[type=checkbox]:indeterminate::after{content:"";width:8px;height:2px;background:var(--background);border-radius:1px}
 .widgetFocus{outline:2px solid var(--standup-accent);outline-offset:1px;border-radius:5px}
 #marker::after{content:attr(data-hint);position:absolute;right:0;bottom:4px;color:var(--background);background:var(--standup-accent);font-size:12px;padding:2px 6px;border-radius:5px}
 .dragging .checkpoint{cursor:grabbing}
-.checkpoint.ghost{padding-inline:4px}
 .checkpoint .stepTitle{flex:1;min-width:0;overflow-wrap:anywhere;text-align:left;padding:3px 0;color:inherit;cursor:text}
 .checkpoint input:checked + .stepTitle{color:var(--standup-accent)}
 .checkpoint>.more{opacity:0;font-size:12px;letter-spacing:1px}
@@ -321,19 +320,18 @@ input[type=checkbox]:indeterminate::after{content:"";width:8px;height:2px;backgr
 #moveNote{padding:6px 2px 1px;font-size:12px;color:var(--muted-foreground)}
 #moveNote button{margin-left:8px;color:var(--standup-accent);font-weight:600}
 
-@media(max-width:500px){.checkpoints{margin-left:20px}}
 /* Keep the title readable in narrow columns. Give ranges their own line. */
-.row{container-type:inline-size}
+.row,.dayPage,.ghost{container-type:inline-size}
 .fold{flex:none;min-width:22px;min-height:22px;color:var(--muted-foreground);font-size:16px;border-radius:5px}
 .fold[aria-expanded=false]{font-size:12px;background:var(--secondary);padding:1px 6px}
 .fold:hover,.fold:focus-visible{color:var(--standup-accent);background:var(--secondary)}
 .name,.stepTitle{min-width:0;text-wrap:pretty}
-.row{--clock:132px;--habit:#ad91f2}
+.row{--habit:#ad91f2}
 html[data-theme=Daylight] .row{--habit:#7350be}
 @media(prefers-color-scheme:light){html[data-theme=System] .row{--habit:#7350be}}
-.row :is(.when,.stepTime){
- flex:none;width:var(--clock);height:20px;padding:0 3px;border-radius:5px;background:color-mix(in srgb,currentColor 9%,transparent);
- color:var(--muted-foreground);font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap;text-align:center;
+.row :is(.when,.stepTime),.ghost .stepTime{
+ flex:none;width:var(--clock);height:20px;padding:0 5px;border-radius:5px;background:color-mix(in srgb,currentColor 9%,transparent);
+ color:var(--muted-foreground);font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap;text-align:start;
  text-decoration:none;overflow:hidden;text-overflow:ellipsis
 }
 .row .setTime{background:transparent;border:1px dashed color-mix(in srgb,currentColor 46%,transparent)}
@@ -344,17 +342,20 @@ html[data-theme=Daylight] .row{--habit:#7350be}
 .habit>:is(.name,.stepTitle):after{content:"⟳";padding-left:6px;font-weight:600}
 .row :is(.taskLine,.checkpoint)>input:checked~:is(.name,.stepTitle){color:var(--muted-foreground)}
 .upNext .name{font-weight:600}
-.checkpoint:has(.stepTime[hidden])>.grip{margin-right:calc(var(--clock) + 8px);position:relative}
-.checkpoint:has(.stepTime[hidden])>.grip:after{content:'';position:absolute;left:calc(100% + var(--clock) - 5px);top:0;width:12px;height:50%;border:solid var(--muted-foreground);border-width:0 0 1px 1px;border-radius:0 0 0 5px}
+.checkpoint:has(.stepTime[hidden])>.grip{margin-right:calc(var(--clock) + var(--row-gap))}
+.checkpoint,.pastRow{position:relative}
+.checkpoint:has(.stepTime[hidden]):before,.pastRow.child:has(small:empty):after{
+ content:'';position:absolute;left:calc(var(--grip,18px) + var(--clock) + 2 * var(--row-gap) + 6px);
+ top:0;width:calc(var(--indent) - 9px);height:50%;border:solid var(--muted-foreground);
+ border-width:0 0 1px 1px;border-radius:0 0 0 5px;pointer-events:none
+}
 .row .fold{font-size:12px;font-variant-numeric:tabular-nums}
 .row .name{min-width:0}
 .row :is(.when,.stepTime).extended{white-space:normal;height:auto;min-height:20px;overflow-wrap:anywhere;font-size:11px}
 @container(max-width:490px){
- .taskLine,.checkpoint{--clock:102px;gap:5px}
- .row .taskLine .when,.row .checkpoint .stepTime{font-size:11px;padding:0}
- .checkpoints{margin-left:14px}
- .row .period{display:none}
- .row .grip{width:14px}
+ .taskLine,.checkpoint,.pastRow{--clock:102px;--indent:14px;--row-gap:5px;--grip:14px}
+ .row .taskLine .when,:is(.row,.ghost) .checkpoint .stepTime{font-size:11px;padding:0 2px}
+ .row .period,.pastRow .period,.checkpoint .period{display:none}
  .row .fold{padding:0 2px}
 }
 /* palette */
@@ -402,15 +403,21 @@ html[data-theme="Daylight"]{color-scheme:light;--background:#FCFDFF;--foreground
 .browsing :is(main,footer,#proposal,#daybar){display:none}
 .dayPage section{padding:12px 0}
 .dayPage h2{color:var(--foreground)}
-.pastRow{display:flex;gap:10px;align-items:center;padding:5px 4px 5px 8px;min-height:32px;font-size:15px}
+.pastRow{display:flex;align-items:center;padding:5px 4px 5px 2px;min-height:32px;font-size:15px}
 .pastRow input{opacity:1;cursor:default}
 .pastRow span{overflow-wrap:anywhere}
-.pastRow small{margin-left:auto;padding:2px 7px;border-radius:5px;background:var(--secondary);font-size:12px;color:var(--muted-foreground)}
-.pastRow.child{margin-left:26px;font-size:14px;min-height:28px}
-.pastRow.child input{width:14px;height:14px}
+.pastRow:not(:has(.grip)):before{content:'';flex:none;width:var(--grip,18px)}
+.pastRow small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;order:-1;flex:none;width:var(--clock);padding:2px 5px;border-radius:5px;background:var(--secondary);font-size:12px;color:var(--muted-foreground)}
+.pastRow.child{font-size:14px;min-height:28px}
+.pastRow.child input{margin-inline-start:var(--indent);width:14px;height:14px}
 .emptyDay{text-align:center;padding-block:50px;border-top:1px solid var(--border);color:var(--muted-foreground)}
 .dayPage button{padding:4px}
-.dayPage .grip{color:var(--muted-foreground);padding:0}
+.pastRow .grip,.pastRow:before{order:-2}
+.pastRow .grip{color:var(--muted-foreground);padding:0}
+.pastRow small:empty{background:none}
+@container(max-width:490px){
+ .pastRow small{font-size:11px;padding-inline:2px}
+}
 @media(max-width:540px){.editor header{flex-wrap:nowrap}.editor h1{font-size:17px}.editor h1 span{display:inline-block}.stepDays button:nth-child(2){padding-inline:7px}.dayControls{gap:4px}.dayControls button{min-width:25px}.editor h1 button:after{display:none}}
 
 </style></head>
@@ -669,7 +676,7 @@ function drawWeek(day,first=strip.dataset.first){
  if(strip.dataset.first!==first||strip.dataset.today!==today){
   strip.dataset.first=first;strip.dataset.today=today;
   prevWeek.disabled=first<'1000-01-08';
-  nextWeek.disabled=first>'9999-12-24';
+  nextWeek.disabled=first>='9999-12-24';
   strip.replaceChildren();
   for(let i=0;i<8;i++){
    const when=offset(asDay(first),i),key=iso(when);
@@ -1383,12 +1390,12 @@ function checkpoint(parent,value){
   const field=make('input',step,'task');
   field.type='text';field.placeholder='New checkpoint';field.value=title.textContent;
   field.setAttribute('aria-label','Checkpoint title');field.maxLength=Math.max(300,field.value.length);
-  grip.hidden=title.hidden=trigger.hidden=true;check.disabled=true;
+  grip.disabled=title.hidden=trigger.hidden=check.disabled=true;
   function finish(save){
    const text=save?field.value.trim():'';
    field.onblur=null;field.remove();
    if(!step.dataset.id&&!text){step.remove();return}
-   grip.hidden=title.hidden=trigger.hidden=false;check.disabled=false;
+   grip.disabled=title.hidden=trigger.hidden=check.disabled=false;
    if(text&&text!==title.textContent){
     step.dataset.id ||= newID();
     update(text);syncChecks(parent.closest('.row'));changed();
@@ -1848,14 +1855,15 @@ function dropAt(d,x,y){
  }
  const rect=row.getBoundingClientRect(),line=row.querySelector('.taskLine').getBoundingClientRect();
  const child=element.closest('.checkpoint');
- // An indented line means a checkpoint. The left gutter always targets top-level tasks.
+ // Keep a vertical checkpoint drag nested. The outer edges of a task promote it.
  const canNest=!d.row.matches('.breakRow')&&!row.matches('.breakRow');
- if(canNest&&child&&x>=child.getBoundingClientRect().left&&row!==d.source){
+ if(canNest&&child&&row!==d.source&&(d.step||x>=child.querySelector('.grip').getBoundingClientRect().right)){
   const r=child.getBoundingClientRect(),above=y<r.top+r.height/2;
-  showInsertion(r,above?r.top:r.bottom,'Checkpoint · '+label);
+  const left=child.querySelector('input[type=checkbox]').getBoundingClientRect().left;
+  showInsertion({left,width:r.right-left},above?r.top:r.bottom,'Checkpoint · '+label);
   return {parent:row,before:above?child:child.nextElementSibling};
  }
- if(canNest&&row!==d.source&&(!d.step||x>=rect.left+20)&&Math.abs(y-line.top-line.height/2)<=line.height*.32){
+ if(canNest&&row!==d.source&&Math.abs(y-line.top-line.height/2)<=line.height*.32){
   row.classList.add('dropTarget');
   return {parent:row,before:null};
  }
@@ -1887,8 +1895,13 @@ function aim(e){
    d.step.addEventListener('click',preventEdit,true);
    d.clearClick=()=>setTimeout(()=>d.step.removeEventListener('click',preventEdit,true),0);
   }
-  d.ghost=d.source.cloneNode(true);d.ghost.classList.add('ghost');d.ghost.setAttribute('aria-hidden','true');
+  const copy=d.source.cloneNode(true);
+  // Keep the same container width for compact rows after moving the ghost to body.
+  d.ghost=document.createElement('div');
+  d.ghost.className='ghost';
+  d.ghost.setAttribute('aria-hidden','true');
   d.ghost.style.width=d.r.width+'px';
+  d.ghost.append(copy);
   document.body.append(d.ghost);d.source.classList.add('moving');document.body.classList.add('dragging');
  }
  const x=e.clientX,y=e.clientY;

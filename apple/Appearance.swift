@@ -60,7 +60,8 @@ struct AgendaTime: View {
         }
         .font(.system(size: wide ? 12 : 11)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.73)
         .foregroundStyle(color)
-        .frame(width: wide ? 132 : 102, height: 20)
+        .padding(.horizontal, wide ? 5 : 3)
+        .frame(width: wide ? 132 : 102, height: 20, alignment: .leading)
         .background(text.isEmpty ? .clear : color.opacity(0.11), in: shape)
         .overlay { if text.isEmpty { shape.strokeBorder(color.opacity(0.5), style: StrokeStyle(lineWidth: 1, dash: [3, 2])) } }
     }

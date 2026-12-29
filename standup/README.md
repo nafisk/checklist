@@ -29,7 +29,7 @@ work="$(mktemp -d)" &&
   open "$out/wide.png"
 ```
 
-The output folder contains a signed local build, a test log and seventeen widget previews. The tests use fictional tasks in a temporary directory. They cover first launch, stale saves, rollover, duplicate clicks, editing and overflow in both widget sizes.
+The output folder contains a signed local build, a test log and eighteen widget previews. The tests use fictional tasks in a temporary directory. They cover first launch, stale saves, rollover, duplicate clicks, editing and overflow in both widget sizes.
 
 For changes across clients, use [verify.sh](../verify.sh) at the repository root. These commands also run the generator drift check, browser model tests and local MCP tests. They need Python 3 and Node 18 or later.
 

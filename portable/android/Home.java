@@ -220,7 +220,7 @@ public final class Home extends Activity {
                 android.net.Uri event=Appearance.destination(item);
                 time.setText(Appearance.time(this,item));
                 float density=getResources().getDisplayMetrics().density;
-                time.setGravity(android.view.Gravity.CENTER);
+                time.setGravity(android.view.Gravity.START | android.view.Gravity.CENTER_VERTICAL);
                 time.setMinHeight((int)(40*density));
                 if (list.canSchedule(index) && event==null) {
                     time.setText("Set time");

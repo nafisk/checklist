@@ -19,7 +19,7 @@ final class InlineTests: NSObject, WKNavigationDelegate {
         let fixture = #"""
         {"date":"2026-12-21","previewDate":"2026-12-21","groups":[
           [["Send the weekly notes",true,"Sun","5 PM"],["Return a call",false,"Sun","09:00-09:30"]],
-          [["Review the project timeline",false,"Mon","12:30 PM",[{"title":"Check milestones","done":true},{"title":"Share dates","done":false}]],["Book a bike tune-up",false,"",""]],
+          [["Review the project timeline",false,"Mon","12:30 PM",[{"title":"Check milestones","done":true,"time":"12:30-12:45"},{"title":"Share dates","done":false}]],["Book a bike tune-up",false,"",""]],
           [["Pick up groceries",false,"Wed","6 PM"],["Team check-in",false,"Tue","10 AM"],
            ["Return the library books",false,"2026-12-22",""],["Call the bike shop",false,"Fri","2 PM"],
            ["Plan the next workshop",false,"2026-12-29","11 AM"]]],
@@ -127,10 +127,21 @@ final class InlineTests: NSObject, WKNavigationDelegate {
         if(document.querySelector('.picker input[type=time]')?.value!=='12:15')throw Error('Proposed drop time');
         [...document.querySelectorAll('.picker .foot button')].find(b=>b.textContent==='Cancel').click();
         if(otherTask.querySelector('.when').textContent!=='Set time'||otherTask.querySelector('.when').dataset.raw!=='')throw Error('Cancelled time edit');
-        drag(steps[1],steps[0],.2);
+        for(const step of steps){
+          const check=step.querySelector('input[type=checkbox]'),x=check.getBoundingClientRect().left;
+          step.querySelector('.stepTitle').click();
+          if(check.getBoundingClientRect().left!==x)throw Error('Editing shifted the checkpoint');
+          step.querySelector('.task').dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
+        }
+        firstTask.querySelector('.addStep').click();
+        const draft=firstTask.querySelector('.checkpoint .task');
+        if(draft.closest('.checkpoint').querySelector('input[type=checkbox]').getBoundingClientRect().left!==last.getBoundingClientRect().left)
+          throw Error('New checkpoint shifted its checkbox');
+        draft.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
+        drag(steps[1],steps[0],.2,7);
         if(firstTask.querySelector('.checkpoint')!==steps[1])throw Error('Reorder checkpoints');
         reverse();
-        drag(steps[1],otherTask.querySelector('.taskLine'));
+        drag(steps[1],otherTask.querySelector('.taskLine'),.5,7);
         const moved=otherTask.querySelector('.checkpoint');
         if(!moved||moved.dataset.id!==steps[1].dataset.id||!parent.checked||parent.indeterminate)throw Error('Transfer step');
         reverse();

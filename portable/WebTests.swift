@@ -5,6 +5,7 @@ import WebKit
 final class BrowserTest: NSObject, WKNavigationDelegate {
     let web = WKWebView(frame: NSRect(x: 0, y: 0, width: 810, height: 720))
     func run() {
+        if CommandLine.arguments.contains("--narrow") { web.frame.size.width = 390 }
         web.navigationDelegate = self
         let folder = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("web")
         web.loadFileURL(folder.appendingPathComponent("index.html"), allowingReadAccessTo: folder)
@@ -56,6 +57,10 @@ final class BrowserTest: NSObject, WKNavigationDelegate {
         document.querySelector('#start').value='12:40';
         document.querySelector('#end').value='13:00';
         document.querySelector('form').requestSubmit();
+        const range = groups.querySelector('.pause').closest('.line').querySelector('time');
+        const single = groups.querySelector('.linked time');
+        if(range.offsetLeft!==single.offsetLeft||range.offsetHeight!==single.offsetHeight)
+            throw Error('Single times and short ranges must share a column and fit on one line');
         let draft = Checklist.proposal(list);
         return draft.changes.length===3 && draft.changes[2].kind==='break' &&
             draft.changes[2].time==='12:40-13:00' && groups.querySelector('.pause') && !groups.querySelector('.pause input') && draft.changes[0].done &&
@@ -64,7 +69,7 @@ final class BrowserTest: NSObject, WKNavigationDelegate {
         webView.callAsyncJavaScript(script, arguments: [:], in: nil, in: .page) { result in
             guard (try? result.get() as? Bool) == true else { print(result); exit(1) }
             let passed = "PASS: offline WebKit, literal text, toggle, capture and proposal"
-            guard CommandLine.arguments.count == 2 else { print(passed); exit(0) }
+            guard CommandLine.arguments.count == 2, CommandLine.arguments[1] != "--narrow" else { print(passed); exit(0) }
             let output = URL(fileURLWithPath: CommandLine.arguments[1])
             webView.takeSnapshot(with: nil) { image, error in
                 guard let tiff = image?.tiffRepresentation,

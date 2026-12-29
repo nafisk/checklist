@@ -168,7 +168,7 @@ enum Preview {
         daylight.appearance = Appearance(theme: .daylight)
         var nested = Snapshot.sample
         nested.appearance = Appearance(layout: .single)
-        var step = Snapshot.Item("Check the milestones", true)
+        var step = Snapshot.Item("Check the milestones", true, "", "11:00-11:30")
         step.checkpointIndex = 0
         var another = Snapshot.Item("Send the revised dates")
         another.checkpointIndex = 1
@@ -236,7 +236,7 @@ enum Preview {
         weekdays.appearance = Appearance(layout: .single)
         weekdays.suggestionCount = 2
         let monday = ISO8601DateFormatter().date(from: "2026-12-21T19:00:00Z")!
-        for (name,width,model) in [("breaks",344,schedule), ("weekdays",704,weekdays), ("collapsed",344,compact), ("paired",704,paired), ("checkpoints",704,nested), ("single",704,one), ("grouped",704,grouped), ("midnight",704,midnight), ("daylight",704,daylight), ("wide",704,sample), ("large",344,sample),
+        for (name,width,model) in [("breaks",344,schedule), ("weekdays",704,weekdays), ("collapsed",344,compact), ("paired",704,paired), ("checkpoints",704,nested), ("checkpoints-small",344,nested), ("single",704,one), ("grouped",704,grouped), ("midnight",704,midnight), ("daylight",704,daylight), ("wide",704,sample), ("large",344,sample),
                                    ("wide-busy",704,busy), ("large-busy",344,busy),
                                    ("wide-past",704,pastClipped), ("large-past",344,pastClipped),
                                    ("wide-today",704,todayClipped), ("large-today",344,todayClipped)] {
@@ -252,6 +252,22 @@ enum Preview {
                 image.scale = CGFloat(scale)
                 guard let cg = image.cgImage else { fatalError("Render failed") }
                 checkDividers(cg, layout: layout, scale: scale, name: name)
+                if name.hasPrefix("checkpoints") {
+                    // The first two badges are the parent and its timed checkpoint.
+                    let pixels = NSBitmapImageRep(cgImage: cg)
+                    let first = layout.sections[0]
+                    var top: CGFloat = 12 + RowLayout.header
+                    precondition(first.indices.count >= 2)
+                    for index in first.indices.prefix(2) {
+                        let height = layout.step + (layout.wrapping.contains([first.group, index]) ? RowLayout.extraLine : 0)
+                        let y = Int((top + height / 2) * CGFloat(scale))
+                        top += height
+                        let edge = pixels.colorAt(x: 20 * scale, y: y)!.usingColorSpace(.sRGB)!
+                        let gutter = pixels.colorAt(x: 8 * scale, y: y)!.usingColorSpace(.sRGB)!
+                        precondition(edge.greenComponent > gutter.greenComponent + 0.03,
+                                     "\(name) at \(scale)x: time badge moved out of the first column at row \(index)")
+                    }
+                }
                 if scale == 2 {
                     guard let bytes = NSBitmapImageRep(cgImage: cg).representation(using: .png, properties: [:])
                     else { fatalError("PNG encoding failed") }

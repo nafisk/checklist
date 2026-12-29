@@ -234,7 +234,7 @@ const nav=document.querySelector('.dayControls'),page=document.querySelector('.d
 const browse=document.querySelector('.browseCalendar');
 check(nav&&page.hidden&&browse.hidden,'date picker installed only in editor');
 await nav.querySelector('[title="Previous day"]').onclick();
-check([...page.querySelectorAll('.pastRow span')].map(el=>el.textContent).join()==='Start,Finish,Example','history sorts by start with flexible tasks last');
+check([...page.querySelectorAll('.pastRow > span')].map(el=>el.textContent).join()==='Start,Finish,Example','history sorts by start with flexible tasks last');
 check(page.textContent.includes('Example')&&page.textContent.includes('Scheduled')&&
  !page.textContent.includes('Completed')&&page.querySelector('input').disabled,'scheduled rows do not invent completion dates');
 const earlierGrip=page.querySelector('.pastRow .grip');
@@ -244,7 +244,12 @@ for(const [type,element] of [['pointerdown',earlierGrip],['pointermove',todayTar
  const r=element.getBoundingClientRect();
  earlierGrip.dispatchEvent(new PointerEvent(type,{pointerId:9,button:0,bubbles:true,
   clientX:r.left+r.width/2,clientY:r.top+r.height/2}));
- if(type==='pointermove')check(todayTarget.classList.contains('dropTarget'),'open past task highlights Today');
+ if(type==='pointermove'){
+  check(todayTarget.classList.contains('dropTarget'),'open past task highlights Today');
+  const copy=document.querySelector('.ghost .pastRow');
+  check(copy.querySelector('.grip').getBoundingClientRect().right<copy.querySelector('small').getBoundingClientRect().left,
+        'past task grip stays before its time during drag');
+ }
 }
 check(!drag&&!todayTarget.classList.contains('dropTarget')&&revision===0&&JSON.stringify(state())===JSON.stringify(mixed),
  'canceling a drag from history leaves all days unchanged');
@@ -254,6 +259,15 @@ await dayBrowser.visit('2026-12-17');
 check(!page.querySelector('.pastRow .grip')&&page.querySelectorAll('.pastRow').length===8&&page.querySelectorAll('.child').length===2&&
  page.textContent.includes('Moved forward')&&page.textContent.includes('→ Dec 22')&&
  page.querySelector('.pastRow').title.includes('5:00'),'saved completion times, grouped steps and moved tasks');
+const pastParent=page.querySelector('.pastRow'),pastChild=page.querySelector('.pastRow.child');
+for(const width of ['336px','']){
+ page.style.width=width;
+ const stamp=pastChild.querySelector('small');
+ check(pastParent.querySelector('small').getBoundingClientRect().left===stamp.getBoundingClientRect().left&&
+       stamp.scrollWidth<=stamp.clientWidth&&stamp.textContent.includes('09:15')&&
+       pastParent.querySelector('input').getBoundingClientRect().left<pastChild.querySelector('input').getBoundingClientRect().left,
+       'history keeps ranges aligned while nesting checkboxes');
+}
 await bridge.postMessage({action:'captureFixture',screen:'history'});
 await dayBrowser.visit('2026-12-22');
 check(page.hidden&&visibleLists()[0]===dayLists.get('2026-12-22')&&visibleLists()[0].children.length===2,'browse scheduled Tuesday');
@@ -290,13 +304,22 @@ for(const mode of ['grouped','single']){
  check(readsDown(),mode+' reads down');
 }
 loadRows([[],[['Review the project timeline with the team and confirm next steps',false,'','3:15 PM–5 PM','long',[
- {id:'range-step',title:'Share the updated timeline and collect notes',done:false,time:'11:30 AM–12:30 PM'}]]],mixed.groups[2]]);
+ {id:'range-step',title:'Share the updated timeline and collect notes',done:false,time:'11:30 AM–12:30 PM'},
+ {id:'flex-step',title:'Review notes',done:false}]]],mixed.groups[2]]);
 updateDay();applyLayout();
 const long=lists[1].firstElementChild;
-long.style.width='336px';
-for(const [title,time] of [['.name','.when'],['.stepTitle','.stepTime']]){
- const text=long.querySelector(title).getBoundingClientRect(),chip=long.querySelector(time).getBoundingClientRect();
- check(chip.right<=text.left&&chip.width===102&&chip.height===20,'fixed time column before title '+title);
+for(const [width,clock] of [[620,132],[336,102]]){
+ long.style.width=width+'px';
+ const bounds=(row,selector)=>row.querySelector(selector).getBoundingClientRect();
+ const top=long.querySelector('.taskLine'),[timed,flex]=long.querySelectorAll('.checkpoint');
+ const chip=bounds(top,'.when'),stepChip=bounds(timed,'.stepTime');
+ check(chip.left===stepChip.left&&chip.width===clock&&stepChip.width===clock&&chip.height===20&&stepChip.height===20,
+       'checkpoint ranges stay in the parent time column at '+width);
+ for(const step of [timed,flex]){
+  check(bounds(step,'.grip').left===bounds(top,'.grip').left,'grips align at '+width);
+  check(bounds(step,'input').left===bounds(timed,'input').left&&bounds(step,'input').left>bounds(top,'input').left,
+        'only the checkbox and title are nested at '+width);
+ }
 }
 loadRows(original.groups);updateDay();applyLayout();
 await bridge.postMessage({action:'stageFixture'});

@@ -74,6 +74,7 @@ window.dayBrowser = (function () {
   }
   if(day>=date){live(day);return}
   const ticket=++request;
+  clearMove();
   selected=day;heading();root.classList.add('browsing');
   page.hidden=false;page.textContent='Loading…';
   try {
@@ -102,7 +103,8 @@ window.dayBrowser = (function () {
     box.setAttribute('aria-label',done?'Done':'Open');
    }
    make('span',line,'',name);
-   if(time)make('small',line,'',time);
+   const stamp=make('small',line);
+   if(time)timeLabel(stamp,time,false);
    return line;
   }
   const open=new Map([...lists[0].children].filter(item=>rowDate(item)===day&&!recorded.has(item.dataset.id)&&
@@ -130,7 +132,7 @@ window.dayBrowser = (function () {
   }
   group('Completed',entries.filter(e=>!e.movedTo&&!nested.has(e.task[4])),label(asDay(day)));
   group('Scheduled',scheduled.filter(task=>!recorded.has(task[4])).map(task=>({task})),label(asDay(day)));
-  group('Moved forward',entries.filter(e=>e.movedTo&&!scheduled.some(row=>row[4]===e.task[4])),'New date');
+  group('Moved forward',entries.filter(e=>e.movedTo&&!scheduled.some(row=>row[4]===e.task[4])),'');
   if(!page.childElementCount)make('p',page,'emptyDay',day<todayET()?'No history saved for this day.':'Nothing scheduled for this day.');
   const foot=make('div',page,'dayFoot');
   make('span',foot,'',open.size?'Drag an open task to a date · ET':'Read-only history · ET');
