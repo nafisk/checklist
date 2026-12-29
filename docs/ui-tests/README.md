@@ -102,7 +102,7 @@ Each day has one divider above its heading. This single-column example fits twel
 
 ![Monday through Thursday with one divider above every heading](weekdays.png)
 
-The inline preview uses a fictional Monday. The date strip selects one day at a time. Each suggestion keeps its explanation and suggested time together. The **+** beside **Plan · ET** opens the task and break form for the selected date. The test rejects an end before the start, adds a break, edits its end and adds a timed task.
+The inline preview uses a fictional Monday. The test drags an open task from Sunday to Monday, then undoes the move. It also pages the date strip, drags a flexible task from December 28 to December 31, and checks that a timed task keeps its calendar link and checkpoints. Each suggestion keeps its explanation and suggested time together. The **+** beside **Plan · ET** opens the task and break form for the selected date. The test rejects an end before the start, adds a break, edits its end and adds a timed task.
 
 ![Inline checklist with bulleted suggestions and separate dates](inline.png)
 

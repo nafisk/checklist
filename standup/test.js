@@ -164,6 +164,14 @@ check(task[0]==='Changed <example>' && task[1]===true && task[2]==='2026-12-20' 
  for(const b of restored.querySelectorAll('.deleteStep'))b.click();
  await pending;
  check(!failed && state().groups[1][0].length===5,'empty child list restores legacy shape');
+ const beforeDate=JSON.stringify(baseline.groups);
+ const scheduled=dayLists.get('2026-12-20').firstElementChild;
+ const priorEvent=JSON.stringify(baseline.events[scheduled.dataset.id]);
+ moveToDate(scheduled,'2026-12-24');await pending;
+ check(!failed&&baseline.groups[2].some(row=>row[4]===scheduled.dataset.id&&row[2]==='2026-12-24'&&row[3]==='6 PM')&&
+       JSON.stringify(baseline.events[scheduled.dataset.id])===priorEvent,'native drop saves only the checklist date');
+ moveNote.querySelector('button').click();await pending;
+ check(!failed&&JSON.stringify(baseline.groups)===beforeDate,'undo restores exact saved order and original date');
  return 'ok';
 }
 for(const [raw,begin,end] of [['11–12 AM','23:00','00:00'],['2','',''],['0 AM','',''],['11:30–12 PM','11:30','12:00'],['3:15–5 PM','15:15','17:00'],['11:30 AM–1 PM','11:30','13:00']]){
@@ -229,10 +237,21 @@ await nav.querySelector('[title="Previous day"]').onclick();
 check([...page.querySelectorAll('.pastRow span')].map(el=>el.textContent).join()==='Start,Finish,Example','history sorts by start with flexible tasks last');
 check(page.textContent.includes('Example')&&page.textContent.includes('Scheduled')&&
  !page.textContent.includes('Completed')&&page.querySelector('input').disabled,'scheduled rows do not invent completion dates');
+const earlierGrip=page.querySelector('.pastRow .grip');
+const todayTarget=strip.querySelector('[data-key="2026-12-19"]');
+check(earlierGrip&&todayTarget,'unfinished earlier tasks can move to the saved day');
+for(const [type,element] of [['pointerdown',earlierGrip],['pointermove',todayTarget],['pointercancel',todayTarget]]){
+ const r=element.getBoundingClientRect();
+ earlierGrip.dispatchEvent(new PointerEvent(type,{pointerId:9,button:0,bubbles:true,
+  clientX:r.left+r.width/2,clientY:r.top+r.height/2}));
+ if(type==='pointermove')check(todayTarget.classList.contains('dropTarget'),'open past task highlights Today');
+}
+check(!drag&&!todayTarget.classList.contains('dropTarget')&&revision===0&&JSON.stringify(state())===JSON.stringify(mixed),
+ 'canceling a drag from history leaves all days unchanged');
 await nav.querySelector('[title="Next day"]').onclick();
 check(page.hidden&&!root.classList.contains('browsing'),'step back to the live list');
 await dayBrowser.visit('2026-12-17');
-check(page.querySelectorAll('.pastRow').length===8&&page.querySelectorAll('.child').length===2&&
+check(!page.querySelector('.pastRow .grip')&&page.querySelectorAll('.pastRow').length===8&&page.querySelectorAll('.child').length===2&&
  page.textContent.includes('Moved forward')&&page.textContent.includes('→ Dec 22')&&
  page.querySelector('.pastRow').title.includes('5:00'),'saved completion times, grouped steps and moved tasks');
 await bridge.postMessage({action:'captureFixture',screen:'history'});

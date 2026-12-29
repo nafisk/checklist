@@ -18,7 +18,7 @@ final class InlineTests: NSObject, WKNavigationDelegate {
         }
         let fixture = #"""
         {"date":"2026-12-21","previewDate":"2026-12-21","groups":[
-          [["Send the weekly notes",true,"Sun","5 PM"]],
+          [["Send the weekly notes",true,"Sun","5 PM"],["Return a call",false,"Sun","09:00-09:30"]],
           [["Review the project timeline",false,"Mon","12:30 PM",[{"title":"Check milestones","done":true},{"title":"Share dates","done":false}]],["Book a bike tune-up",false,"",""]],
           [["Pick up groceries",false,"Wed","6 PM"],["Team check-in",false,"Tue","10 AM"],
            ["Return the library books",false,"2026-12-22",""],["Call the bike shop",false,"Fri","2 PM"],
@@ -87,6 +87,42 @@ final class InlineTests: NSObject, WKNavigationDelegate {
         habit.click();
         if(savedRow(otherTask)[0]!=='Book a bike tune-up')throw Error('Remove habit');
         const reverse=()=>document.querySelector('#moveNote button').click();
+        const dayButton=key=>week.querySelector('[data-key="'+key+'"]');
+        const toDay=(task,key)=>drag(task,dayButton(key),.5,dayButton(key).offsetWidth/2);
+        const beforeDrop=JSON.stringify(state());
+        prevWeek.click();
+        if(!dayButton('2026-12-14')||!dayButton(date)||!sections[0].offsetWidth)throw Error('Previous week lost the source list');
+        dayButton('2026-12-20').click();
+        if(!sections[5].offsetWidth||!sections[5].textContent.includes('weekly notes'))throw Error('Earlier saved task missing');
+        const [closed,carry]=sections[5].querySelectorAll('.row');
+        toDay(closed,date);
+        if(JSON.stringify(state())!==beforeDrop)throw Error('Completed history moved');
+        toDay(carry,date);
+        if(activeDate()!==date||!sections[0].contains(carry)||savedRow(carry)[3]!=='09:00-09:30')throw Error('Carry open task from yesterday');
+        reverse();
+        if(activeDate()!=='2026-12-20'||JSON.stringify(state())!==beforeDrop)throw Error('Undo carry from yesterday');
+        dayButton(date).click();
+        nextWeek.click();
+        toDay(otherTask,date);
+        if(JSON.stringify(state())!==beforeDrop||!moveNote.hidden)throw Error('Same-day drop changed the list');
+        toDay(otherTask,'2026-12-28');
+        if(!dayLists.get('2026-12-28')?.contains(otherTask)||!otherTask.querySelector('.when.setTime'))throw Error('Flexible week drop');
+        dayButton('2026-12-28').click();
+        nextWeek.click();
+        toDay(otherTask,'2026-12-31');
+        if(otherTask.dataset.band!=='Flexible'||!dayLists.get('2026-12-31')?.contains(otherTask))throw Error('Monday to Thursday');
+        moveNote.querySelector('button:last-child').click();
+        if(!otherTask.offsetWidth||activeDate()!=='2026-12-31')throw Error('View moved task');
+        reverse();
+        if(activeDate()!=='2026-12-28'||!otherTask.offsetWidth)throw Error('Undo date move');
+        prevWeek.click();
+        toDay(otherTask,date);
+        dayButton(date).click();
+        toDay(firstTask,'2026-12-24');
+        if(!dayLists.get('2026-12-24')?.contains(firstTask)||firstTask.querySelector('.when').dataset.raw!=='12:30 PM'||
+           !firstTask.contains(steps[0])||!firstTask.querySelector('.when.linked'))throw Error('Dropped task lost time, link or checkpoints');
+        reverse();
+        if(firstTask.parentElement!==sections[0].querySelector('.list')||firstTask.querySelector('.day').dataset.value!=='Mon')throw Error('Undo original weekday');
         drag(otherTask,firstTask.querySelector('.taskLine'),.05);
         if(document.querySelector('.picker input[type=time]')?.value!=='12:15')throw Error('Proposed drop time');
         [...document.querySelectorAll('.picker .foot button')].find(b=>b.textContent==='Cancel').click();
@@ -155,6 +191,9 @@ final class InlineTests: NSObject, WKNavigationDelegate {
         capture.requestSubmit();
         if(capture.querySelectorAll('.emptyTime').length!==2)throw Error('Time fields not reset');
         const pause=today.querySelector('.breakRow');
+        toDay(pause,'2026-12-24');
+        if(!dayLists.get('2026-12-24')?.contains(pause)||!pause.classList.contains('breakRow'))throw Error('Break not moved');
+        reverse();
         if(!pause||pause.querySelector('input,.addStep,.upNext')||pause.querySelector('.when').textContent!=='12:45 PM–01:00 PM')throw Error('Break controls');
         pause.querySelector('.when').click();
         const picker=document.querySelector('.picker'), finish=picker.querySelectorAll('input[type=time]')[1];
@@ -167,7 +206,7 @@ final class InlineTests: NSObject, WKNavigationDelegate {
         if(today.querySelector('.row:last-child .when').textContent!=='01:10 PM–02:00 PM'||today.querySelectorAll('.breakRow').length!==1)throw Error('Timed task');
         await checklistHost.setLayout('grouped');
         return today.querySelector('.row:last-child').textContent.includes('Draft the agenda') &&
-            document.querySelectorAll('.list .row').length===10;
+            document.querySelectorAll('.list .row').length===11;
         """
         webView.callAsyncJavaScript(script, arguments: [:], in: nil, in: .page) { result in
             guard (try? result.get() as? Bool) == true else { print(result); exit(1) }
@@ -177,7 +216,7 @@ final class InlineTests: NSObject, WKNavigationDelegate {
                       let png = bitmap.representation(using: .png, properties: [:]) else { exit(1) }
                 do { try png.write(to: self.folder.appendingPathComponent("inline.png")) }
                 catch { print(error); exit(1) }
-                print("PASS: checkpoint drag, reorder, reparent, promote, Undo, invalid drops, keyboard, bullets and dated capture")
+                print("PASS: date strip navigation, flexible and timed drops, undo, checkpoint drag, reorder, reparent, promote, Undo, invalid drops, keyboard, bullets and dated capture")
                 exit(0)
             }
         }
