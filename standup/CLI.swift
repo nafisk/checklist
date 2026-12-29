@@ -22,7 +22,29 @@ private func exitCode(_ error: Error) -> Int32 {
     }
 }
 
+@MainActor
 func runCLI() {
+    #if CLI_FIXTURE
+    if CommandLine.arguments.dropFirst().first == "--fixture-widget-tap" {
+        do {
+            guard CommandLine.arguments.count == 3, let url = URL(string: CommandLine.arguments[2]) else { throw InvalidState() }
+            try setCompletion(from: url)
+            exit(0)
+        } catch { exit(1) }
+    }
+    #endif
+    if CommandLine.arguments.dropFirst().first == "--inline-review" {
+        do {
+            guard CommandLine.arguments.count == 2 else { throw ProposalError.invalid }
+            let request = try JSONDecoder().decode(InlineRequest.self, from: readInput(limit: 65_536))
+            let result = try runInlineReview(request)
+            FileHandle.standardOutput.write(try JSONSerialization.data(withJSONObject: result))
+            exit(0)
+        } catch is SuggestionError {
+            exit(8)
+        } catch { exit(exitCode(error)) }
+    }
+
     // Staging never opens a window or writes to the task file. Approval is native-only.
     if let command = CommandLine.arguments.dropFirst().first,
        ["--suggestion-base", "--check-suggestions", "--stage-suggestions", "--calendar-base", "--proposal-base", "--check-proposal", "--propose", "--proposal-status"].contains(command) {

@@ -4,6 +4,8 @@ Check off tasks from a native macOS widget that stays on your desktop after you 
 
 [![Extra Large Mac widget with a project review at 11 AM, flexible tasks and upcoming appointments](design/widget.png)](design/widget.png)
 
+See the [product plan](docs/product-plan.md) for how approvals in chat update the Mac app and desktop widget.
+
 ## Installation
 
 **Mac** · [Build Checklist from source](standup/README.md#install-on-mac) with Swift 6 and the macOS SDK on macOS 14 or later. Already installed? [Update Checklist](standup/README.md#updating-the-app) to keep your list and widget in place.
@@ -47,7 +49,9 @@ Select **Suggested** on the widget to open the shortlist in the editor. Use **�
 
 For a batch of edits, ask the agent to [submit a proposal](docs/agents.md#propose-changes-for-approval). Press <kbd>⇧⌘P</kbd> in the Mac editor. **Apply changes** saves the whole batch and refreshes the widget. **Later** keeps it pending. **Discard** removes the draft.
 
-The [compact chat review](portable/inline-review/README.md) lets you draft answers together and dismiss updates you’ve read. Send the draft in chat when you’re ready. The optional MCP demo saves to a separate sample list.
+With [connected review](docs/agents.md#review-in-chat) enabled, pick suggestions and times in chat, click **Add** and confirm the exact batch on your Mac. Choose **Undo addition** while the saved list still matches. **Refresh** picks up changes from the editor or widget. Answers and read updates stay separate from tasks.
+
+The [offline chat review](portable/inline-review/README.md) still prepares draft replies. Its optional demo saves to a separate sample list.
 
 ### Export a stand-up
 

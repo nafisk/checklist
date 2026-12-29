@@ -86,7 +86,7 @@ def invoke(name, args, enabled, session):
             session["base"] = PrivateBase(json.loads(output))
             output = json.dumps(session["base"].public)
         if name == "checklist_propose":
-            session.clear()
+            session.pop("base", None)
         return {"isError": False, "content": [{"type": "text", "text": output}]}
     except (OSError, subprocess.TimeoutExpired, UnicodeError, json.JSONDecodeError):
         return {"isError": True, "content": [{"type": "text", "text": "Checklist unavailable. Check status before retrying."}]}
@@ -103,24 +103,42 @@ def handle(req, enabled, session):
         args = {}
     if not isinstance(args, dict):
         raise ValueError
+    review = session.get("review")
     if method == "initialize":
         version = args.get("protocolVersion")
         return {"protocolVersion": version if version in VERSIONS else VERSIONS[0],
-                "capabilities": {"tools": {}}, "serverInfo": {"name": "checklist", "version": "1.0"}}
+                "capabilities": {"tools": {}, "resources": {}} if review else {"tools": {}}, "serverInfo": {"name": "checklist", "version": "1.0"}}
     if method == "ping":
         return {}
     if method == "tools/list":
-        return {"tools": [describe(name) for name in enabled]}
+        tools = [describe(name) for name in enabled]
+        if review:
+            tools.extend(review.describe(name) for name in review.ACTIONS)
+        return {"tools": tools}
+    if review:
+        if method == "resources/list":
+            return {"resources": [review.RESOURCE]}
+        if method == "resources/templates/list":
+            return {"resourceTemplates": []}
+        if method == "resources/read" and args.get("uri") == review.RESOURCE["uri"]:
+            return review.resource()
+        if method == "tools/call" and args.get("name") in review.ACTIONS:
+            return review.invoke(CLI, args["name"], args.get("arguments", {}), ERRORS)
     if method == "tools/call":
         return invoke(args.get("name"), args.get("arguments", {}), enabled, session)
     raise LookupError
 
 
 def main():
-    if sys.argv[1:] not in ([], ["--allow-proposals"]) or not CLI.is_absolute():
-        sys.exit("Use an absolute CHECKLIST_CLI path and only the optional --allow-proposals flag.")
-    enabled = list(TOOLS) if sys.argv[1:] == ["--allow-proposals"] else ["checklist_read", "checklist_status"]
+    flags = set(sys.argv[1:])
+    if flags - {"--allow-proposals", "--allow-review"} or not CLI.is_absolute():
+        sys.exit("Use an absolute CHECKLIST_CLI path and optional --allow-proposals or --allow-review.")
+    enabled = list(TOOLS) if "--allow-proposals" in flags else ["checklist_read", "checklist_status"]
     session = {}
+    if "--allow-review" in flags:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import review
+        session["review"] = review
     for line in sys.stdin:
         if not line.strip():
             continue

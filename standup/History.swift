@@ -20,6 +20,7 @@ struct Version: Codable, Sendable {
     let revision: Int
     let before: Data
     let changes: [String]
+    var inlineResult: String?
 
     func restored(over current: Data) throws -> Data {
         var list = try SharedList.read(before)
@@ -42,11 +43,12 @@ extension ChecklistStore {
     }
 
     // Capture before replacing the list. If the write fails, remove the unused version.
-    func commit(_ next: ListDocument, replacing previous: ListDocument, selection: Selection, source: SaveSource) throws {
+    func commit(_ next: ListDocument, replacing previous: ListDocument, selection: Selection, source: SaveSource, inlineAdd: Bool = false) throws {
         let folder = historyFolder(selection)
         try createFolder(folder)
         let version = Version(timestamp: Date(), actor: source.actor, revision: previous.list.revision, before: previous.bytes,
-                              changes: differences(previous.list, next.list))
+                              changes: differences(previous.list, next.list),
+                              inlineResult: inlineAdd ? Proposal.digest(next.bytes) : nil)
         // A file restored outside Checklist can have a lower revision. Retention follows save order.
         let existing = try versions(selection)
         let last = existing.compactMap { UInt64($0.lastPathComponent.prefix(20)) }.max() ?? 0

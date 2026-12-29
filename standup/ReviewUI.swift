@@ -27,6 +27,16 @@ struct ReviewUI {
         alert.accessoryView = scroll
     }
 
+    func confirmInline(_ lines: [String]) -> Bool {
+        let alert = NSAlert()
+        alert.messageText = "Confirm changes from chat"
+        alert.informativeText = "Only Checklist will change. Times are Eastern. No messages or calendar updates will be sent."
+        show(alert, lines: lines)
+        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: "Confirm")
+        return ask(alert) == .alertSecondButtonReturn
+    }
+
     func review() async throws -> Bool {
         let url = store.inbox(selection)
         guard FileManager.default.fileExists(atPath: url.path) else { throw ProposalError.missing }
